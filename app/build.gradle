@@ -1,0 +1,53 @@
+apply plugin: 'com.android.application'
+
+def releaseStore = System.getenv('CHAICIJI_KEYSTORE')
+def releasePassword = System.getenv('CHAICIJI_STORE_PASSWORD')
+android {
+    namespace 'com.chaiciji.app'
+    compileSdk 35
+    buildToolsVersion '35.0.1'
+    // The encrypted Play dependency report varies between builds of the same APK.
+    dependenciesInfo { includeInApk = false }
+    defaultConfig {
+        applicationId "com.chaiciji.app"
+        minSdk 31
+        targetSdk 35
+        versionCode 1
+        versionName "1.0.0"
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
+    signingConfigs {
+        if (releaseStore && releasePassword) {
+            distribution {
+                storeFile file(releaseStore)
+                storePassword releasePassword
+                keyAlias System.getenv('CHAICIJI_KEY_ALIAS') ?: "chaiciji"
+                keyPassword System.getenv('CHAICIJI_KEY_PASSWORD') ?: releasePassword
+                enableV2Signing true
+                enableV3Signing true
+            }
+        }
+    }
+    buildTypes {
+        debug { applicationIdSuffix ".debug" }
+        release {
+            minifyEnabled false
+            if (releaseStore && releasePassword) signingConfig signingConfigs.distribution
+        }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    androidResources { noCompress += ['sqlite'] }
+}
+dependencies {
+    implementation 'androidx.recyclerview:recyclerview:1.4.0'
+    implementation 'androidx.concurrent:concurrent-futures:1.2.0'
+    implementation 'androidx.activity:activity:1.10.1'
+    testImplementation 'junit:junit:4.13.2'
+    androidTestImplementation 'androidx.test:runner:1.6.2'
+    androidTestImplementation 'androidx.test.ext:junit:1.2.1'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }

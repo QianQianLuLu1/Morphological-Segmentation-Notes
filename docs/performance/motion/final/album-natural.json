@@ -1,0 +1,12 @@
+{
+  "scenario": "album",
+  "swipe": [
+    364,
+    1220,
+    756
+  ],
+  "variant": "debug",
+  "scroll1": 551.24,
+  "scroll2": 553.38,
+  "scroll3": 555.51
+}

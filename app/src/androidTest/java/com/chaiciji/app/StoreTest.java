@@ -1,0 +1,157 @@
+package com.chaiciji.app;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+import androidx.test.platform.app.InstrumentationRegistry;
+import android.content.Context;
+import java.util.*;
+import static com.chaiciji.app.Rules.*;
+import static com.chaiciji.app.Store.*;
+
+public class StoreTest {
+    @Test public void actualPoolDrawsAndRestoresAfterClosingDatabase() throws Exception {
+        Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Card[] cards=readLibrary(c);
+        assertEquals(5377,cards.length);
+        Random rand=new Random(9);
+        int[] owned=new int[cards.length+1];
+        for(int i=0;i<10000;i++) {
+            int scope=i%3;
+            Set<String> spell=new HashSet<>();
+            for(int id:draw(cards,owned,scope,5,rand)){
+                Card card=cards[id-1];
+                assertTrue(spell.add(card.spell));
+                assertTrue(scope==0 || card.level==LEVELS[scope]);
+                owned[id]++;
+            }
+        }
+        String file="qa-"+UUID.randomUUID()+".db";
+        try {
+            int[] ids;
+            long pack;
+            try(Local db=new Local(c,cards,file)){
+                db.open(2,5,0);
+                State first=db.state();
+                assertEquals(1,first.owned);
+                assertEquals(1,first.active.shown);
+                ids=first.active.ids;
+                pack=first.active.id;
+                db.open(0,1,1);
+                db.advance(pack,1,2);
+                db.advance(pack,1,2);
+                assertEquals(2,db.state().draws);
+                db.add(ids[0],1);
+                Progress p=db.state().modes.get(1).get(ids[0]);
+                db.grade(1,p,2,100);
+                db.grade(1,p,2,200);
+                db.add(ids[0],1);
+            }
+            try(Local db=new Local(c,cards,file)){
+                State s=db.state();
+                assertEquals(1,s.packCount);
+                assertArrayEquals(ids,s.active.ids);
+                assertEquals(2,s.active.shown);
+                assertEquals(2,s.owned);
+                assertEquals(0,s.modes.get(0).get(ids[0]).reviews);
+                assertEquals(1,s.modes.get(1).get(ids[0]).reviews);
+                assertEquals(3*DAY+100,s.modes.get(1).get(ids[0]).due);
+                assertNull(s.next(1,false,3*DAY+99));
+                assertNotNull(s.next(1,false,3*DAY+100));
+                assertNotNull(s.next(2,true,0));
+                assertFalse(s.modes.get(2).containsKey(ids[0]));
+                for(int i=2;i<=5;i++) db.advance(pack,i,0);
+                assertNull(db.state().active);
+                assertEquals(5,db.state().owned);
+                db.open(1,1,2);
+                assertEquals(4,db.state().card(db.state().active.ids[0]).level);
+                assertEquals(2,db.history().size());
+                assertEquals(6,db.state().draws);
+            }
+        } finally {c.deleteDatabase(file);}
+    }
+
+    // Seed only the test database. Exercise the last three unowned cards and
+    // subsequent repeats through the same transactions as a user's next pack.
+    @Test public void fullAlbumPreservesScheduledReviewsAndHistoryAcrossRestart() throws Exception {
+        Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
+        Card[] cards = readLibrary(context);
+        int collected = cards.length - 3;
+        String file = "qa-full-" + UUID.randomUUID() + ".db";
+        long now = 1_000_000_000L;
+        int[] pack;
+        long packId;
+        try {
+            try (Local store = new Local(context, cards, file)) {
+                android.database.sqlite.SQLiteDatabase sql = store.getWritableDatabase();
+                sql.beginTransaction();
+                try {
+                    sql.execSQL("WITH RECURSIVE n(id) AS (VALUES(1) UNION ALL SELECT id+1 FROM n WHERE id<?) " +
+                            "INSERT INTO packs(id,created,pool,count,shown,closed) SELECT id,id,0,1,1,1 FROM n",
+                            new Object[] {collected});
+                    sql.execSQL("INSERT INTO draws(pack,slot,card,mode,shown_at) SELECT id,0,id,0,created FROM packs");
+                    sql.execSQL("INSERT INTO collection SELECT id,1,created FROM packs");
+                    for (int m = 0; m < 3; m++) {
+                        sql.execSQL("INSERT INTO progress(mode,card,reviews,streak,due) " +
+                                "SELECT ?,card,4,2,? FROM collection", new Object[]{m, now+(m+1)*DAY});
+                    }
+                    sql.setTransactionSuccessful();
+                } finally {
+                    sql.endTransaction();
+                }
+                assertEquals(collected, store.state().owned);
+                store.open(0, 5, 1);
+                Pack current = store.state().active;
+                pack = current.ids;
+                packId = current.id;
+                Set<String> spellings = new HashSet<>();
+                for (int i = 0; i < 5; i++) {
+                    assertTrue(spellings.add(cards[pack[i]-1].spell));
+                    assertEquals(i < 3, pack[i] > collected);
+                }
+                for (int shown = 1; shown <= 3; shown++) store.advance(packId, shown, 1);
+                assertEquals(cards.length, store.state().owned);
+            }
+            try (Local store = new Local(context, cards, file)) {
+                State before = store.state();
+                assertEquals(4, before.active.shown);
+                assertEquals(packId, before.active.id);
+                assertArrayEquals(pack, before.active.ids);
+                assertEquals(2, before.copies[pack[3]]);
+                assertEquals(1, before.copies[pack[4]]);
+                store.advance(packId, 4, 1);
+                store.advance(packId, 5, 1);
+                // Every card has been collected. Force the entire next pack to be repeats.
+                store.open(0, 5, 1);
+                Pack repeats = store.state().active;
+                for (int shown = 1; shown <= 5; shown++) store.advance(repeats.id, shown, 1);
+            }
+            try (Local store = new Local(context, cards, file)) {
+                State finalState = store.state();
+                assertNull(finalState.active);
+                assertEquals(cards.length, finalState.owned);
+                assertEquals(collected + 10, finalState.draws);
+                assertEquals(collected + 2, finalState.packCount);
+                assertArrayEquals(finalState.totals, finalState.tiers);
+                List<Pack> all = store.history();
+                assertEquals(finalState.packCount, all.size());
+                assertEquals(5, all.get(0).shown);
+                assertArrayEquals(pack, all.get(1).ids);
+                assertEquals(1, all.get(all.size()-1).ids[0]);
+                for (int mode = 0; mode < 3; mode++) {
+                    int pending = mode == 1 ? 3 : 0;
+                    long due = now + (mode+1)*DAY;
+                    assertArrayEquals(new int[]{pending,0,collected}, finalState.counts(mode,due-1));
+                    assertArrayEquals(new int[]{pending,collected,0}, finalState.counts(mode,due));
+                    Map<Integer, Progress> progress = finalState.modes.get(mode);
+                    for (int id = 1; id <= collected; id++) {
+                        assertEquals(due, progress.get(id).due);
+                        assertEquals(2, progress.get(id).streak);
+                        assertEquals(4, progress.get(id).reviews);
+                    }
+                }
+            }
+        } finally {
+            context.deleteDatabase(file);
+        }
+    }
+}

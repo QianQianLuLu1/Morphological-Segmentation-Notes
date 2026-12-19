@@ -1,0 +1,35 @@
+<resources>
+    <string name="app_name">拆词记</string>
+    <string name="word_count">%1$d 词</string>
+    <string name="remaining">本轮剩余 %1$d 词</string>
+    <string name="card_count">共 %1$d 张</string>
+    <string name="enrolled_mode">%1$s ✓</string>
+    <string name="collected_mode">%1$s已加入%2$s学习</string>
+    <style name="ChaicijiPopup" parent="android:style/Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/mint</item>
+    </style>
+    <style name="DialogMotion">
+        <item name="android:windowEnterAnimation">@anim/surface_in</item>
+        <item name="android:windowExitAnimation">@anim/surface_out</item>
+    </style>
+    <string name="card_number">#%1$s</string>
+    <string name="album_caption">CET-%1$d  ·  %2$s</string>
+    <string name="owned_count">已获得 ×%1$d</string>
+    <string name="locked">未获得</string>
+    <color name="paper">#FAF9F4</color>
+    <color name="mint">#9CEAD2</color>
+    <style name="Theme.Chaiciji" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowSplashScreenBackground">@color/paper</item>
+        <item name="android:colorAccent">#007965</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+    </style>
+</resources>

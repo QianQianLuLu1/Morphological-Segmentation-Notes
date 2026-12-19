@@ -1,0 +1,218 @@
+package com.chaiciji.app;
+
+import android.graphics.*;
+import android.text.*;
+import android.text.style.*;
+import android.view.*;
+import android.widget.*;
+import java.util.Locale;
+import java.util.regex.*;
+import static android.view.Gravity.*;
+import static com.chaiciji.app.Ui.*;
+import static com.chaiciji.app.Rules.*;
+
+/** A real, scrollable paper face. Hidden text is never added to the accessibility tree. */
+@android.annotation.SuppressLint("ViewConstructor") // Requires a local card and learning mode.
+final class WordSheet extends LinearLayout {
+    final Ui u;
+    final Card w;
+    final int mode;
+    final Runnable onAnswer;
+    private final LinearLayout paper,body;
+    private final ScrollView scroller;
+    private final Motion.Slot phonetics,definition;
+    private final LinearLayout example,notes,attribution;
+    private boolean soundShown;
+    private LinearLayout foot;
+    boolean answered,hint;
+    WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer){
+        this(u,w,mode,answered,onAnswer,false);
+    }
+    WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer,boolean externalAnswer){
+        super(u.ctx);
+        this.u=u;this.w=w;this.mode=mode;this.answered=answered||mode==0;this.onAnswer=onAnswer;
+        setOrientation(VERTICAL);
+        setBackground(u.shape(SOFT[w.tier],26,INK,2));
+        u.pad(this,7,7);
+        setElevation(u.dp(5));
+        paper=u.col();
+        paper.setBackground(u.shape(WHITE,20,0x271b4a3c,1));
+        u.add(this,paper,MATCH,MATCH);
+        LinearLayout head=u.row();
+        u.pad(head,14,0);
+        boolean compact=u.compact();u.add(paper,head,MATCH,compact?42:51);
+        u.add(head,u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]),WRAP,28);
+        u.gap(head,8);
+        u.add(head,u.txt("CET-"+w.level,13,SUB,true),WRAP,WRAP);
+        u.grow(head);
+        TextView sn=u.txt("NO. "+w.number(),12,SUB,true);sn.setTypeface(MONO);
+        u.add(head,sn,WRAP,WRAP);
+        body=u.col();
+        u.pad(body,compact?14:19,0);
+        scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
+        u.add(paper,scroller,MATCH,0,1);
+        u.gap(body,compact?0:6);
+        TextView title=u.fit(w.word,10,39,INK,true);title.setTypeface(HEAVY);
+        if(w.word.length()>=16)title.setMaxLines(2);
+        title.setLetterSpacing(-.025f);
+        u.add(body,title,MATCH,compact?44:58);
+        phonetics=u.add(body,new Motion.Slot(u),MATCH,WRAP);
+        u.gap(body,compact?9:20);
+        View cut=new View(getContext()){
+            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            @Override protected void onDraw(Canvas c){
+                p.setStrokeWidth(u.dp(1));p.setColor(0xffc3d4ca);
+                for(int i=0;i<getWidth();i+=u.dp(9))c.drawLine(i,getHeight()/2f,i+u.dp(5),getHeight()/2f,p);
+            }
+        };
+        u.add(body,cut,MATCH,2);
+        u.gap(body,compact?8:15);
+        definition=u.add(body,new Motion.Slot(u),MATCH,WRAP);
+        example=u.add(body,u.col(),MATCH,WRAP);
+        notes=u.add(body,u.col(),MATCH,WRAP);
+        attribution=u.add(body,u.col(),MATCH,WRAP);
+        u.gap(body,10);
+        u.add(body,new Seal(u,w.tier),MATCH,0,1);
+        if(!this.answered && !externalAnswer) {
+            foot=u.row();u.pad(foot,14,10);u.add(paper,foot,MATCH,71);
+            u.add(foot,u.button("查看答案",INK,WHITE,this::showAnswer),MATCH,MATCH);
+        }
+        render();
+    }
+    void showHint(){if(mode==2&&!answered&&!hint){hint=true;render();}}
+    void showAnswer(){
+        if(answered)return;
+        answered=true;
+        if(foot!=null){paper.removeView(foot);foot=null;}
+        render();
+        if(onAnswer!=null)onAnswer.run();
+    }
+    private void render() {
+        boolean compact=u.compact();
+        // Never construct an answer, even offscreen, until it has been requested.
+        if(!soundShown){
+            soundShown=mode!=2 || answered || hint;
+            phonetics.show(soundShown?u.mid("/"+w.ipa+"/",17,TEAL,false):
+                    u.mid("回想它的读音和含义",14,SUB,false),WRAP,0,4);
+        }
+        Motion.follow(u,example);Motion.follow(u,attribution);
+        if(answered) {
+            TextView def=u.txt(w.meaning.replace('　','\n'),17,INK,true);def.setLineSpacing(u.dp(4),1.06f);
+            definition.show(def,WRAP,0,6);
+        } else if(mode==1) {
+            String line=w.meaning.split("　",2)[0];
+            String pos=pos(line);
+            String visible=line.substring(Math.min(pos.length(),line.length())).trim().split("[，；（ ]")[0];
+            int show=visible.length()<2?0:Math.min(2,visible.length()/2);
+            String clue=pos+"  "+visible.substring(0,show)+"  ▰ ▰ ▰";
+            definition.show(u.txt(clue,17,INK,true),WRAP,0,5);
+        } else {
+            LinearLayout clue=u.col();u.gap(clue,9);
+            u.add(clue,u.mid(hint?"词性提示   "+pos(w.meaning):"先试着用中文解释这个词",16,INK,true),MATCH,WRAP);
+            if(!hint){
+                u.gap(clue,14);
+                u.add(clue,u.button("给我提示",SOFT[w.tier],INK,this::showHint),MATCH,46);
+            }
+            definition.show(clue,WRAP,0,4);
+        }
+        if((answered || mode==1) && example.getChildCount()==0){
+            u.gap(example,compact?12:18);
+            LinearLayout ex=u.col();u.pad(ex,compact?10:14,compact?8:13);
+            ex.setBackground(u.shape(0xfff4f6f1,14));
+            u.add(ex,u.txt("例句",12,TEAL,true),MATCH,WRAP);u.gap(ex,5);
+            TextView line=u.txt(highlight(),16,INK,false);line.setLineSpacing(u.dp(3),1.08f);
+            u.add(ex,line,MATCH,WRAP);u.add(example,ex,MATCH,WRAP);
+            if(isAttachedToWindow())Motion.enter(u,example,0,7,Motion.SWAP,34);
+        }
+        if(answered){
+            if(!w.aliases.isEmpty()){
+                boolean nonstandard=w.word.equals("Celsius")||w.word.equals("sober");
+                String note=nonstandard?"（建议使用卡面拼写）":
+                        w.word.equals("homosexual")?"（带冒犯意味，避免使用）":"";
+                field(notes,"大纲并列词形",w.aliases+note);
+            }
+            if(!w.family.isEmpty())field(notes,"相关词",w.family);
+            if(notes.getChildCount()>0 && isAttachedToWindow())Motion.enter(u,notes,0,6,Motion.SWAP,56);
+        }
+        if((answered || mode==1) && !w.source.isEmpty() && attribution.getChildCount()==0){
+                u.gap(attribution,16);
+                TextView src=u.txt("Tatoeba  #"+w.source+"  ·  "+w.author+"  ·  "+w.license,11,SUB,false);
+                u.click(src,()->new Popups(u,"例句来源").message(
+                        "Tatoeba  ·  "+w.author+"\nhttps://tatoeba.org/en/sentences/show/"+w.source+"\n\n"+w.license+"\n"+
+                        ("CC0".equals(w.license)?"https://creativecommons.org/publicdomain/zero/1.0/":"https://creativecommons.org/licenses/by/2.0/fr/"),
+                        "关闭"));
+                src.setMinHeight(u.dp(44));
+                u.add(attribution,src,MATCH,WRAP);
+                if(isAttachedToWindow())Motion.enter(u,attribution,0,5,Motion.SWAP,68);
+        }
+    }
+    private String pos(String def){
+        if(def.startsWith("情态"))return "情态动词";
+        int end=def.indexOf('.');
+        return end<0?"":def.substring(0,end+1);
+    }
+    private void field(LinearLayout content,String name,String value){
+        u.gap(content,12); u.add(content,u.txt(name+"   "+value,14,SUB,false),MATCH,WRAP);
+    }
+    private CharSequence highlight(){
+        SpannableString s=new SpannableString(w.example);
+        Matcher m=Pattern.compile("(?iu)(?<![\\p{L}])"+Pattern.quote(w.word)+"(?![\\p{L}])").matcher(s);
+        while(m.find()){
+            s.setSpan(new ForegroundColorSpan(TEAL),m.start(),m.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new StyleSpan(Typeface.BOLD),m.start(),m.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        return s;
+    }
+
+    private static final class Seal extends View {
+        private static Bitmap logo;
+        final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+        final Path star=new Path();
+        final RectF area=new RectF();
+        final Ui u;
+        final int tier;
+        Seal(Ui u,int tier){
+            super(u.ctx);this.u=u;this.tier=tier;
+            if(logo!=null)return;
+            logo=Bitmap.createBitmap(240,236,Bitmap.Config.ARGB_8888);
+            Canvas art=new Canvas(logo);
+            art.translate(118,100);art.scale(1.25f,1.25f);
+            new FoilArt(art).character();
+            FoilArt.face(art,p,star,0,1,2);
+        }
+        @Override protected void onDraw(Canvas c){
+            int h=getHeight(),w=getWidth();
+            if(h<u.dp(46))return;
+            float size=Math.min(u.dp(95),h*.83f);
+            float y=h*.48f;
+            area.set((w-size)*.5f,y-size*.49f,(w+size)*.5f,y+size*.49f);
+            p.setAlpha(95);c.drawBitmap(logo,null,area,p);
+            for(int j=-1;j<=1;j+=2){
+                p.setColor(GLOW[tier]);p.setAlpha(141);
+                c.drawPath(FoilArt.star(w*.5f+size*.68f*j,y+j*size*.1f,size*.092f,star),p);
+                c.drawCircle(w*.5f+size*.56f*j,y-j*size*.18f,size*.024f,p);
+            }
+        }
+    }
+    static View back(Ui u) {
+        return new View(u.ctx){
+            final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
+            final Path q=new Path();
+            @Override protected void onDraw(Canvas c){
+                float w=getWidth(),h=getHeight();
+                p.setStyle(Paint.Style.FILL);p.setColor(INK);
+                c.drawRoundRect(0,0,w,h,u.dp(26),u.dp(26),p);
+                p.setColor(MINT);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(u.dp(2));
+                c.drawRoundRect(u.dp(10),u.dp(10),w-u.dp(10),h-u.dp(10),u.dp(18),u.dp(18),p);
+                c.translate(w/2,h/2);float s=Math.min(w/260,h/320);c.scale(s,s);
+                for(int i=0;i<12;i++){
+                    c.rotate(30);
+                    c.drawLine(0,75,0,90,p);
+                }
+                p.setColor(SUN);p.setStyle(Paint.Style.FILL);c.drawPath(FoilArt.star(0,0,68,q),p);
+                p.setColor(WHITE);p.setTextAlign(Paint.Align.CENTER);p.setTypeface(HEAVY);p.setTextSize(13);
+                c.drawText("C H A I   C I   J I",0,132,p);
+            }
+        };
+    }
+}

@@ -1,0 +1,76 @@
+package com.chaiciji.app;
+
+import java.util.*;
+
+/** Pure draw and review rules, shared with the JVM tests. */
+final class Rules {
+    static final String[] MODES = {"入门", "进阶", "挑战"};
+    static final String[] POOLS = {"全部", "四级", "六级"};
+    static final String[] TIERS = {"普通", "稀有", "史诗", "传说"};
+    static final int[] LEVELS = {0, 4, 6};
+    static final long DAY = 86_400_000L;
+    private static final int[][] MINUTES = {{5,120,1440},{15,360,4320},{30,720,10080}};
+
+    static final class Card {
+        final int id, level, tier;
+        final String word, spell, ipa, meaning, example, aliases, family, source, author, license;
+        Card(int id, String word, String spell, String ipa, String meaning, String example,
+             int level, int tier, String aliases, String family, String source, String author, String license) {
+            this.id=id; this.word=word; this.spell=spell; this.ipa=ipa; this.meaning=meaning;
+            this.example=example; this.level=level; this.tier=tier; this.aliases=aliases;
+            this.family=family; this.source=source; this.author=author; this.license=license;
+        }
+        String number(){return String.format(Locale.ROOT, "%04d", id);}
+        String detail(){return "CET-" + level + " · " + TIERS[tier];}
+    }
+
+    static final class Progress {
+        final int id, reviews, streak;
+        final long due;
+        Progress(int id,int reviews,int streak,long due){
+            this.id=id; this.reviews=reviews; this.streak=streak; this.due=due;
+        }
+    }
+    static Progress rate(Progress old,int mode,int grade,long now) {
+        if(mode<0 || mode>=3 || grade<0 || grade>=3) throw new IllegalArgumentException("Invalid grade");
+        long base = MINUTES[mode][grade] * 60_000L;
+        long delta = grade==2 ? Math.min(60*DAY, base << Math.min(6,old.streak)) : base;
+        return new Progress(old.id,old.reviews+1,grade==2 ? old.streak+1 : 0,now+delta);
+    }
+
+    /** Sample fresh cards first, then repeats. Homographs and alternate spellings share a key. */
+    static int[] draw(Card[] cards, int[] owned, int pool, int size, Random rng) {
+        if (size!=1 && size!=5) throw new IllegalArgumentException("Invalid pack size");
+        ArrayList<Card> fresh=new ArrayList<>(), old=new ArrayList<>();
+        for(Card c:cards) {
+            if(pool!=0 && c.level!=LEVELS[pool]) continue;
+            (owned[c.id]==0?fresh:old).add(c);
+        }
+        Set<String> used=new HashSet<>();
+        int[] result=new int[size];
+        int n=0;
+        for(ArrayList<Card> list:Arrays.asList(fresh,old)) {
+            for(int left=list.size();left>0;left--) {
+                int index=rng.nextInt(left);
+                Card card=list.get(index);
+                list.set(index,list.get(left-1));
+                if(used.add(card.spell)) result[n++]=card.id;
+                if(n==size) return result;
+            }
+        }
+        throw new IllegalStateException("Not enough distinct spellings");
+    }
+    // Prefer 90–120 Hz at the current resolution. When that range is absent,
+    // request the lowest faster option (for example a 60/144 Hz phone).
+    static boolean betterRate(float current,float candidate) {
+        if(!(candidate>=89f))return false;
+        if(current<89f)return true;
+        if(candidate<=120.5f)return current>120.5f || candidate>current;
+        return current>120.5f && candidate<current;
+    }
+
+    static boolean matches(Card c,int pool,int rarity,int status,int copies) {
+        return (pool==0 || LEVELS[pool]==c.level) && (rarity==0 || rarity==c.tier+1)
+            && (status==0 || (status==1)==(copies>0));
+    }
+}

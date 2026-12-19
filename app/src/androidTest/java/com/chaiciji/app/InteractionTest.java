@@ -1,0 +1,395 @@
+package com.chaiciji.app;
+
+import android.os.SystemClock;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.Switch;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import androidx.activity.BackEventCompat;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.platform.app.InstrumentationRegistry;
+import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicReference;
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+/** Exercise the same labelled controls that are exposed to keyboard and touch users. */
+public final class InteractionTest {
+    private static View find(View root, String label) {
+        if (root.getVisibility() != View.VISIBLE) return null;
+        if (root instanceof TextView && label.contentEquals(((TextView) root).getText())) return root;
+        if (root instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) root;
+            for (int i=0; i<group.getChildCount(); i++) {
+                View hit = find(group.getChildAt(i), label);
+                if (hit != null) return hit;
+            }
+        }
+        return null;
+    }
+
+    private static View control(MainActivity a, String label) {
+        View hit = find(a.getWindow().getDecorView(), label);
+        assertNotNull(label, hit);
+        while (!hit.isClickable() && hit.getParent() instanceof View) hit = (View) hit.getParent();
+        assertTrue(label, hit.isClickable());
+        return hit;
+    }
+
+    private static void await(ActivityScenario<MainActivity> scene, String label) {
+        long limit = SystemClock.uptimeMillis() + 6000;
+        AtomicBoolean found = new AtomicBoolean();
+        do {
+            scene.onActivity(a -> found.set(find(a.getWindow().getDecorView(), label) != null));
+            if (found.get()) return;
+            SystemClock.sleep(40);
+        } while (SystemClock.uptimeMillis() < limit);
+        fail("Missing control " + label);
+    }
+
+    private static View findDescription(View view,String prefix){
+        CharSequence name=view.getContentDescription();
+        if(name!=null && name.toString().startsWith(prefix))return view;
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                View hit=findDescription(group.getChildAt(i),prefix);
+                if(hit!=null)return hit;
+            }
+        }
+        return null;
+    }
+
+    private static TextView textStartingWith(View view,String prefix){
+        if(view instanceof TextView && ((TextView)view).getText().toString().startsWith(prefix))return (TextView)view;
+        if(view instanceof ViewGroup){
+            ViewGroup group=(ViewGroup)view;
+            for(int i=0;i<group.getChildCount();i++){
+                TextView found=textStartingWith(group.getChildAt(i),prefix);
+                if(found!=null)return found;
+            }
+        }
+        return null;
+    }
+
+    @Test public void filteringKeepsTheIdentityOfRetainedCardsAndTheLastSelectionWins(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"图鉴");
+            scene.onActivity(a -> {
+                control(a,"图鉴").performClick();
+                control(a,"清除筛选").performClick();
+            });
+            await(scene,"共 5377 张");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            long[] id={-1};
+            AtomicReference<String> number=new AtomicReference<>();
+            scene.onActivity(a -> {
+                View root=a.getWindow().getDecorView();
+                TextView first=textStartingWith(root,"#");
+                number.set(first.getText().toString());
+                View host=first;
+                while(!(host instanceof RecyclerView))host=(View)host.getParent();
+                RecyclerView grid=(RecyclerView)host;
+                id[0]=grid.getChildItemId(grid.getChildAt(0));
+                assertNotEquals("Stable identity for the current card",RecyclerView.NO_ID,id[0]);
+                String course=textStartingWith(grid.getChildAt(0),"CET-").getText().toString().startsWith("CET-4")?"四级":"六级";
+                for(String label:new String[]{"六级","四级","全部",course})control(a,label).performClick();
+                assertTrue(control(a,course).isSelected());
+                assertNotNull(find(root,course.equals("四级")?"共 4114 张":"共 1263 张"));
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a -> {
+                View root=a.getWindow().getDecorView();
+                View tile=find(root,number.get());
+                assertNotNull(tile);
+                while(!(tile.getParent() instanceof RecyclerView))tile=(View)tile.getParent();
+                assertEquals(id[0],((RecyclerView)tile.getParent()).getChildItemId(tile));
+                control(a,"清除筛选").performClick();
+            });
+        }
+    }
+
+    // Opt in only on a dedicated debug installation. This drives real draws and reviews.
+    private static void requireTestProfile(){
+        org.junit.Assume.assumeTrue("Pass -e motionProfile true on a disposable test device",
+                Boolean.parseBoolean(InstrumentationRegistry.getArguments().getString("motionProfile")));
+    }
+    private static void collect(ActivityScenario<MainActivity> scene){
+        await(scene,"单抽");
+        scene.onActivity(a -> control(a,"单抽").performClick());
+        await(scene,"沿虚线向右撕开");
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scene.onActivity(a -> assertTrue(findDescription(a.getWindow().getDecorView(),"按住卡包顶部")
+                .performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,null)));
+        await(scene,"收下卡片");
+        long until=SystemClock.uptimeMillis()+6000;
+        do {
+            scene.onActivity(a -> {
+                if(find(a.getWindow().getDecorView(),"收下卡片")!=null)
+                    control(a,"收下卡片").performClick();
+            });
+            AtomicBoolean home=new AtomicBoolean();
+            scene.onActivity(a -> home.set(find(a.getWindow().getDecorView(),"单抽")!=null &&
+                    find(a.getWindow().getDecorView(),"五连抽")!=null));
+            if(home.get())return;
+            SystemClock.sleep(45);
+        }while(SystemClock.uptimeMillis()<until);
+        fail("Failed to collect a single card");
+    }
+
+    @Test public void gradingChangesOneCardAndKeepsTheSessionHeaderAndFocus(){
+        requireTestProfile();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"学习");
+            scene.onActivity(a -> {
+                control(a,"学习").performClick();
+                control(a,"入门").performClick();
+                control(a,"抽卡").performClick();
+            });
+            collect(scene);collect(scene);
+            scene.onActivity(a -> {
+                control(a,"学习").performClick();
+                control(a,"学习新词").performClick();
+            });
+            await(scene,"记住了");
+            AtomicReference<View> header=new AtomicReference<>();
+            AtomicReference<String> after=new AtomicReference<>();
+            scene.onActivity(a -> {
+                View root=a.getWindow().getDecorView();
+                header.set(find(root,"学习新词"));
+                View back=findDescription(root,"返回");
+                assertTrue(back.requestFocusFromTouch());
+                CharSequence count=textStartingWith(root,"本轮剩余 ").getText();
+                after.set("本轮剩余 "+(Integer.parseInt(count.toString().split(" ")[1])-1)+" 词");
+                View action=control(a,"记住了");
+                action.performClick();action.performClick();
+            });
+            await(scene,after.get());
+            scene.onActivity(a -> {
+                View root=a.getWindow().getDecorView();
+                assertSame("The heading stays on screen between words",header.get(),find(root,"学习新词"));
+                assertTrue(findDescription(root,"返回").isFocused());
+            });
+        }
+    }
+
+    @Test public void leavingDetailsRestoresFocusToTheCardThatWasOpened(){
+        requireTestProfile();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            collect(scene);
+            scene.onActivity(a -> {
+                control(a,"图鉴").performClick();control(a,"清除筛选").performClick();
+            });
+            await(scene,"共 5377 张");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            AtomicReference<String> source=new AtomicReference<>();
+            scene.onActivity(a -> {
+                TextView number=textStartingWith(a.getWindow().getDecorView(),"#");
+                source.set(number.getText().toString());
+                View item=control(a,source.get());
+                assertTrue(item.requestFocusFromTouch());
+                item.performClick();
+            });
+            await(scene,"单词详情");
+            SystemClock.sleep(430);
+            scene.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
+            await(scene,source.get());
+            SystemClock.sleep(420);
+            scene.onActivity(a -> {
+                View item=control(a,source.get());
+                assertTrue("Focus should land on the original card",item.isFocused());
+                assertEquals(1,item.getAlpha(),.001f);
+            });
+        }
+    }
+
+    private static ScrollView scrollAround(View child) {
+        View view = child;
+        while (!(view instanceof ScrollView) && view.getParent() instanceof View)
+            view = (View) view.getParent();
+        assertTrue(view instanceof ScrollView);
+        return (ScrollView) view;
+    }
+
+    @Test public void returningFromCreditsKeepsTheSameSettingsInReach() {
+        try (ActivityScenario<MainActivity> scene = ActivityScenario.launch(MainActivity.class)) {
+            await(scene, "我的");
+            scene.onActivity(a -> control(a, "我的").performClick());
+            String link = "词库来源与开源许可";
+            await(scene, link);
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            int[] offset = {0};
+            scene.onActivity(a -> {
+                View item = control(a, link);
+                ScrollView page = scrollAround(item);
+                page.scrollTo(0, page.getChildAt(0).getHeight());
+                offset[0] = page.getScrollY();
+                item.performClick();
+                assertNull(find(a.getWindow().getDecorView(), "减少动态效果"));
+            });
+            scene.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
+            await(scene, "减少动态效果");
+            androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a -> assertEquals(offset[0], scrollAround(control(a, link)).getScrollY()));
+        }
+    }
+
+    @Test public void studyActionClearsTheFloatingNavigation(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"学习");
+            scene.onActivity(a->control(a,"学习").performClick());
+            await(scene,"学习新词");
+            SystemClock.sleep(380);
+            scene.onActivity(a->{
+                android.content.res.Configuration display=a.getResources().getConfiguration();
+                if(display.screenHeightDp<540 || display.screenWidthDp>=display.screenHeightDp)return;
+                View action=control(a,"学习新词"),navigation=control(a,"图鉴");
+                int[] button=new int[2],bar=new int[2];
+                action.getLocationOnScreen(button);navigation.getLocationOnScreen(bar);
+                assertTrue("The complete new-word action should be above the floating tabs",
+                        button[1]+action.getHeight()<=bar[1]);
+            });
+        }
+    }
+
+    @Test public void backFollowsEitherEdgeAndCancelReturnsToTheSamePage() {
+        try (ActivityScenario<MainActivity> scene = ActivityScenario.launch(MainActivity.class)) {
+            await(scene, "我的");
+            scene.onActivity(a -> control(a, "我的").performClick());
+            String title = "词库来源与开源许可";
+            await(scene, title);
+            scene.onActivity(a -> control(a, title).performClick());
+            int[] atRest = new int[2];
+            SystemClock.sleep(410);
+            scene.onActivity(a -> find(a.getWindow().getDecorView(),title).getLocationInWindow(atRest));
+            for(int edge : new int[]{BackEventCompat.EDGE_LEFT, BackEventCompat.EDGE_RIGHT}){
+                scene.onActivity(a -> {
+                    View link = find(a.getWindow().getDecorView(),title);
+                    int sign = edge == BackEventCompat.EDGE_LEFT ? 1 : -1;
+                    float start = sign>0 ? 0 : a.getWindow().getDecorView().getWidth();
+                    a.getOnBackPressedDispatcher().dispatchOnBackStarted(new BackEventCompat(start,180,0,edge));
+                    a.getOnBackPressedDispatcher().dispatchOnBackProgressed(new BackEventCompat(start+sign*200,180,.8f,edge));
+                    int[] position = new int[2];
+                    link.getLocationInWindow(position);
+                    if(a.reduced()) assertArrayEquals(atRest,position);
+                    else assertTrue("Page should move away from the active edge",(position[0]-atRest[0])*sign>5);
+                    a.getOnBackPressedDispatcher().dispatchOnBackCancelled();
+                });
+                SystemClock.sleep(320);
+                scene.onActivity(a -> {
+                    int[] position = new int[2];
+                    find(a.getWindow().getDecorView(),title).getLocationInWindow(position);
+                    assertArrayEquals(atRest,position);
+                });
+            }
+            scene.onActivity(a -> {
+                a.getOnBackPressedDispatcher().dispatchOnBackStarted(new BackEventCompat(0,180,0,0));
+                a.getOnBackPressedDispatcher().dispatchOnBackProgressed(new BackEventCompat(200,180,.6f,0));
+                a.getOnBackPressedDispatcher().onBackPressed();
+            });
+            await(scene,"点触光感");
+        }
+    }
+
+    @Test public void navigationRemainsUsableDuringRapidSwitchesAndSelectionFollowsContent() {
+        try (ActivityScenario<MainActivity> scene = ActivityScenario.launch(MainActivity.class)) {
+            await(scene, "图鉴");
+            scene.onActivity(a -> {
+                View album = control(a, "图鉴");
+                View study = control(a, "学习");
+                for(int i=0;i<3;i++) {
+                    album.performClick();
+                    assertTrue(album.isAttachedToWindow());
+                    assertTrue(album.isSelected());
+                    assertNotNull(find(a.getWindow().getDecorView(), "收藏图鉴"));
+                    study.performClick();
+                    assertTrue(study.isSelected());
+                    assertFalse(album.isSelected());
+                    assertNotNull(find(a.getWindow().getDecorView(), "学习新词"));
+                }
+            });
+        }
+    }
+
+    @Test public void previousPageBridgesTheFirstFrameWithoutRemainingInteractive() {
+        try (ActivityScenario<MainActivity> scene = ActivityScenario.launch(MainActivity.class)) {
+            await(scene,"五连抽");
+            AtomicReference<View> old=new AtomicReference<>();
+            scene.onActivity(a -> {
+                View button=control(a,"五连抽");
+                old.set(button);
+                assertTrue(button.isLaidOut());
+                control(a,"学习").performClick();
+                View root=a.getWindow().getDecorView();
+                assertNull("Exited controls must leave the interactive tree", find(root,"五连抽"));
+                assertNotNull(find(root,"学习新词"));
+                assertEquals("Keep the old page visible until the new one can draw",
+                        !a.reduced(), button.isAttachedToWindow());
+            });
+            long limit=SystemClock.uptimeMillis()+4000;
+            AtomicBoolean attached=new AtomicBoolean(true);
+            do {
+                scene.onActivity(a -> attached.set(old.get().isAttachedToWindow()));
+                if(!attached.get())break;
+                SystemClock.sleep(32);
+            } while (SystemClock.uptimeMillis()<limit);
+            assertFalse("Exit overlay must be released",attached.get());
+        }
+    }
+
+    @Test public void recreatingSettingsRetainsTheSelectedMaterialAndLight() {
+        try (ActivityScenario<MainActivity> scene = ActivityScenario.launch(MainActivity.class)) {
+            await(scene, "我的");
+            String[] original = {"自然"};
+            boolean[] light = {true};
+            scene.onActivity(a -> {
+                control(a, "我的").performClick();
+                for (String name : new String[]{"真实", "自然", "柔和"}) {
+                    if (control(a, name).isSelected()) original[0] = name;
+                }
+                Switch touch = (Switch) control(a, "点触光感");
+                light[0] = touch.isChecked();
+                touch.performClick();
+                for (String name : new String[]{"自然", "真实", "柔和"}) {
+                    control(a, name).performClick();
+                    assertTrue(control(a, name).isSelected());
+                }
+            });
+            scene.recreate();
+            await(scene, "柔和");
+            scene.onActivity(a -> {
+                assertTrue(control(a, "柔和").isSelected());
+                assertFalse(control(a, "真实").isSelected());
+                Switch touch = (Switch) control(a, "点触光感");
+                assertNotEquals(light[0], touch.isChecked());
+                control(a, original[0]).performClick();
+                touch.performClick();
+            });
+        }
+    }
+
+    @Test public void changingPoolModeOrAlbumFilterKeepsTheFocusedControl() {
+        try (ActivityScenario<MainActivity> scene = ActivityScenario.launch(MainActivity.class)) {
+            await(scene,"图鉴");
+            scene.onActivity(a -> {
+                String[] tabs={"抽卡","学习","图鉴"};
+                String[][] labels={{"全部","四级","六级"},{"入门","进阶","挑战"},{"全部","四级","六级"}};
+                for(int i=0;i<tabs.length;i++){
+                    control(a,tabs[i]).performClick();
+                    String initial=labels[i][0];
+                    for(String name:labels[i]) if(control(a,name).isSelected())initial=name;
+                    View primary=i==1?control(a,"学习新词"):null;
+                    View change=control(a,initial.equals(labels[i][1])?labels[i][2]:labels[i][1]);
+                    assertTrue(change.requestFocusFromTouch());
+                    change.performClick();
+                    assertTrue(tabs[i],change.isFocused() && change.isAttachedToWindow() && change.isSelected());
+                    if(primary!=null)assertSame("Mode change leaves actions in place",primary,control(a,"学习新词"));
+                    control(a,initial).performClick();
+                }
+            });
+        }
+    }
+}

@@ -1,0 +1,156 @@
+"""Offline word bank builder and verifier. Usage: python tools/build_lexicon.py [--verify] [--pdf file]"""
+import csv,sqlite3,re,hashlib,math,unicodedata,argparse,collections,tempfile,os
+from pathlib import Path
+if __package__:
+    from .words import expand
+else:
+    from words import expand
+BASE=Path(__file__).resolve().parents[1]
+SRC=BASE/'tools/lexicon.tsv'
+OUT=BASE/'app/src/main/assets/cet.sqlite'
+def require(ok,message):
+    if not ok: raise ValueError(message)
+def norm(s):
+    return re.sub(r"[\s\-’‐']+",' ',unicodedata.normalize('NFKC',s).casefold()).strip()
+def validate(entries,pdf=None):
+    require(len(entries)==5377,'Expected 5377 printed headword rows')
+    orig=None
+    if pdf:
+        from read_syllabus import syllabus
+        orig=syllabus(pdf)
+    examples=set()
+    for i,r in enumerate(entries):
+        key=r['word']
+        req=['word','meaning','example','ipa','raw']
+        require(all(r[k].strip() for k in req),key+' missing content')
+        require(int(r['id'])==i+1 and int(r['page'])==16+i//42 and int(r['row'])==1+i%42,key+' missing row')
+        require(r['level'] in ('4','6'),key+' invalid level')
+        head,*aliases=expand(r['raw'])
+        family=dict.fromkeys(word for related in r['related'].split(' / ') if related for word in expand(related))
+        require(head==key and r['aliases']==' / '.join(aliases),key+' missing or misassigned variant')
+        require(r['family']==' / '.join(family),key+' missing or misassigned derivative')
+        require((r['license']=='原创') == (not r['sentence_id'] and not r['author']),key+' invalid source fields')
+        require(bool(re.search('[一-龥]',r['meaning'])) and not re.search('暂无|待补|释义缺失|例句缺失|占位符|TODO',str(r)), key+' invalid definition')
+        require(bool(re.fullmatch('[a-zɑæɒɔəɛɜʌɪʊθðʃʒŋɡɐɚɝˈˌː ,ʤʧ]+',r['ipa'])),key+' invalid IPA '+r['ipa'])
+        require(re.search(r'(?<!\w)'+re.escape(norm(key))+r'(?!\w)',norm(r['example'])),key+' usage not found in '+r['example'])
+        require(re.search(r'(?<!\w)'+re.escape(key)+r'(?!\w)', r['example'], re.I),key+' missing inline highlight')
+        require(not re.search('文件分配表|寻找指定的字符串|批处理文件的流程|硬盘分区|国别设定|命令处理器|输出设备',r['meaning']),key+' check technical notes')
+        require(all(p.count('ˈ')<=1 for p in r['ipa'].split(', ')),key+' check IPA stress')
+        require(norm(r['example']) not in examples,key+' repeated sentence')
+        examples.add(norm(r['example']))
+        require(r['license']=='原创' or (r['sentence_id'].isnumeric() and r['author'] and r['license'] in ('CC0','CC BY 2.0 FR')),key+' missing credit')
+        if orig:
+            actual=orig[i]
+            for field in ['raw','related','level','page','row','id']:
+                expected=actual[field] if field!='related' else ' / '.join(actual[field])
+                require(str(expected)==r[field],key+' changed '+field)
+    require(sum(r['level']=='6' for r in entries)==1263,'CET-6 count')
+    for key,n in collections.Counter(norm(r['word']) for r in entries).items():
+        if n>1:
+            require(len({r['meaning'] for r in entries if norm(r['word'])==key})==n,'duplicate sense '+key)
+# Editorial upper bounds for phrases, inflections and regional spellings that
+# are absent or seriously underrepresented in one or both frequency lists.
+# These are scoring parameters only. Original BNC/FRQ values stay in the TSV.
+RANK_CAPS={
+    'according to':500, 'ought to':850, 'email':1300, 'cell phone':1500,
+    'living room':1600, 'ice cream':1900, 'well-known':1900, 'smartphone':2100,
+    'hot dog':2800, 'air conditioning':3000, 'kilometer':2700, 'kilogram':3000,
+    'liter':3300, 'millimeter':4300, 'Celsius':3400, 'centigrade':4700,
+    'chopstick':3500, 'grandchild':3000, 'customs':3500, 'preposition':5300,
+    'X-ray':3500, 'upload':4100, 'podcast':4500, 'bestseller':5400
+}
+
+def score(r):
+    ranks=[int(r[k]) for k in ('frq','bnc') if int(r[k])>0]
+    if len(ranks)==2:
+        # Cap a disagreement at twice the more frequent rank. In particular,
+        # BNC 46,212 vs FRQ 59 should not make "them" a legendary word.
+        rank=min(2*min(ranks),math.sqrt(ranks[0]*ranks[1]))
+    elif ranks:
+        rank=min(ranks[0],9600 if r['level']=='4' else 23000)
+    else:
+        rank=3200 if r['level']=='4' else 8900
+    rank=min(rank,RANK_CAPS.get(r['word'],rank))
+    freq=min(1,math.log10(1+rank)/5)
+    spelling=sum(letter.isalpha() for letter in r['word'])
+    difficulty=55*freq+3*(r['level']=='6')+11*min(1,spelling/13)
+    value=1.5*int(r['oxford'])+.6*int(r['collins'])+min(3,r['family'].count(' / ')+int(bool(r['family'])))
+    return round(difficulty+value,4)
+def draw_keys(entries):
+    """One in-pack key for matching headings, accents, and alternative spellings.
+    Keep every row's ID for progress and collecting. 'tyre/tire' may overlap
+    'tire', and the printed 'resume' and 'résumé' should not share one pack.
+    """
+    def key(s):
+        return ''.join(c for c in unicodedata.normalize("NFD", norm(s))
+                       if not unicodedata.combining(c))
+
+    parent = {}
+    def find(k):
+        parent.setdefault(k,k)
+        while parent[k]!=k:
+            parent[k]=parent[parent[k]]
+            k=parent[k]
+        return k
+    for r in entries:
+        main=key(r["word"])
+        for alternative in r["aliases"].split(" / "):
+            if alternative:
+                parent[find(key(alternative))]=find(main)
+    result={r["id"]:find(key(r["word"])) for r in entries}
+    check={}
+    for r in entries:
+        for text in [r["word"]]+r["aliases"].split(" / "):
+            if text:
+                group=result[r["id"]]
+                require(check.setdefault(key(text),group)==group, "Unmerged spelling "+text)
+    return result
+
+def payload(pdf=None):
+    with SRC.open(encoding='utf8',newline='') as stream:
+        entries=list(csv.DictReader(stream,delimiter='\t'))
+    validate(entries,pdf)
+    rarity={r['id']:sum(j>=round(len(entries)*t) for t in (.60,.87,.97)) for j,r in enumerate(sorted(entries,key=lambda r:(score(r),int(r['id']))))}
+    require(all(rarity[r['id']]==0 for r in entries if r['word'] in
+                {'them','queen','the','me','I','according to','apple','kilometer'}),
+            'Unexpected score for a common term')
+    require(all(rarity[r['id']]>=2 for r in entries if r['word'] in
+                {'petrochemical','metabolism','encyclopedia','prerequisite'}),
+            'Unexpected score for a specialist term')
+    groups=draw_keys(entries)
+    return [(int(r['id']),r['word'],groups[r['id']],r['ipa'],r['meaning'],r['example'],int(r['level']),rarity[r['id']],r['aliases'],r['family'],r['sentence_id'],r['author'],r['license'],score(r)) for r in entries]
+def run(verify=False,pdf=None):
+    rows=payload(pdf)
+    if not verify:
+        OUT.parent.mkdir(exist_ok=True,parents=True)
+        with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:
+            tmp=Path(temp)/'new.db'
+            c=sqlite3.connect(tmp)
+            c.executescript("""PRAGMA page_size=4096;
+              PRAGMA user_version=1;
+              CREATE TABLE words(id INTEGER PRIMARY KEY,word TEXT NOT NULL,spell TEXT NOT NULL,
+              ipa TEXT NOT NULL,meaning TEXT NOT NULL,example TEXT NOT NULL,level INTEGER NOT NULL,
+              rarity INTEGER NOT NULL,aliases TEXT NOT NULL,family TEXT NOT NULL,sentence_id TEXT NOT NULL,
+              author TEXT NOT NULL,license TEXT NOT NULL,difficulty REAL NOT NULL);
+            """)
+            c.executemany("INSERT INTO words VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",rows)
+            c.commit()
+            c.close()
+            os.replace(tmp,OUT)
+    db=sqlite3.connect(OUT.resolve().as_uri()+'?mode=ro',uri=True)
+    require(db.execute('PRAGMA integrity_check').fetchone()[0]=='ok','broken database')
+    require(db.execute('SELECT * FROM words ORDER BY id').fetchall()==rows,'assets and sources differ')
+    stats=db.execute('select rarity,count(*),sum(level=4),sum(level=6),round(avg(difficulty),2) from words group by rarity order by rarity').fetchall()
+    require(len(stats)==4 and all(b[4]>a[4] and b[3]/b[1]>a[3]/a[1]
+                                   for a,b in zip(stats,stats[1:])), 'rarity order or CET-6 share')
+    db.close()
+    digest=hashlib.sha256(OUT.read_bytes()).hexdigest()
+    if not verify: OUT.with_suffix('.sha256').write_bytes((digest+'\n').encode())
+    require(OUT.with_suffix('.sha256').read_text().strip()==digest,'checksum mismatch')
+    print('Validated all rows and %s unique sentences. SHA-256 %s'%(len(rows),digest))
+    print('Rarity, count, CET4, CET6, mean score:',stats)
+if __name__=='__main__':
+    args=argparse.ArgumentParser()
+    args.add_argument('--verify',action='store_true')
+    args.add_argument('--pdf')
+    run(**vars(args.parse_args()))

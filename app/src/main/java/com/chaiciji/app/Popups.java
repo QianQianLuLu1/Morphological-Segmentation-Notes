@@ -1,0 +1,109 @@
+package com.chaiciji.app;
+
+import android.app.Dialog;
+import android.graphics.Insets;
+import android.view.*;
+import android.widget.*;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+
+import static com.chaiciji.app.Ui.*;
+
+/** Native window focus, Back and accessibility are retained for every modal surface. */
+final class Popups {
+    private final Ui u;
+    private final Dialog dialog;
+    private final LinearLayout body;
+
+    Popups(Ui ui,String title) {
+        u=ui;
+        dialog=new Dialog(ui.ctx,R.style.ChaicijiPopup);
+        dialog.setTitle(title);
+        body=u.col();u.pad(body,20,20);
+        TextView heading=u.txt(title,21,INK,true);
+        heading.setAccessibilityHeading(true);
+        u.add(body,heading,MATCH,WRAP);u.gap(body,16);
+        ScrollView content=u.scroll(body);
+        content.setAccessibilityPaneTitle(title);
+        dialog.setContentView(content);
+    }
+    private void dismiss(Runnable action){
+        if(!dialog.isShowing())return;
+        dialog.dismiss();
+        if(action!=null)action.run();
+    }
+    void choices(String[] values,int selected,IntConsumer picked){
+        for(int i=0;i<values.length;i++){
+            int index=i;
+            String[] parts=values[i].split("　",2);
+            LinearLayout option=u.row(),text=u.col();
+            u.pad(option,14,11);
+            boolean active=i==selected;
+            u.glass.finish(option,16,active?AQUA:WHITE);
+            u.add(text,u.txt(parts[0],16,active?TEAL:INK,true),MATCH,WRAP);
+            if(parts.length==2) {
+                u.gap(text,3);u.add(text,u.txt(parts[1],13,SUB,false),MATCH,WRAP);
+            }
+            u.add(option,text,0,WRAP,1);
+            if(active){
+                Icon check=u.add(option,u.icon(CHECK,TEAL),22,22);
+                if(!u.glass.reduced()){
+                    check.setScaleX(.68f);check.setScaleY(.68f);
+                    check.animate().scaleX(1).scaleY(1).setStartDelay(64)
+                            .setDuration(Motion.SWAP).setInterpolator(Motion.SETTLE).start();
+                }
+            }
+            option.setSelected(active);option.setContentDescription(values[i]);
+            option.setMinimumHeight(u.dp(50));
+            u.click(option,16,()->dismiss(()->picked.accept(index)));
+            u.add(body,option,MATCH,WRAP);u.gap(body,7);
+        }
+        u.gap(body,5);
+        u.add(body,u.button("取消",WASH,INK,dialog::cancel),MATCH,48);
+        show(true);
+    }
+    void message(String message,String ok){
+        message(message,ok,null,null,null,true);
+    }
+    void message(String message,String ok,Runnable confirm,String cancel,Runnable negative,boolean cancelable) {
+        TextView text=u.txt(message,15,INK,false);
+        text.setLineSpacing(u.dp(3),1.12f);text.setTextIsSelectable(true);
+        u.add(body,text,MATCH,WRAP);u.gap(body,21);
+        LinearLayout buttons=u.row();
+        if(cancel!=null) {
+            u.add(buttons,u.button(cancel,WASH,INK,()->dismiss(negative)),0,50,1);
+            u.gap(buttons,10);
+        }
+        u.add(buttons,u.button(ok,INK,WHITE,()->dismiss(confirm)),0,50,1);
+        u.add(body,buttons,MATCH,WRAP);
+        show(cancelable);
+    }
+    private void show(boolean cancelable){
+        Window window=dialog.getWindow();
+        WindowManager manager=u.ctx.getSystemService(WindowManager.class);
+        WindowMetrics metrics=manager.getCurrentWindowMetrics();
+        Insets insets=metrics.getWindowInsets().getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+        int width=metrics.getBounds().width()-insets.left-insets.right;
+        window.setWindowAnimations(u.glass.reduced()?0:R.style.DialogMotion);
+        // A device can revoke cross-window blurring while a dialog is open, e.g. on battery saver.
+        Consumer<Boolean> update=enabled->{
+            Glass.Level level=u.glass.level();
+            int alpha=enabled?Math.max(184,level.tint):Math.min(251,214+level.tint/6);
+            window.setBackgroundDrawable(u.shape(Glass.alpha(PAPER,alpha),27,0xdfffffff,1));
+            window.setDimAmount(enabled?.18f:.28f);
+            window.setBackgroundBlurRadius(enabled?u.dp(level.blur):0);
+        };
+        update.accept(manager.isCrossWindowBlurEnabled());
+        dialog.setCancelable(cancelable);
+        dialog.setCanceledOnTouchOutside(cancelable);
+        if(u.modal!=null)u.modal.dismiss();
+        u.modal=dialog;
+        dialog.setOnDismissListener(d->{
+            manager.removeCrossWindowBlurEnabledListener(update);
+            if(u.modal==dialog)u.modal=null;
+        });
+        dialog.show();
+        window.setLayout(Math.min(u.dp(390),width-u.dp(32)),WRAP);
+        manager.addCrossWindowBlurEnabledListener(update);
+    }
+}

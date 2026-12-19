@@ -1,0 +1,612 @@
+package com.chaiciji.app;
+
+import android.animation.*;
+import android.content.*;
+import android.graphics.*;
+import android.os.*;
+import android.provider.Settings;
+import android.view.*;
+import android.view.animation.*;
+import android.widget.*;
+import androidx.activity.BackEventCompat;
+import androidx.activity.ComponentActivity;
+import androidx.activity.OnBackPressedCallback;
+import java.util.*;
+import java.util.function.IntConsumer;
+import static android.view.Gravity.*;
+import static com.chaiciji.app.Ui.*;
+import static com.chaiciji.app.Rules.*;
+import static com.chaiciji.app.Store.*;
+
+public final class MainActivity extends ComponentActivity {
+    Ui u;
+    FrameLayout root;
+    private Glass.Source pages;
+    private Glass.Paper paper;
+    private ChoiceBar navigation;
+    private View bottomFade;
+    private PageMotion pageMotion;
+    private boolean returning;
+    private int lastTab=-1;
+    SharedPreferences prefs;
+    Store app;
+    State state;
+    int tab,mode,pool;
+    boolean busy,animating;
+    private Runnable backAction;
+    private Runnable pendingFlip;
+    private ValueAnimator motion;
+    private Screens screens;
+    private final Handler main=new Handler(Looper.getMainLooper());
+    private final android.database.ContentObserver animationScale=new android.database.ContentObserver(main){
+        @Override public void onChange(boolean selfChange){motionPreferenceChanged();}
+    };
+    private boolean visible,stageActive;
+    private final Runnable settleDisplay=()->{stageActive=false;highFps(false);};
+    private void sealFrameRate(boolean pressed){
+        main.removeCallbacks(settleDisplay);
+        if(reduced() || !visible){settleDisplay.run();return;}
+        if(!stageActive){stageActive=true;highFps(true);}
+        if(!pressed)main.postDelayed(settleDisplay,PackStage.IDLE_MS+80);
+    }
+    private int selectedPack=-1;
+    private PackStage currentSeal,currentGlow;
+    private WordSheet revealed,prepared;
+    // Build at most one unattached paper face between turns. It has no parent,
+    // cannot receive touch or accessibility focus, and makes no storage changes.
+    private void prepareNext(WordSheet current,Pack pack){
+        if(pack.shown>=pack.count || reduced())return;
+        int expectedMode=mode;
+        main.postDelayed(()->{
+            if(!visible || busy || animating || revealed!=current || mode!=expectedMode
+                    || !current.isAttachedToWindow() || current.getWidth()<1 || current.getHeight()<1)return;
+            WordSheet next=new WordSheet(u,state.card(pack.ids[pack.shown]),expectedMode,false,null);
+            next.measure(View.MeasureSpec.makeMeasureSpec(current.getWidth(),View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(current.getHeight(),View.MeasureSpec.EXACTLY));
+            next.layout(0,0,current.getWidth(),current.getHeight());
+            prepared=next;
+        },96);
+    }
+    private final Runnable tick=new Runnable(){
+        @Override public void run(){
+            if(!visible)return;
+            if(state!=null && tab==1 && backAction==null && !busy) screens.refreshCounts();
+            main.postDelayed(this,15000);
+        }
+    };
+    @Override protected void onCreate(Bundle saved) {
+        super.onCreate(saved);
+        app=(Store)getApplication();
+        prefs=getSharedPreferences("preferences",MODE_PRIVATE);
+        mode=prefs.getInt("mode",0);pool=prefs.getInt("pool",0);
+        u=new Ui(this);screens=new Screens(this);
+        getWindow().setDecorFitsSystemWindows(false);
+        getWindow().setNavigationBarContrastEnforced(false);
+        FrameLayout window=new FrameLayout(this);
+        window.setBackgroundColor(PAPER);
+        root=new FrameLayout(this);
+        root.setOnApplyWindowInsetsListener((v,insets)->{
+            android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            v.setPadding(s.left,s.top,s.right,s.bottom);return insets;
+        });
+        setContentView(window);
+        u.glass.ambient=new Glass.Source(this);
+        paper=new Glass.Paper(this);
+        u.glass.ambient.addView(paper,new FrameLayout.LayoutParams(MATCH,MATCH));
+        window.addView(u.glass.ambient,new FrameLayout.LayoutParams(MATCH,MATCH));
+        window.addView(root,new FrameLayout.LayoutParams(MATCH,MATCH));
+        pages=new Glass.Source(this);
+        pageMotion=new PageMotion(u,pages);
+        root.addView(pages,new FrameLayout.LayoutParams(MATCH,MATCH));
+        bottomFade=new View(this);
+        bottomFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        bottomFade.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{0x00faf9f4,0x48faf9f4,0xe8faf9f4}));
+        root.addView(bottomFade,new FrameLayout.LayoutParams(MATCH,u.dp(96),BOTTOM));
+        bottomFade.setVisibility(View.GONE);
+        boolean rail=u.wide();
+        navigation=new ChoiceBar(u,new String[]{"抽卡","学习","图鉴","我的"},0,this::selectTab,pages,rail);
+        FrameLayout.LayoutParams navSize=rail?new FrameLayout.LayoutParams(u.dp(64),MATCH,START):
+                new FrameLayout.LayoutParams(MATCH,u.dp(66),BOTTOM);
+        if(rail)navSize.setMargins(u.dp(8),u.dp(12),0,u.dp(12));
+        else navSize.setMargins(u.dp(14),0,u.dp(14),u.dp(9));
+        navigation.setVisibility(View.GONE);root.addView(navigation,navSize);
+        getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true) {
+            @Override public void handleOnBackStarted(BackEventCompat event){
+                if(!busy && !animating && (backAction!=null || tab!=0))pageMotion.begin(event);
+            }
+            @Override public void handleOnBackProgressed(BackEventCompat event){pageMotion.drag(event);}
+            @Override public void handleOnBackCancelled(){pageMotion.cancelBack();}
+            @Override public void handleOnBackPressed(){back();}
+        });
+        LinearLayout loading=u.placeholder(BOOK,"正在打开本地词库…");
+        pages.addView(loading,new FrameLayout.LayoutParams(MATCH,MATCH));
+        Motion.enter(u,loading,0,5,170,110);
+        update(null,()->{
+            int previous=saved==null?0:saved.getInt("tab",0);
+            int selection=saved==null?-1:saved.getInt("selected",-1);
+            if(state.active!=null && (saved==null || previous==0 && selection<0 && !saved.containsKey("route"))) {
+                card(null,false,false,saved);
+            }
+            else if(previous==0 && selection>=0) {
+                sealed(selection);
+                if(currentSeal!=null)currentSeal.restoreFront(saved.getFloat("front",0));
+            }else if(saved==null || !screens.restore(saved,previous)) selectTab(previous);
+        });
+    }
+    @Override protected void onSaveInstanceState(Bundle out){
+        out.putInt("tab",tab);
+        if(currentSeal!=null && !busy){
+            out.putInt("selected",selectedPack);
+            out.putFloat("front",currentSeal.tearProgress());
+        }
+        if(revealed!=null) {
+            out.putInt("revealed",revealed.w.id);
+            out.putBoolean("openAnswer",revealed.answered);
+            out.putBoolean("openHint",revealed.hint);
+        }
+        screens.save(out);
+        super.onSaveInstanceState(out);
+    }
+    @Override protected void onResume(){
+        super.onResume();visible=true;
+        getContentResolver().registerContentObserver(Settings.Global.getUriFor(
+                Settings.Global.ANIMATOR_DURATION_SCALE),false,animationScale);
+        motionPreferenceChanged();tick.run();
+    }
+    @Override protected void onPause(){
+        getContentResolver().unregisterContentObserver(animationScale);
+        visible=false;main.removeCallbacks(tick);highFps(false);
+        finishMotion();
+        super.onPause();
+    }
+    void motionPreferenceChanged(){
+        u.glass.systemQuiet=Settings.Global.getFloat(getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE,1)==0;
+        boolean quiet=reduced();
+        if(currentSeal!=null){currentSeal.reduceMotion(quiet);sealFrameRate(false);}
+        if(currentGlow!=null)currentGlow.reduceMotion(quiet);
+        if(quiet){
+            finishMotion();
+            main.removeCallbacks(settleDisplay);
+            settleDisplay.run();
+            Motion.settleTree(root);
+            if(u.modal!=null)u.modal.getWindow().setWindowAnimations(0);
+        }else highFps(stageActive);
+    }
+    private void finishMotion(){
+        pageMotion.finish();u.glass.finishChanges();paper.settle();
+        if(pendingFlip!=null){
+            main.removeCallbacks(pendingFlip);pendingFlip.run();
+        }
+        if(motion!=null)motion.end();
+        navigation.display(lastTab>=0 && backAction==null,false);
+        navigation.settle();
+    }
+    @Override protected void onDestroy(){
+        if(u.modal!=null)u.modal.dismiss();
+        main.removeCallbacksAndMessages(null);super.onDestroy();
+    }
+    void update(Store.Action work,Runnable done){
+        if(busy)return;
+        busy=true;
+        app.update(work,s->{
+            if(isDestroyed()||isFinishing())return;
+            busy=false;state=s;done.run();
+        },e->{
+            if(isDestroyed()||isFinishing())return;
+            busy=false;returning=false;pageMotion.cancelBack();
+            new Popups(u,"本地读写未完成").message(
+                    "请检查设备的可用空间，再试一次。已有学习记录会保留。",
+                    "重试",()->update(work,done),"返回",()->{if(state==null)finish();else selectTab(0);},false);
+        });
+    }
+    private TextView message;
+    private final Runnable hideMessage=()->{
+        TextView current=message;
+        if(current==null)return;
+        if(reduced()){root.removeView(current);message=null;return;}
+        current.animate().alpha(0).translationY(u.dp(6)).setDuration(150).setStartDelay(0)
+                .withEndAction(()->{root.removeView(current);if(current==message)message=null;}).start();
+    };
+    void toast(String s){
+        main.removeCallbacks(hideMessage);
+        if(message!=null){
+            Motion.rest(message);
+            Motion.text(u,message,s);
+        }else{
+            message=u.mid(s,14,WHITE,true);u.pad(message,19,12);
+            message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+            u.glass.finish(message,24,INK);message.setElevation(u.dp(10));
+            FrameLayout.LayoutParams size=new FrameLayout.LayoutParams(WRAP,WRAP,BOTTOM|CENTER_HORIZONTAL);
+            size.setMargins(u.dp(12),0,u.dp(12),u.dp(u.wide()?24:backAction==null?90:78));
+            root.addView(message,size);Motion.enter(u,message,0,7,Motion.RELEASE,0);
+        }
+        android.view.accessibility.AccessibilityManager manager=getSystemService(android.view.accessibility.AccessibilityManager.class);
+        main.postDelayed(hideMessage,manager.getRecommendedTimeoutMillis(1850,android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT));
+    }
+    boolean reduced(){return u.glass.reduced();}
+    private void highFps(boolean active) {
+        Display screen=getDisplay();if(screen==null)return;
+        Display.Mode current=screen.getMode();float best=0;int id=0;
+        for(Display.Mode m:screen.getSupportedModes()){
+            if(m.getPhysicalWidth()==current.getPhysicalWidth() && m.getPhysicalHeight()==current.getPhysicalHeight() &&
+                betterRate(best,m.getRefreshRate())) {best=m.getRefreshRate();id=m.getModeId();}
+        }
+        WindowManager.LayoutParams a=getWindow().getAttributes();
+        boolean faster=active&&best>=89;
+        int next=faster?id:0;
+        if(a.preferredDisplayModeId!=next){
+            a.preferredDisplayModeId=next;a.preferredRefreshRate=faster?best:0;getWindow().setAttributes(a);
+        }
+    }
+    private void vibrate(int tier){
+        if(!visible||!prefs.getBoolean("vibrate",true)
+                || Settings.System.getInt(getContentResolver(),Settings.System.HAPTIC_FEEDBACK_ENABLED,1)==0)return;
+        VibratorManager manager=getSystemService(VibratorManager.class);
+        if(manager==null)return;
+        Vibrator motor=manager.getDefaultVibrator();
+        if(!motor.hasVibrator())return;
+        long[][] times={{0,18},{0,20,43,24},{0,24,38,35,34,42},{0,30,38,40,42,55,48,80}};
+        int[][] amps={{0,72},{0,84,0,121},{0,92,0,138,0,184},{0,115,0,158,0,209,0,245}};
+        if(!motor.hasAmplitudeControl()) for(int i=1;i<amps[tier].length;i+=2)amps[tier][i]=VibrationEffect.DEFAULT_AMPLITUDE;
+        motor.vibrate(VibrationEffect.createWaveform(times[tier],amps[tier],-1));
+    }
+    void back(){
+        if(busy||animating){pageMotion.cancelBack();return;}
+        if(backAction!=null){returning=true;backAction.run();}
+        else if(tab!=0)selectTab(0);
+        else moveTaskToBack(true);
+    }
+    void selectTab(int index){
+        if(busy||animating)return;
+        tab=index;
+        switch(index){
+            case 0:sealed(0);break;
+            case 1:screens.study();break;
+            case 2:screens.album();break;
+            case 3:screens.profile();break;
+        }
+    }
+    @Override public boolean dispatchTouchEvent(MotionEvent e){
+        if(e.getActionMasked()==MotionEvent.ACTION_DOWN && pageMotion!=null)pageMotion.flight.finish();
+        return super.dispatchTouchEvent(e);
+    }
+    void page(View body,Runnable back,boolean tabs){page(body,back,tabs,null,null);}
+    void page(View body,Runnable back,boolean tabs,View origin,View sheet){
+        main.removeCallbacks(settleDisplay);
+        boolean flip="flip".equals(body.getTag()),pack="pack".equals(body.getTag());
+        stageActive=(pack||flip)&&!reduced();
+        highFps(visible && stageActive);
+        currentSeal=null;currentGlow=null;selectedPack=-1;revealed=null;prepared=null;
+        if(message!=null){
+            main.removeCallbacks(hideMessage);
+            message.animate().cancel();root.removeView(message);message=null;
+        }
+        screens.pageChanged();
+        boolean wasTab=lastTab!=-1 && backAction==null;
+        backAction=back;
+        boolean rail=tabs && u.wide();
+        boolean switchTab=tabs && wasTab && lastTab!=tab;
+        boolean leave=returning || (tabs && !wasTab);
+        returning=false;
+        boolean transition=visible && lastTab>=0 && !reduced();
+        View old=pages.getChildAt(0);
+        boolean sameFoil=old!=null && "pack".equals(old.getTag()) && (pack || flip);
+        PageMotion.Kind kind=sameFoil?PageMotion.Kind.FOIL:flip?PageMotion.Kind.FLIP:
+                switchTab?PageMotion.Kind.TAB:leave?PageMotion.Kind.CLOSE:PageMotion.Kind.OPEN;
+        paper.accent(tab==0 ? poolAccent() : tab==1?0xff85dfc9:tab==2?0xffabcff2:0xff99e6cc,transition);
+        // The home pack and the landscape rail never overlap. Sample the
+        // ambient layer directly there, avoiding a second draw of the active pack.
+        boolean overlap=tabs && !rail && tab!=0;
+        pages.setCapture(overlap);
+        FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(MATCH,MATCH);
+        if(rail)lp.leftMargin=u.dp(79);
+        else if(tabs && tab==0)lp.bottomMargin=u.dp(78);
+        pageMotion.replace(body,lp,kind,tab>lastTab?1:-1,transition,origin,sheet);
+        bottomFade.setVisibility(overlap?View.VISIBLE:View.GONE);
+        if(tabs){
+            navigation.backdrop(overlap?pages:u.glass.ambient);
+            navigation.display(true,!wasTab && visible);
+            navigation.select(tab,switchTab);
+        }else navigation.display(false,transition && wasTab);
+        lastTab=tab;
+    }
+    LinearLayout bar(String title,boolean child,View tool){
+        LinearLayout line=u.row();u.pad(line,u.narrowSide()?12:20,0);
+        if(child){u.add(line,u.tool(BACK,"返回",this::back),42,42);u.gap(line,u.narrowSide()?6:12);}
+        TextView text=u.txt(title,child?21:27,INK,true);
+        text.setMaxLines(1);text.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        text.setAutoSizeTextTypeUniformWithConfiguration(13,child?21:27,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        if(tool!=null)text.setPadding(0,0,u.dp(8),0);
+        u.add(line,text,0,MATCH,1);
+        if(tool!=null)line.addView(tool,new LinearLayout.LayoutParams(WRAP, u.dp(42)));
+        return line;
+    }
+    void pick(String title,String[] values,int selected,IntConsumer run){
+        new Popups(u,title).choices(values,selected,run);
+    }
+    void chooseMode(Runnable done){
+        pick("学习模式",new String[]{"入门　完整释义 · 短间隔","进阶　遮挡释义 · 适中间隔","挑战　自主回想 · 长间隔"},mode,
+            i->{if(mode!=i){mode=i;prefs.edit().putInt("mode",i).apply();done.run();}});
+    }
+    LinearLayout dropdown(String name,Runnable run,int bg){
+        return dropdown(u.fit(name,10,14,INK,true),run,bg);
+    }
+    LinearLayout dropdown(TextView label,Runnable run,int bg){
+        boolean narrow=u.narrowSide();
+        LinearLayout row=u.row();u.pad(row,narrow?8:13,0);row.setGravity(CENTER);
+        u.glass.control(row,15,bg);
+        u.add(row,label,WRAP,MATCH,1);u.gap(row,narrow?3:6);
+        Icon arrow=u.add(row,u.icon(DOWN,INK),narrow?13:15,15);
+        u.click(row,15,()->{
+            if(busy || animating)return;
+            run.run();
+            if(u.modal!=null && u.modal.isShowing()){
+                arrow.animate().cancel();
+                if(reduced())arrow.setRotation(180);
+                else arrow.animate().rotation(180).setDuration(Motion.SWAP).setInterpolator(Motion.TRAVEL).start();
+                u.modal.getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+                    @Override public void onViewAttachedToWindow(View view){}
+                    @Override public void onViewDetachedFromWindow(View view){
+                        view.removeOnAttachStateChangeListener(this);
+                        arrow.animate().cancel();
+                        if(reduced() || !arrow.isAttachedToWindow())arrow.setRotation(0);
+                        else arrow.animate().rotation(0).setDuration(Motion.RELEASE).setInterpolator(Motion.EASE).start();
+                    }
+                });
+            }
+        });
+        return row;
+    }
+    private LinearLayout drawButton(String label,int type,int color,Runnable tap) {
+        LinearLayout raised=u.col();raised.setBackground(u.shape(INK,20));
+        u.pad(raised,2,2);
+        LinearLayout top=u.row();top.setGravity(CENTER);u.glass.control(top,18,color);
+        boolean narrow=u.narrowSide();
+        u.pad(top,narrow?6:11,0);
+        u.add(top,u.icon(type,INK),narrow?19:25,narrow?19:25);u.gap(top,narrow?4:7);
+        u.add(top,u.fit(label,10,narrow?16:19,INK,true),narrow?0:WRAP,MATCH,narrow?1:0);
+        u.add(raised,top,MATCH,55);
+        raised.setOnClickListener(v->tap.run());raised.setFocusable(true);
+        Motion.bind(u,raised,20,top);
+        return raised;
+    }
+    private int poolAccent(){return pool==1?BLUE:pool==2?LILAC:MINT;}
+    private void sealed(int selected){
+        if(state.active!=null && selected>0){card(null,false,false);return;}
+        tab=0;
+        boolean home=selected==0;
+        boolean pending=state.active!=null;
+        boolean wide=u.wide();
+        int count=pending?state.active.count:home?1:selected;
+        LinearLayout body=u.col();
+        if(home) {
+            boolean narrow=u.narrowSide();
+            int inset=narrow?12:22;
+            LinearLayout head=u.row();u.pad(head,inset,0);
+            TextView wordmark=u.txt("拆词记",narrow?22:28,INK,true);
+            u.add(head,wordmark,WRAP,MATCH);u.gap(head,narrow?6:9);
+            u.add(head,u.chip("CET",MINT,INK),WRAP,25);u.grow(head);
+            u.add(head,u.tool(HISTORY,"抽卡记录",screens::history),42,42);
+            u.add(body,head,MATCH,narrow?60:70);
+            LinearLayout filter=u.row();u.pad(filter,inset,0);
+            u.add(filter,u.segment(POOLS,pool,i->{
+                pool=i;prefs.edit().putInt("pool",i).apply();paper.accent(poolAccent(),!reduced());
+                if(!pending && currentSeal!=null)currentSeal.changePool(i);
+            }),0,44,1);
+            u.gap(filter,narrow?8:13);
+            TextView label=u.fit(MODES[mode],10,14,INK,true);
+            LinearLayout picker=dropdown(label,()->chooseMode(()->{
+                Motion.text(u,label,MODES[mode]);
+            }),WHITE);
+            u.add(filter,picker,WRAP,44);
+            u.add(body,filter,MATCH,50);
+        } else {
+            u.add(body,bar(count==1?"单抽":"五连抽",true,u.chip(POOLS[pool]+" · "+MODES[mode],AQUA,TEAL)),MATCH,66);
+        }
+        TextView tip=u.mid("",14,SUB,true);
+        FrameLayout frame=new FrameLayout(this);
+        PackStage hero=new PackStage(this,pending?state.active.pool:pool,count,reduced(),new PackStage.Listener(){
+            @Override public void torn(){
+                if(busy)return;
+                if(state.active!=null){card(null,false,false);return;}
+                int selectedPool=pool, selectedMode=mode;
+                update(db->db.open(selectedPool,count,selectedMode),()->{
+                    PackStage old=(PackStage)frame.getChildAt(0);
+                    frame.removeView(old);card(old,true,true);
+                });
+            }
+            @Override public void hint(boolean partial){
+                Motion.text(u,tip,partial?"撕痕已保留，接着划到右端":"从卡包左侧的黄色箭头开始");
+                if(!partial && prefs.getBoolean("vibrate",true)) frame.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+            }
+            @Override public void active(boolean pressed){sealFrameRate(pressed);}
+        });
+        hero.launchFrom(currentSeal);
+        frame.addView(hero,new FrameLayout.LayoutParams(MATCH,MATCH));
+        if(wide)u.gap(body,home?16:22);
+        else u.add(body,frame,MATCH,0,1);
+        if(home){
+            String amount="已收集  "+state.owned+" / "+state.cards.length;
+            tip.setText(pending?"上次拆卡尚未完成":amount);
+            u.add(body,tip,MATCH,31);u.gap(body,12);
+            LinearLayout controls=u.row();u.pad(controls,u.narrowSide()?12:22,0);
+            if(pending)u.add(controls,drawButton("继续拆卡  "+state.active.shown+" / "+state.active.count,STACK,MINT,()->card(null,false,false)),MATCH,62);
+            else {
+                u.add(controls,drawButton("单抽",CARD,MINT,()->sealed(1)),0,62,1);
+                u.gap(controls,u.narrowSide()?9:14);
+                u.add(controls,drawButton("五连抽",STACK,SUN,()->sealed(5)),0,62,1.11f);
+            }
+            u.add(body,controls,MATCH,64);u.gap(body,wide?12:19);
+            if(lastTab<0 && !reduced()){
+                Motion.enter(u,tip,0,4,228,50);
+                Motion.enter(u,controls,0,10,265,72);
+            }
+        }else{
+            u.add(body,u.mid("沿虚线向右撕开",23,INK,true),MATCH,42);
+            tip.setText(count==5?"一包五张，逐张揭晓":"松手后可以继续撕");
+            u.add(body,tip,MATCH,34);
+            u.gap(body,38);
+        }
+        View layout=wide?u.split(frame,body,home?365:315,false):body;
+        if(currentSeal!=null && !reduced() && visible){
+            currentSeal.setAlpha(0);
+            for(int i=0;i<body.getChildCount();i++){
+                View child=body.getChildAt(i);
+                if(child!=frame && !(child instanceof Space))
+                    Motion.enter(u,child,0,i==0?-6:7,Motion.SWAP,65);
+            }
+        }
+        layout.setTag("pack");
+        page(layout,home?null:()->selectTab(0),home);
+        selectedPack=selected;currentSeal=hero;
+        sealFrameRate(false);
+    }
+    private void card(PackStage prior,boolean animate,boolean first){
+        card(prior,animate,first,null);
+    }
+    private void card(PackStage prior,boolean animate,boolean first,Bundle restored){
+        tab=0;
+        Pack pack=state.active;
+        if(pack==null){selectTab(0);return;}
+        Card word=state.card(pack.ids[pack.shown-1]);
+        boolean wide=u.wide();
+        LinearLayout body=u.col();
+        LinearLayout header=bar(pack.count==1?"单抽":("五连抽   "+pack.shown+" / 5"),true,
+                dropdown(MODES[mode],()->{if(!animating&&!busy)chooseMode(()->card(null,false,false));},WHITE));
+        u.add(body,header,MATCH,68);
+        PackStage glow=prior==null?new PackStage(this,pack.pool,0,reduced(),null):prior;
+        FrameLayout shell=new FrameLayout(this);shell.setCameraDistance(8200*u.density);
+        Motion.FoilSweep sweep=new Motion.FoilSweep(u,word.tier);
+        Motion.Deck deck=new Motion.Deck(u,pack.count-pack.shown);
+        CardTurn turn=new CardTurn(first,word.tier);
+        turn.sample(animate && visible && !reduced()?0:1);
+        FrameLayout scene=new FrameLayout(this){
+            @Override public boolean onInterceptTouchEvent(MotionEvent e) {
+                return animating || super.onInterceptTouchEvent(e);
+            }
+            @Override protected void dispatchDraw(Canvas canvas){
+                super.dispatchDraw(canvas);
+                sweep.draw(canvas,shell);
+                if(first)glow.foreground(canvas,this);
+            }
+            @Override protected boolean drawChild(Canvas canvas,View child,long drawingTime){
+                if(child==shell)deck.edges(canvas,shell,turn.actions);
+                return super.drawChild(canvas,child,drawingTime);
+            }
+        };
+        scene.setClipChildren(false);
+        scene.addView(glow,new FrameLayout.LayoutParams(MATCH,MATCH));
+        shell.setClipChildren(false);shell.setClipToPadding(false);
+        FrameLayout.LayoutParams box=new FrameLayout.LayoutParams(MATCH,MATCH,CENTER);
+        int side=u.dp(u.compact()?16:26), ends=u.dp(u.compact()?9:32);
+        box.setMargins(side,ends,side,ends);
+        shell.addView(WordSheet.back(u),new FrameLayout.LayoutParams(MATCH,MATCH));
+        boolean same=restored!=null && restored.getInt("revealed")==word.id;
+        boolean reuse=animate && !first && prepared!=null && prepared.w.id==word.id && prepared.mode==mode;
+        WordSheet paper=reuse?prepared:new WordSheet(u,word,mode,same && restored.getBoolean("openAnswer"),null);
+        if(same && restored.getBoolean("openHint"))paper.showHint();
+        shell.addView(paper,new FrameLayout.LayoutParams(MATCH,MATCH));
+        scene.addView(shell,box);
+        if(wide)u.gap(body,16);else u.add(body,scene,MATCH,0,1);
+        boolean repeated=state.copies[word.id]>1;
+        String note=state.modes.get(mode).containsKey(word.id)?"已加入"+MODES[mode]+"学习":"此模式尚未加入";
+        String countLabel=(repeated?"累计获得 "+state.copies[word.id]+" 次":"首次收集")+"  ·  ";
+        TextView collected=u.fit(countLabel+note,10,14,TEAL,true);
+        u.add(body,collected,MATCH,wide?48:u.compact()?27:34);
+        LinearLayout actions=u.row();u.pad(actions,22,0);
+        boolean last=pack.shown==pack.count;
+        if(!state.modes.get(mode).containsKey(word.id)){
+            u.add(actions,u.button("加入"+MODES[mode],AQUA,INK,()->{
+                if(animating||busy || revealed!=paper)return;
+                int m=mode;
+                update(db->db.add(word.id,m),()->{
+                    // Keep the open answer, hint and reading position on the current card.
+                    actions.removeViews(0,2);
+                    Motion.text(u,collected,getString(R.string.collected_mode,countLabel,MODES[m]));
+                });
+            }),0,54,1);
+            u.gap(actions,10);
+        }
+        u.add(actions,u.button(last?(pack.count==5?"本包一览":"收下卡片"):"下一张",INK,WHITE,()->{
+            if(animating||busy || revealed!=paper)return;
+            int m=mode;
+            if(!last && !reduced())highFps(true);
+            update(db->db.advance(pack.id,pack.shown,m),()->{
+                if(!last)card(null,true,false);
+                else if(pack.count==5)screens.summary(pack);
+                else selectTab(0);
+            });
+        }),0,54,1.5f);
+        u.add(body,actions,MATCH,64);u.gap(body,18);
+        View layout=wide?u.split(scene,body,315,false):body;
+        if(animate && visible)layout.setTag("flip");
+        if(animate && visible && !reduced()){
+            Motion.enter(u,header,0,3,Motion.QUICK,70);
+        }
+        page(layout,()->selectTab(0),false);
+        currentGlow=glow;revealed=paper;
+        if(!animate || reduced() || !visible){
+            glow.reveal(word.tier,false);
+            shell.getChildAt(0).setVisibility(View.GONE);
+            if(animate)vibrate(word.tier);
+            prepareNext(paper,pack);
+            return;
+        }
+        animating=true;
+        scene.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        actions.setVisibility(View.INVISIBLE);collected.setVisibility(View.INVISIBLE);
+        View reverse=shell.getChildAt(0);
+        paper.setVisibility(View.INVISIBLE);
+        shell.setVisibility(View.INVISIBLE);
+        shell.setLayerType(View.LAYER_TYPE_HARDWARE,null);
+        pendingFlip=()->{
+            pendingFlip=null;
+            if(!body.isAttachedToWindow() || revealed!=paper){animating=false;return;}
+            glow.reveal(word.tier,true);
+            main.postDelayed(settleDisplay,PackStage.REVEAL_MS+100);
+            motion=ValueAnimator.ofFloat(0,1);
+            motion.setDuration(turn.duration);
+            motion.setInterpolator(new LinearInterpolator());
+            motion.addUpdateListener(a->{
+                float t=a.getAnimatedFraction();
+                boolean alreadyFacing=turn.front;
+                turn.sample(t);
+                shell.setVisibility(View.VISIBLE);
+                shell.setTranslationY(scene.getHeight()*turn.y);
+                shell.setScaleX(turn.scale);shell.setScaleY(turn.scale);
+                shell.setAlpha(turn.alpha);
+                shell.setRotation(turn.rotation);
+                if(turn.front && !alreadyFacing){
+                    reverse.setVisibility(View.INVISIBLE);
+                    paper.setVisibility(View.VISIBLE);
+                    glow.turn();
+                    vibrate(word.tier);
+                }
+                shell.setRotationY(turn.rotationY);
+                sweep.progress(scene,t);
+                if(turn.actions>0){
+                    actions.setVisibility(View.VISIBLE);collected.setVisibility(View.VISIBLE);
+                    actions.setAlpha(turn.actions);collected.setAlpha(turn.actions);
+                    actions.setTranslationY(u.dp(9)*(1-turn.actions));collected.setTranslationY(u.dp(5)*(1-turn.actions));
+                    if(deck.count>0)scene.invalidate();
+                }
+            });
+            motion.addListener(new AnimatorListenerAdapter(){
+                @Override public void onAnimationEnd(Animator a){
+                    scene.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+                    shell.setLayerType(View.LAYER_TYPE_NONE,null);
+                    actions.setVisibility(View.VISIBLE);collected.setVisibility(View.VISIBLE);
+                    actions.setAlpha(1);collected.setAlpha(1);
+                    actions.setTranslationY(0);collected.setTranslationY(0);
+                    animating=false;motion=null;
+                    prepareNext(paper,pack);
+                }
+            });
+            motion.start();
+        };
+        main.postDelayed(pendingFlip,first?64:0);
+    }
+}

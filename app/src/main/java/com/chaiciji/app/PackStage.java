@@ -1,0 +1,538 @@
+package com.chaiciji.app;
+
+import android.content.Context;
+import android.graphics.*;
+import android.os.SystemClock;
+import android.view.*;
+import java.util.Random;
+import static com.chaiciji.app.FoilArt.*;
+import static com.chaiciji.app.Ui.*;
+
+/** Native port of the progressive seal mechanic from chrisocling/card-pack-opening (MIT).
+ * A single drawing surface handles the seal, flap, confetti and each reveal's light. */
+@android.annotation.SuppressLint("ViewConstructor") // Built by the activity with its gesture listener.
+final class PackStage extends View {
+    interface Listener {
+        void torn();
+        void hint(boolean partial);
+        default void active(boolean pressed){}
+    }
+    final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
+    private final Path slit=new Path(),flap=new Path(),face=new Path(),star=new Path(),edge=outline();
+    private final RectF dst=new RectF(0,0,W,H);
+    private final float[] jag=new float[49];
+    private final Random random=new Random();
+    private final Particle[] particles=new Particle[156];
+    private int nextParticle;
+    private final Listener listener;
+    private int pool;
+    private final int count;
+    private boolean reduced;
+    private final boolean touchLight;
+    private final Motion.Light light=new Motion.Light();
+    private final Path litArea=new Path();
+    private Bitmap previousArt;
+    private long refreshTime;
+    private final float d;
+    static final long IDLE_MS=4200;
+    private long start=SystemClock.uptimeMillis(),awakeUntil=start+IDLE_MS;
+    private Bitmap art,strip;
+    private Shader halo,shine,dotFade;
+    private static final int SEGMENTS=16,STRIP_HEIGHT=SEAL+6;
+    private final float[] mesh=new float[4*(SEGMENTS+1)];
+    private final Path curl=new Path(),rim=new Path();
+    private final Shader fold=new LinearGradient(-32,0,8,0,
+            new int[]{0x00123636,0x3a123636,0x80ffffff,0x00ffffff},null,Shader.TileMode.CLAMP);
+    private float[] dots;
+    private int dotCount;
+    private final Path chip=new Path(),sparkle=new Path();
+    private final float sparkleMargin;
+    private float scale=1,angle=-5,cx,cy,front,startFront,downX,downY,look;
+    private final int[] origin=new int[2];
+    private float startX,startY,startScale,startAngle;
+    private long heldAt,releasedAt;
+    private float releasedLook,releasedPressure,tiltY,pull,speed,lastX;
+    private long sampledAt;
+    private boolean drag,swiped;
+    private long ripTime,showTime,nudge;
+    private long turnTime;
+    private int pointer=-1,tier=-1;
+    private boolean award;
+    static final long REVEAL_MS=3400;
+    private final float[] point=new float[2];
+    private final Matrix inverse=new Matrix(), model=new Matrix(),fingerSpace=new Matrix();
+    static final class Particle {
+        long birth;
+        float x,y,vx,vy,spin,life,width,gravity;
+        int color,shape;
+    }
+    PackStage(Context c,int pool,int count,boolean reduced,Listener listener) {
+        super(c);this.pool=pool;this.count=count;this.reduced=reduced;this.listener=listener;
+        touchLight=c.getSharedPreferences("preferences",Context.MODE_PRIVATE).getBoolean("touchLight",true);
+        d=getResources().getDisplayMetrics().density;
+        sparkleMargin=(getResources().getConfiguration().screenHeightDp<=720?8f:13f)*d;
+        star(0,0,1,sparkle);
+        chip.moveTo(0,-1);chip.lineTo(1.35f,1);chip.lineTo(-1,0);chip.close();
+        for(int i=0;i<particles.length;i++) particles[i]=new Particle();
+        for(int j=1;j<jag.length-1;j++) jag[j]=(j%2==0?-1:1)*(1+random.nextFloat()*2.8f);
+        if(listener==null){setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);return;}
+        setClickable(true);setFocusable(true);setContentDescription("按住卡包顶部虚线，向右滑动撕开。无障碍操作可双击拆开");
+        setAccessibilityDelegate(new AccessibilityDelegate(){
+            @Override public boolean performAccessibilityAction(View host,int action,android.os.Bundle args){
+                if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK && !award && ripTime==0){advance(W);return true;}
+                return super.performAccessibilityAction(host,action,args);
+            }
+        });
+    }
+    @Override public boolean onKeyDown(int code,KeyEvent event){
+        if(code==KeyEvent.KEYCODE_DPAD_RIGHT && ripTime==0 && !award){advance(front+W/4f);return true;}
+        return super.onKeyDown(code,event);
+    }
+    private void wake(boolean pressed){
+        if(reduced || award || ripTime!=0)return;
+        long now=SystemClock.uptimeMillis();
+        if(now>awakeUntil)start+=now-awakeUntil;
+        awakeUntil=now+IDLE_MS;
+        if(listener!=null)listener.active(pressed);
+        invalidate();
+    }
+    private void wrap(){
+        art=new FoilArt(null).wrapper(scale*1.12f,pool,count);
+        strip=Bitmap.createBitmap(art,0,0,art.getWidth(),Math.round(art.getHeight()*STRIP_HEIGHT/(float)H));
+        strip.prepareToDraw();
+    }
+    void changePool(int next) {
+        if(pool==next || award || ripTime!=0)return;
+        pool=next;
+        if(art==null)return;
+        if(reduced)previousArt=null;
+        else if(previousArt==null || SystemClock.uptimeMillis()-refreshTime>70)previousArt=art;
+        wrap();
+        refreshTime=SystemClock.uptimeMillis();
+        wake(false);
+        updateGlow();invalidate();
+    }
+    /** Preserve the foil's on-screen position across the home / tearing layout change. */
+    void launchFrom(PackStage old) {
+        if(old==null || reduced || old.award || !old.isLaidOut() || old.ripTime!=0)return;
+        old.getLocationInWindow(origin);
+        point[0]=W*.5f;point[1]=H*.5f;old.model.mapPoints(point);
+        startX=point[0]+origin[0];startY=point[1]+origin[1];
+        startScale=old.scale;startAngle=old.angle;
+    }
+    void reduceMotion(boolean value){
+        if(value==reduced)return;
+        reduced=value;
+        if(value) {
+            light.stop();previousArt=null;
+            for(Particle particle:particles)particle.birth=0;
+        }
+        invalidate();
+    }
+    void reveal(int rarity,boolean animate){
+        previousArt=null;light.stop();
+        tier=rarity;award=true;showTime=animate?SystemClock.uptimeMillis():SystemClock.uptimeMillis()-REVEAL_MS-100;
+        setContentDescription(null);setAccessibilityDelegate(null);setClickable(false);setFocusable(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        updateGlow();
+        if(!reduced && animate && getWidth()>0)burst(getWidth()/2f,getHeight()*.55f,12+rarity*4,false);
+        invalidate();
+    }
+    void turn(){
+        if(turnTime!=0 || reduced || !award)return;
+        turnTime=SystemClock.uptimeMillis();
+        int n=6+tier*11;
+        for(int sign=-1;sign<=1;sign+=2)burst(getWidth()*(.5f+.27f*sign),getHeight()*.42f,n,false);
+        invalidate();
+    }
+    private void updateGlow(){
+        if(getWidth()<1 || getHeight()<1)return;
+        int col=tier<0?(pool==2?0xffc5a9ff:pool==1?0xff8fcfff:0xff82eac7):GLOW[tier];
+        halo=new RadialGradient(0,0,1,
+                new int[]{(col&0xffffff)|(tier<0?0xae000000:0xfe000000),(col&0xffffff)|(tier<0?0x55000000:0x99000000),col&0xffffff},
+                new float[]{0,.7f,1},Shader.TileMode.CLAMP);
+        Matrix extent=new Matrix();
+        extent.setScale(getWidth()*.5f,getHeight()*.49f);
+        extent.postTranslate(getWidth()*.5f,getHeight()*.49f);
+        halo.setLocalMatrix(extent);
+    }
+    @Override protected void onSizeChanged(int w,int h,int ow,int oh) {
+        if(w<2 || h<2)return;
+        scale=Math.min(Math.min(w*.685f/W,h*.815f/H),1.3f*d);
+        cx=w*.5f;cy=h*.494f;
+        if(startScale>0)getLocationInWindow(origin);
+        updateGlow();
+        if(!award && count>0 && ripTime==0) {
+            int step=Math.max(1,(int)(18*d));
+            dots=new float[2*(w/step+1)*(h/step+1)];dotCount=0;
+            for(int y=(int)(7*d);y<h;y+=step)for(int x=(int)(8*d);x<w;x+=step){
+                dots[dotCount++]=x; dots[dotCount++]=y;
+            }
+            dotFade=new LinearGradient(0,0,0,h,new int[]{0x00498d7c,0x29498d7c,0x00498d7c},null,Shader.TileMode.CLAMP);
+            wrap();
+            shine=new LinearGradient(-42,0,42,0,new int[]{0x00ffffff,0x26ffffff,0x50ffffff,0x11ffffff,0x00ffffff},null,Shader.TileMode.CLAMP);
+        }
+    }
+    private Paint fill(int color){
+        p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(color);return p;
+    }
+    private Paint pen(int color,float width){
+        fill(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(width);p.setStrokeCap(Paint.Cap.ROUND);p.setStrokeJoin(Paint.Join.ROUND);return p;
+    }
+    private float unit(float x){return Math.max(0,Math.min(1,x));}
+    private float curve(float t){t=unit(t);return 1-(1-t)*(1-t)*(1-t);}
+    private void backdrop(Canvas c,float t,float r){
+        int w=getWidth(),h=getHeight();
+        fill(WHITE).setShader(halo);
+        c.drawRect(0,0,w,h,p);
+        if(tier<0){
+            if(dots!=null){
+                pen(WHITE,2.1f*d).setShader(dotFade);
+                c.drawPoints(dots,0,dotCount,p);
+            }
+            deco(c,.098f*w,h*.27f,d*(14+1.5f*(float)Math.sin(t*2)),SUN);
+            deco(c,.895f*w,h*.7f,d*16,WHITE);
+            deco(c,.157f*w,h*.8f,d*9,PEACH);
+            deco(c,.855f*w,h*.14f,d*10,LILAC);
+            c.drawCircle(w*.1f,h*.65f,4*d,pen(INK,1.6f*d));
+            c.drawCircle(w*.9f,h*.24f,3*d,fill(INK));
+            c.drawCircle(w*.076f,h*.33f,2.4f*d,fill(TEAL));
+            c.drawCircle(w*.932f,h*.63f,2.7f*d,fill(PEACH));
+        } else if(!reduced && turnTime!=0 && r<1.42f) {
+            float strength=(1-curve(Math.min(1,r/1.42f)))*(tier+1)*.25f;
+            c.save();c.translate(w/2f,h*.48f);c.rotate(r*18);
+            if(tier>0)for(int i=0;i<10+4*tier;i++){
+                c.rotate(360f/(10+4*tier));
+                c.drawArc(-w,-w,w,w,0,10,true,fill(((int)(112*strength)<<24)|0xffffff));
+            }
+            if(r<.59f){
+                float k=curve(r/.59f);
+                pen(WHITE,(2.5f+tier)*d*(1-.74f*k)).setAlpha(Math.round(194*strength*(1-k)));
+                c.drawCircle(0,0,Math.min(w,h)*(.19f+.42f*k),p);
+            }
+            c.restore();
+        }
+    }
+    // A short, fading twinkle is visible beside the card after the burst.
+    // Stop drawing once it settles so a reader can leave the answer open.
+    private void twinkle(Canvas c,float t){
+        if(t<.42f || t>=REVEAL_MS*.001f)return;
+        float envelope=unit((t-.42f)*2.5f)*unit((REVEAL_MS*.001f-t)*1.35f);
+        float side=sparkleMargin;
+        int stars=4+tier*2;
+        for(int i=0;i<stars;i++){
+            float a=t*4.4f+i*2.7f;
+            float pulse=(float)(.55+.45*Math.cos(a));
+            float x=side*(1+.21f*(float)Math.sin(a*.53f));
+            if((i&1)==1)x=getWidth()-x;
+            float y=getHeight()*(.1f+.8f*((i*7+3)%stars+.5f)/stars)+(1.9f-t)*10*d;
+            float size=Math.min(side*.81f,(4.5f+tier)*d)*(.45f+.55f*pulse);
+            c.save();c.translate(x,y);c.scale(size,size);
+            fill(DARK[tier]).setAlpha((int)(envelope*pulse*160));
+            c.drawPath(sparkle,p);
+            fill(WHITE).setAlpha((int)(envelope*pulse*240));
+            c.drawCircle(0,0,.32f,p);c.restore();
+        }
+    }
+    private void deco(Canvas c,float x,float y,float size,int color) {
+        star(x,y,size,star);c.drawPath(star,fill(color));c.drawPath(star,pen(INK,1.7f*d));
+    }
+    private void burst(float x,float y,int n,boolean foil){
+        if(reduced)return;
+        long now=SystemClock.uptimeMillis();
+        for(int i=0;i<n;i++){
+            Particle b=particles[nextParticle++%particles.length];
+            b.birth=now;b.x=x;b.y=y;b.shape=random.nextInt(foil?3:4);
+            b.life=.5f+random.nextFloat()*(foil?.52f:1.05f);
+            float theta=random.nextFloat()*(float)Math.PI*(foil?1:2);
+            float speed=(foil?80:135)+random.nextFloat()*(foil?264:210+tier*40);
+            b.vx=((float)Math.cos(theta)*speed+(foil?this.speed*119:0))*d;
+            b.vy=((float)-Math.sin(theta)*speed-(foil?50+46*pull:55))*d;
+            b.gravity=d*(foil?675:360);b.spin=random.nextFloat()*580-290;
+            b.width=(foil?2:3)*d+random.nextFloat()*d*(foil?4:5);
+            b.color=foil ? (i%3==0?MINT:i%3==1?PEACH:i%4==0?LILAC:SUN)
+                    : (i%4==0?WHITE:i%4==1?(tier==3?0xffff8b3a:SUN):GLOW[tier]);
+        }
+    }
+    private boolean drawParticles(Canvas c,long now){
+        boolean live=false;
+        for(Particle b:particles){
+            if(b.birth==0)continue;
+            float t=(now-b.birth)*.001f;
+            if(t>b.life){b.birth=0;continue;}
+            live=true;
+            float u=t/b.life;
+            float x=b.x+b.vx*t, y=b.y+b.vy*t+.5f*b.gravity*t*t;
+            float size=b.width*(1-.62f*u);
+            c.save();c.translate(x,y);c.rotate(t*b.spin);
+            fill(b.color).setAlpha((int)(255*unit((1-u)*2.4f)));
+            if(b.shape==0)c.drawRoundRect(-size,-size*.38f,size*1.4f,size*.38f,1,1,p);
+            else if(b.shape==1) {
+                c.scale(size,size);c.drawPath(chip,p);
+            }else if(b.shape==2)c.drawCircle(0,0,size*.6f,p);
+            else {c.scale(size*1.65f,size*1.65f);c.drawPath(sparkle,p);}
+            c.restore();
+        }
+        return live;
+    }
+    @Override protected void onDraw(Canvas c) {
+        long now=SystemClock.uptimeMillis();
+        float t=reduced?0:(Math.min(now,awakeUntil)-start)*.001f;
+        float r=award?(now-showTime)*.001f:0;
+        float rip=ripTime==0?0:(now-ripTime)*.001f;
+        backdrop(c,t,turnTime==0?0:(now-turnTime)*.001f);
+        if(!award){
+            drawFoil(c,now,t,rip);
+            if(!reduced && touchLight && light.active() && ripTime==0) {
+                edge.transform(model,litArea);
+                c.save();c.clipPath(litArea);light.draw(c,87*d);c.restore();
+            }
+        }
+        else if(!reduced)twinkle(c,r);
+        boolean live=drawParticles(c,now);
+        if(!reduced && ((!award && (ripTime==0 ? now<awakeUntil:rip<.68f)) ||
+                (award && now-showTime<REVEAL_MS) || live))postInvalidateOnAnimation();
+    }
+    // Once the card starts rising, the falling wrapper belongs in front of it.
+    void foreground(Canvas c,View parent){
+        if(!award || reduced || art==null || ripTime==0)return;
+        long now=SystemClock.uptimeMillis();
+        float rip=(now-ripTime)*.001f;
+        if(rip<.68f) {
+            drawFoil(c,now,(now-start)*.001f,rip);
+            parent.postInvalidateOnAnimation();
+        } else art=strip=null;
+    }
+    private void drawFoil(Canvas c,long now,float t,float rip) {
+        if(art!=null && rip<.68f) {
+            float entrance=reduced?1:curve(t/.46f);
+            float shake=(now-nudge)*.001f;
+            float wiggle=shake<.33f && !reduced ? (float)Math.sin(shake*75)*(1-shake/.33f)*6*d:0;
+            float idle=reduced?0:unit((awakeUntil-now)/630f);
+            float bob=(float)Math.sin(t*1.96f)*4*d*idle;
+            float x=cx+wiggle+(1-entrance)*(startScale>0?startX-origin[0]-cx:getWidth()*.55f);
+            float y=cy+bob+(1-entrance)*(startScale>0?startY-origin[1]-cy:0);
+            angle=-4.5f+(startScale>0?startAngle+4.5f:12)*(1-entrance)+(float)Math.sin(t*1.32)*1.3f*idle;
+            float release=1-curve((now-releasedAt)/180f);
+            float hold=reduced?0:pointer>=0?curve((now-heldAt)/85f):releasedPressure*release;
+            float gaze=(pointer>=0?look:releasedLook)*hold;
+            angle+=gaze*.52f;
+            float zoom=scale*(1+(drag?.014f:-.012f)*hold);
+            if(startScale>0)zoom+=(1-entrance)*(startScale-scale);
+            model.reset();model.postTranslate(-W*.5f,-H*.5f);model.postScale(zoom,zoom);
+            if(hold>0)model.postSkew(.017f*tiltY*hold,gaze*.003f);
+            model.postRotate(angle);model.postTranslate(x,y);model.invert(inverse);
+            c.save();c.concat(model);
+            if(ripTime==0){
+                c.save();c.translate(3-gaze,7-tiltY*4*hold);c.drawPath(edge,fill(0x241a4f43));c.restore();
+            }
+            p.setShader(null);p.setColor(WHITE);p.setStyle(Paint.Style.FILL);
+            c.save();
+            if(ripTime!=0){
+                float a=unit(rip/.68f);
+                c.translate(-a*(14+speed*12),-24*a+584*a*a);c.rotate(a*(13+5*speed),150,220);
+            }
+            if(front>0)c.clipOutPath(flap);
+            // Fade as the foil starts to leave the stage, before the action area clips it.
+            int opacity=ripTime==0?255:Math.round(255*(1-curve((rip-.31f)/.36f)));
+            if(previousArt!=null && now-refreshTime<205){
+                c.drawBitmap(previousArt,null,dst,fill(WHITE));
+                fill(WHITE).setAlpha(Math.round(255*curve((now-refreshTime)/205f)));
+                c.drawBitmap(art,null,dst,p);
+            }else {
+                previousArt=null;fill(WHITE).setAlpha(opacity);c.drawBitmap(art,null,dst,p);
+            }
+            if(!reduced && ripTime==0){
+                float sweep=((t+.61f)%4f)*341-240;
+                if((sweep<580 && idle>0) || hold>0){
+                    c.save();c.clipPath(edge);
+                    c.translate(sweep*(1-hold)+(235+look*46)*hold,0);c.skew(-.41f+gaze*.023f,0);
+                    fill(WHITE).setShader(shine);p.setAlpha(Math.round(255*Math.max(hold,idle)));
+                    c.drawRect(-42,0,42,H,p);c.restore();
+                }
+            }
+            c.save();c.translate(150,233);c.rotate(5);
+            float blink=1-idle*(1-Math.min(1,Math.abs((t+1.9f)%3.9f-1.95f)*12));
+            if(opacity==255)face(c,p,face,reduced?0:gaze,blink,ripTime!=0?2:drag?1:0);
+            else if(opacity>0){
+                c.saveLayerAlpha(-40,-28,40,34,opacity);
+                face(c,p,face,0,1,2);c.restore();
+            }
+            c.restore();
+            if(front>0) {
+                c.save();c.clipRect(9,SEAL-10,W-9,SEAL+10);
+                pen(0x7347e7cc,10).setAlpha(opacity*115/255);c.drawPath(slit,p);
+                pen(WHITE,4).setAlpha(opacity);c.drawPath(slit,p);c.restore();
+            }
+            c.restore();
+            if(front>0)drawFlap(c,rip,hold);
+            if(ripTime==0){
+                if(drag && !reduced && touchLight){
+                    float reach=Math.min(W-10,Math.max(9,front));
+                    c.drawCircle(reach,SEAL,24,fill(0x46fff9c9));
+                    c.drawCircle(reach,SEAL,17,fill(0x8afffff4));
+                }
+                float cycle=(t*.6f) % 1f;
+                float q=front+15+Math.max(0,W-front-30)*(reduced?0:cycle);
+                q=Math.min(q,W-9);
+                if(!drag && idle>0){
+                    float fade=unit(cycle*8)*unit((1-cycle)*8)*idle;
+                    fill(WHITE).setAlpha(Math.round(112*fade));c.drawCircle(q,SEAL,9,p);
+                    fill(MILK).setAlpha(Math.round(255*fade));c.drawCircle(q,SEAL,4,p);
+                    pen(INK,1.4f).setAlpha(Math.round(255*fade));c.drawCircle(q,SEAL,4,p);
+                }
+                {
+                    float xx=Math.min(W-10,Math.max(9,front));
+                    if(!reduced && shake<.43f){
+                        pen(SUN,3).setAlpha(Math.round((1-shake/.43f)*198));
+                        c.drawCircle(xx,SEAL,13+15*curve(shake/.43f),p);
+                    }
+                    c.drawCircle(xx,SEAL,12,fill(SUN));c.drawCircle(xx,SEAL,12,pen(INK,1.8f));
+                    c.drawLine(xx-5,SEAL,xx+5,SEAL,pen(INK,2));
+                    c.drawLine(xx+5,SEAL,xx+1,SEAL-4,p);c.drawLine(xx+5,SEAL,xx+1,SEAL+4,p);
+                }
+            }
+            c.restore();
+        }
+    }
+    private float liftAt(float x,float tension){
+        float free=Math.max(0,front-x)/W;
+        return free*(.57f+.43f*free)*tension;
+    }
+    /** Keep the uncut side pinned. The free end bends farther as the finger pulls upwards. */
+    private void drawFlap(Canvas c,float rip,float hold){
+        if(strip==null)return;
+        float a=unit(rip/.51f);
+        if(a>=1)return;
+        float tension=62+(15+pull*28+Math.max(0,speed)*11)*hold;
+        for(int i=0;i<=SEGMENTS;i++){
+            float x=W*i/(float)SEGMENTS,y=-liftAt(x,tension);
+            int k=i*2,bottom=k+2*(SEGMENTS+1);
+            mesh[k]=mesh[bottom]=x;
+            mesh[k+1]=y;mesh[bottom+1]=STRIP_HEIGHT+y;
+        }
+        curl.rewind();rim.rewind();
+        curl.moveTo(0,-110);curl.lineTo(0,SEAL+mesh[1]);
+        rim.moveTo(0,SEAL+mesh[1]);
+        for(int i=1;i<jag.length;i++){
+            float dx=W/(float)(jag.length-1),x=Math.min(front,i*dx);
+            float tooth=jag[i-1]+(jag[i]-jag[i-1])*unit((x-(i-1)*dx)/dx);
+            float y=SEAL+tooth-liftAt(x,tension);
+            curl.lineTo(x,y);rim.lineTo(x,y);
+            if(x>=front)break;
+        }
+        curl.lineTo(front,-110);curl.close();
+        c.save();
+        if(ripTime!=0){
+            c.translate(a*(71+100*speed),-a*(325+pull*60)+92*a*a);
+            c.rotate(a*(39+14*speed),150,SEAL);
+        }
+        int alpha=Math.round(255*(1-a));
+        c.save();c.clipPath(curl);
+        fill(WHITE).setAlpha(alpha);
+        c.drawBitmapMesh(strip,SEGMENTS,1,mesh,0,null,0,p);
+        c.translate(front,0);
+        fill(WHITE).setShader(fold);p.setAlpha(alpha);
+        c.drawRect(-32,0,0,SEAL+5,p);
+        c.restore();
+        c.clipRect(8,-110,W-8,SEAL+10);
+        pen(MILK,2.7f).setAlpha(alpha);c.drawPath(rim,p);
+        c.restore();
+    }
+    float tearProgress(){return ripTime==0?front/W:0;}
+    void restoreFront(float progress){
+        if(progress>0 && progress<1){advance(progress*W);listener.hint(true);}
+    }
+    private void advance(float target) {
+        if(listener==null||ripTime!=0||award||target<=front+.5f)return;
+        float prev=front;
+        front=target>=W-6?W:target;
+        flap.rewind();slit.rewind();
+        flap.moveTo(0,-2);flap.lineTo(0,SEAL);slit.moveTo(0,SEAL);
+        for(int i=1;i<jag.length;i++){
+            float left=(i-1f)*W/(jag.length-1),right=i*(float)W/(jag.length-1);
+            float x=Math.min(front,right);
+            float y=SEAL+jag[i-1]+(jag[i]-jag[i-1])*(x-left)/(right-left);
+            flap.lineTo(x,y);slit.lineTo(x,y);
+            if(x>=front)break;
+        }
+        flap.lineTo(front,-2);flap.close();
+        point[0]=front;point[1]=SEAL;model.mapPoints(point);
+        if(isAttachedToWindow())burst(point[0],point[1],Math.min(7,1+(int)((front-prev)/4)),true);
+        if(front==W){
+            ripTime=SystemClock.uptimeMillis();
+            releasedAt=ripTime;releasedLook=look;releasedPressure=1;
+            drag=false;pointer=-1;
+            if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
+            for(int i=0;i<8;i++) {
+                point[0]=15+i*38;point[1]=SEAL;model.mapPoints(point);burst(point[0],point[1],7,true);
+            }
+            listener.torn();
+        }
+        invalidate();
+    }
+    @Override public boolean performClick() {
+        super.performClick();
+        if(listener!=null && ripTime==0&&!award){nudge=SystemClock.uptimeMillis();wake(false);listener.hint(front>0);invalidate();}
+        return true;
+    }
+    @Override public boolean onTouchEvent(MotionEvent event){
+        if(listener==null || award || ripTime!=0 || art==null)return false;
+        int action=event.getActionMasked();
+        if(action==MotionEvent.ACTION_DOWN){
+            point[0]=event.getX();point[1]=event.getY();inverse.mapPoints(point);
+            boolean attempt=point[0]>-19 && point[0]<W+19 && point[1]>-10 && point[1]<H+10;
+            if(!attempt)return false;
+            // Freeze the input transform. The foil can flex under a stationary finger
+            // without the tear advancing by itself.
+            fingerSpace.set(inverse);
+            pointer=event.getPointerId(0);
+            if(!reduced && touchLight)light.flash(event.getX(),event.getY());
+            downX=point[0];downY=point[1];startFront=front;swiped=false;
+            float slop=Math.min(56,Math.max(38,24*d/scale));
+            drag=Math.abs(downY-SEAL)<slop && downX<=front+slop;
+            heldAt=SystemClock.uptimeMillis();sampledAt=event.getEventTime();
+            speed=pull=0;lastX=downX;
+            look=Math.max(-3,Math.min(3,(downX-150)*.02f));
+            tiltY=Math.max(-1,Math.min(1,(downY-204)/204));
+            wake(true);
+            getParent().requestDisallowInterceptTouchEvent(true);
+            invalidate();return true;
+        }
+        if(pointer<0)return false;
+        if(action==MotionEvent.ACTION_POINTER_UP && event.getPointerId(event.getActionIndex())!=pointer)return true;
+        if(action==MotionEvent.ACTION_MOVE || action==MotionEvent.ACTION_UP){
+            int slot=event.findPointerIndex(pointer);
+            if(slot>=0){
+                light.move(event.getX(slot),event.getY(slot));
+                point[0]=event.getX(slot);point[1]=event.getY(slot);fingerSpace.mapPoints(point);
+                look=Math.max(-3,Math.min(3,(point[0]-150)*.02f));
+                tiltY=Math.max(-1,Math.min(1,(point[1]-204)/204));
+                pull=Math.max(-1,Math.min(1,(downY-point[1])/48));
+                float instantaneous=(point[0]-lastX)/Math.max(4,event.getEventTime()-sampledAt);
+                speed=.62f*speed+.38f*Math.max(-1,Math.min(1,instantaneous));
+                lastX=point[0];sampledAt=event.getEventTime();
+                invalidate();
+                float dx=point[0]-downX;
+                if(drag && Math.abs(point[1]-SEAL)<65 && dx>4) {
+                    swiped=true;
+                    float travel=Math.max(48,W-downX);
+                    advance(startFront+dx/travel*(W-startFront));
+                }
+            }
+        }
+        if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_UP) {
+            if(!reduced && ripTime==0) {
+                releasedAt=SystemClock.uptimeMillis();releasedLook=look;
+                releasedPressure=curve((releasedAt-heldAt)/85f);
+            }
+            pointer=-1;drag=false;look=0;
+            wake(false);
+            if(action!=MotionEvent.ACTION_UP)light.stop();else light.release();
+            if(ripTime==0 && action==MotionEvent.ACTION_UP){
+                if(!swiped) performClick();else listener.hint(true);
+            }
+            getParent().requestDisallowInterceptTouchEvent(false);invalidate();
+        }
+        return true;
+    }
+}

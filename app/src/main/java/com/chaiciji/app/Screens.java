@@ -1,0 +1,731 @@
+package com.chaiciji.app;
+
+import android.content.*;
+import android.graphics.*;
+import android.text.TextUtils;
+import android.view.*;
+import android.widget.*;
+import androidx.annotation.NonNull;
+import androidx.core.view.OneShotPreDrawListener;
+import androidx.recyclerview.widget.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
+import java.util.*;
+import static android.view.Gravity.CENTER;
+import static com.chaiciji.app.Ui.*;
+import static com.chaiciji.app.Store.*;
+import static com.chaiciji.app.Rules.*;
+
+final class Screens {
+    final MainActivity a;
+    final Ui u;
+    private TextView dueCount,studyCount,reviewText,upcoming;
+    private float lastCollection;
+    private RecyclerView album;
+    private android.os.Parcelable albumPosition;
+    private RecyclerView list;
+    private ScrollView reading;
+    private android.os.Bundle listPositions=new android.os.Bundle();
+    private int course,rarity,status;
+    private String route;
+    private WordSheet currentSheet;
+    private Pack lastPack;
+    private int detailsId;
+    private String detailsOrigin;
+    void pageChanged(){
+        saveReading();
+        reading=null;
+        if(list!=null && list.isAttachedToWindow()){
+            saveListPosition();list=null;
+        }
+        if(album!=null && album.isAttachedToWindow()){
+            albumPosition=album.getLayoutManager().onSaveInstanceState();
+            album=null;
+        }
+        if(dueCount!=null && dueCount.isAttachedToWindow()){
+            dueCount=studyCount=reviewText=upcoming=null;
+        }
+        route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;
+    }
+    void save(android.os.Bundle out){
+        saveReading();
+        saveListPosition();out.putBundle("listPositions",listPositions);
+        if(route!=null)out.putString("route",route);
+        if(currentSheet!=null){
+            out.putInt("wordOnSheet",currentSheet.w.id);
+            out.putBoolean("answered",currentSheet.answered);
+            out.putBoolean("hint",currentSheet.hint);
+        }
+        if(lastPack!=null)out.putIntArray("lastPack",lastPack.ids);
+        if(detailsId!=0){out.putInt("details",detailsId);out.putString("detailsFrom",detailsOrigin);}
+        if(album!=null && album.isAttachedToWindow()){
+            albumPosition=album.getLayoutManager().onSaveInstanceState();
+        }
+        if(albumPosition!=null)out.putParcelable("gallery",albumPosition);
+    }
+    boolean restore(android.os.Bundle bundle,int tab){
+        a.tab=tab;
+        if(bundle.getBundle("listPositions")!=null)listPositions=bundle.getBundle("listPositions");
+        albumPosition=bundle.getParcelable("gallery");
+        int[] ids=bundle.getIntArray("lastPack");
+        Pack pack=ids==null?null:new Pack(0,0,0,ids.length,ids.length,ids);
+        String route=bundle.getString("route","");
+        switch(route){
+            case "study":case "due":
+                review("study".equals(route),false,bundle);break;
+            case "enrolled":enrolled();break;
+            case "history":history();break;
+            case "credits":credits();break;
+            case "summary":if(pack==null)return false;summary(pack);break;
+            case "detail":
+                int id=bundle.getInt("details");
+                if(id<=0||id>a.state.cards.length||a.state.copies[id]==0)return false;
+                String from=bundle.getString("detailsFrom","album");
+                Runnable back=this::album;
+                if("summary".equals(from)&&pack!=null)back=()->summary(pack);
+                if("enrolled".equals(from))back=this::enrolled;
+                if("history".equals(from))back=this::history;
+                detail(a.state.card(id),back,from,pack);break;
+            default:return false;
+        }
+        return true;
+    }
+    private final String[] kinds={"全部状态","已获得","未获得"};
+    private final String[] tierNames={"全部稀有度","普通","稀有","史诗","传说"};
+    private final SimpleDateFormat stamp=new SimpleDateFormat("yyyy.MM.dd  HH:mm",Locale.CHINA);
+    private final SimpleDateFormat dueDate=new SimpleDateFormat("MM月dd日 HH:mm",Locale.CHINA);
+    Screens(MainActivity owner) {
+        a=owner;u=a.u;course=a.prefs.getInt("albumPool",0);
+        rarity=a.prefs.getInt("albumTier",0);status=a.prefs.getInt("albumStatus",0);
+    }
+    private void line(LinearLayout box){
+        View l=new View(a);l.setBackgroundColor(LINE);u.add(box,l,MATCH,1);
+    }
+    private LinearLayout panel(int color){
+        LinearLayout block=u.col();u.pad(block,17,16);
+        if(color==WHITE)block.setBackground(u.shape(0xe8ffffff,21,0xbcd8e4dc,1));
+        else u.glass.control(block,21,color);
+        return block;
+    }
+    private void label(LinearLayout body,String title){u.add(body,u.txt(title,18,INK,true),MATCH,46);}
+    private void notice(String title,String msg){
+        new Popups(u,title).message(msg,"知道了");
+    }
+    private TextView entry(LinearLayout parent,int icon,String text,String tail,Runnable tap){
+        LinearLayout row=u.row();
+        u.add(row,u.icon(icon,TEAL),21,21);u.gap(row,11);
+        u.add(row,u.txt(text,16,INK,true),0,WRAP,1);
+        TextView value=null;
+        if(!tail.isEmpty()){value=u.add(row,u.txt(tail,13,SUB,false),WRAP,WRAP);u.gap(row,9);}
+        u.add(row,u.icon(RIGHT,SUB),16,16);u.click(row,tap);u.add(parent,row,MATCH,55);
+        return value;
+    }
+
+    void study(){
+        LinearLayout view=u.col(),body=u.col();
+        boolean shortPage=!u.wide() && a.getResources().getConfiguration().screenHeightDp<690;
+        u.add(view,a.bar("学习",false,u.tool(INFO,"复习规则",this::rules)),MATCH,shortPage?60:68);
+        body.setPadding(u.dp(20),u.dp(4),u.dp(20),u.dp(28));
+        ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
+        TextView note=u.txt("",14,SUB,false),totals=u.fitStart("",9,14,SUB,false);
+        LinearLayout stats=panel(WHITE);
+        u.add(stats,totals,MATCH,25);u.gap(stats,10);line(stats);
+        TextView size=entry(stats,STACK,"我的学习列表","0 词",this::enrolled);
+        line(stats);
+        entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;saveFilters();a.selectTab(2);});
+        u.add(body,u.segment(MODES,a.mode,i->{
+            a.mode=i;a.prefs.edit().putInt("mode",i).apply();
+            refreshStudy(note,totals,size);
+        }),MATCH,shortPage?45:47);u.gap(body,shortPage?8:12);
+        u.add(body,note,MATCH,shortPage?22:24);u.gap(body,shortPage?8:16);
+        LinearLayout card=panel(INK);
+        if(shortPage)u.pad(card,16,10);
+        LinearLayout top=u.row();
+        u.add(top,u.icon(CLOCK,MINT),22,22);u.gap(top,8);
+        u.add(top,u.txt("到期复习",17,WHITE,true),0,WRAP,1);
+        u.add(top,u.icon(SPARK,SUN),26,26);u.add(card,top,MATCH,shortPage?28:32);
+        dueCount=u.fitStart("",19,shortPage?35:43,WHITE,true);dueCount.setTypeface(HEAVY);
+        u.add(card,dueCount,MATCH,shortPage?53:70);
+        upcoming=u.fitStart("",10,13,0xffc8e6dd,false);u.add(card,upcoming,MATCH,shortPage?24:26);
+        u.gap(card,shortPage?6:11);
+        reviewText=u.button("开始复习",MINT,INK,()->review(false,false));u.add(card,reviewText,MATCH,shortPage?48:52);
+        u.add(body,card,MATCH,WRAP);u.gap(body,shortPage?10:13);
+        LinearLayout pending=panel(WHITE),strip=u.row();u.add(strip,u.icon(BOOK,TEAL),22,22);u.gap(strip,9);
+        if(shortPage)u.pad(pending,16,10);
+        u.add(strip,u.txt("待学新词",17,INK,true),0,WRAP,1);
+        studyCount=u.txt("",shortPage?20:23,TEAL,true);u.add(strip,studyCount,WRAP,WRAP);
+        u.add(pending,strip,MATCH,shortPage?30:34);u.gap(pending,shortPage?7:12);
+        u.add(pending,u.button("学习新词",SUN,INK,()->review(true,false)),MATCH,shortPage?48:50);
+        u.add(body,pending,MATCH,WRAP);u.gap(body,14);
+        u.add(body,stats,MATCH,WRAP);
+        a.page(view,null,true);
+        resumeReading(scroll,"studyScroll");
+        refreshStudy(note,totals,size);
+    }
+    private void refreshStudy(TextView note,TextView totals,TextView size){
+        String[] notes={"直接看释义，短间隔复习","先看部分释义，适中间隔复习","先回想词义，长间隔复习"};
+        Motion.text(u,note,notes[a.mode]);
+        Map<Integer,Progress> entries=a.state.modes.get(a.mode);
+        int reviews=0,learned=0;
+        for(Progress p:entries.values()){reviews+=p.reviews;if(p.reviews>0)learned++;}
+        Motion.text(u,totals,"已学 "+learned+" 词   ·   累计自评 "+reviews+" 次");
+        setCount(size,entries.size());refreshCounts();
+    }
+    private void setCount(TextView label,int count) {
+        Motion.text(u,label,a.getString(R.string.word_count,count));
+    }
+    void refreshCounts(){
+        if(dueCount==null)return;
+        long now=System.currentTimeMillis();
+        int[] count=a.state.counts(a.mode,now);
+        setCount(dueCount,count[1]);setCount(studyCount,count[0]);
+        reviewText.setText(count[1]>0?"开始复习":"暂无到期单词");
+        reviewText.setEnabled(count[1]>0);
+        reviewText.setAlpha(count[1]>0?1:.65f);
+        long soon=Long.MAX_VALUE;
+        for(Progress p:a.state.modes.get(a.mode).values())if(p.reviews>0&&p.due>now)soon=Math.min(soon,p.due);
+        Motion.text(u,upcoming,soon<Long.MAX_VALUE?"下次到期  "+dueDate.format(new Date(soon)):count[1]>0?"趁现在，回想一下这些词吧":"学习并自评后，会在这里安排复习");
+    }
+    void rules(){
+        notice("怎样安排复习","按「忘了 / 模糊 / 记住了」顺序，首次间隔为\n\n入门　5 分钟 / 2 小时 / 1 天\n进阶　15 分钟 / 6 小时 / 3 天\n挑战　30 分钟 / 12 小时 / 7 天\n\n连续记住会让间隔翻倍，最长 60 天。忘了或模糊会重新开始计算连续次数。三档独立记录，同一模式重复抽到不改变原定时间。");
+    }
+    private void review(boolean pending,boolean finishedOne){review(pending,finishedOne,null);}
+    private void review(boolean pending,boolean finishedOne,android.os.Bundle restore){
+        new ReviewSession(pending).advance(finishedOne,restore);
+    }
+
+    /** The header, reading area and controls keep their bounds throughout a session. */
+    private final class ReviewSession {
+        final boolean pending,wide=u.wide();
+        final int mode=a.mode;
+        final TextView remaining=u.mid("",14,SUB,true);
+        final Motion.Slot card=new Motion.Slot(u),controls=new Motion.Slot(u);
+
+        ReviewSession(boolean pending){this.pending=pending;}
+        void advance(boolean graded,android.os.Bundle saved){
+            long now=System.currentTimeMillis();
+            Progress current=a.state.next(mode,pending,now);
+            if(current==null) {
+                if(saved!=null){study();return;}
+                if(graded){study();a.toast(pending?"这批新词学完了":"到期单词复习完了");}
+                else if(pending)new Popups(u,"暂无待学新词").message(
+                        "抽到新卡会自动加入当前模式，也可以从图鉴添加已获得的卡。",
+                        "去抽卡",()->a.selectTab(0),"返回",null,true);
+                else refreshCounts();
+                return;
+            }
+            if(!graded)attach();
+            Card word=a.state.card(current.id);
+            int count=a.state.counts(mode,now)[pending?0:1];
+            Motion.text(u,remaining,a.getString(R.string.remaining,count));
+            boolean same=saved!=null && saved.getInt("wordOnSheet")==word.id;
+            WordSheet sheet=new WordSheet(u,word,mode,same && saved.getBoolean("answered"),
+                    ()->grades(current),true);
+            if(same && saved.getBoolean("hint"))sheet.showHint();
+            currentSheet=sheet;
+            card.show(sheet,MATCH,23,0);
+            if(sheet.answered)grades(current);
+            else controls.show(u.button("查看答案",INK,WHITE,()->{
+                if(!a.busy && currentSheet==sheet)sheet.showAnswer();
+            }),u.dp(54),0,7);
+        }
+        private void attach(){
+            LinearLayout body=u.col(),inside=u.col();
+            u.add(body,a.bar(pending?"学习新词":"到期复习",true,a.dropdown(MODES[mode],
+                    ()->{if(!a.busy)a.chooseMode(Screens.this::study);},WHITE)),MATCH,65);
+            u.add(body,remaining,MATCH,34);
+            u.pad(inside,20,10);inside.setClipToPadding(false);inside.setClipChildren(false);
+            u.add(inside,card,MATCH,0,1);
+            if(wide){
+                u.pad(controls,20,8);u.add(body,controls,MATCH,192);
+                a.page(u.split(inside,body,277,false),Screens.this::study,false);
+            }else{
+                u.gap(inside,16);u.add(inside,controls,MATCH,64);
+                u.add(body,inside,MATCH,0,1);u.gap(body,10);
+                a.page(body,Screens.this::study,false);
+            }
+            route=pending?"study":"due";
+        }
+        private void grades(Progress current){
+            WordSheet sheet=currentSheet;
+            if(sheet==null || current.id!=sheet.w.id || !sheet.answered)return;
+            LinearLayout options=wide?u.col():u.row();
+            String[] labels={"忘了","模糊","记住了"};int[] colors={BLUSH,SUN,MINT};
+            long now=System.currentTimeMillis();
+            for(int g=0;g<3;g++){
+                int grade=g;
+                long minutes=(rate(current,mode,g,now).due-now)/60_000L;
+                String after=minutes<60?minutes+" 分钟":minutes<1440?(minutes/60)+" 小时":(minutes/1440)+" 天";
+                LinearLayout option=u.col();option.setGravity(CENTER);u.glass.control(option,17,colors[g]);
+                u.add(option,u.mid(labels[g],16,INK,true),MATCH,25);u.add(option,u.mid(after+"后",12,INK,false),MATCH,21);
+                u.click(option,()->{
+                    if(a.busy || currentSheet!=sheet || !sheet.answered || !option.isAttachedToWindow())return;
+                    long stamped=System.currentTimeMillis();
+                    a.update(db->db.grade(mode,current,grade,stamped),()->advance(true,null));
+                });
+                if(g>0)u.gap(options,wide?7:10);
+                if(wide)u.add(options,option,MATCH,54);
+                else u.add(options,option,0,64,1);
+            }
+            controls.show(options,MATCH,wide?8:0,wide?0:8);
+        }
+    }
+    private static class Holder extends RecyclerView.ViewHolder {
+        Holder(View v){super(v);}
+    }
+    private void saveListPosition(){
+        if(list!=null && list.isAttachedToWindow())
+            listPositions.putParcelable((String)list.getTag(),list.getLayoutManager().onSaveInstanceState());
+    }
+    private void saveReading(){
+        if(reading!=null && reading.isLaidOut())
+            listPositions.putInt((String)reading.getTag(),reading.getScrollY());
+    }
+    private void resumeReading(ScrollView view,String key){
+        reading=view;
+        view.setTag(key);
+        int y=listPositions.getInt(key,0);
+        if(y>0)OneShotPreDrawListener.add(view,()->view.scrollTo(0,y));
+    }
+    private RecyclerView list(String key,int count,java.util.function.IntFunction<View> factory) {
+        RecyclerView view=new RecyclerView(a);
+        list=view;view.setTag(key);
+        boolean deal=key.equals("summary") && !listPositions.containsKey(key) && !a.reduced();
+        BitSet presented=new BitSet();
+        view.setPadding(u.dp(19),u.dp(6),u.dp(19),u.dp(18));view.setClipToPadding(false);
+        view.setLayoutManager(new LinearLayoutManager(a));
+        view.setAdapter(new RecyclerView.Adapter<Holder>(){
+            @NonNull @Override public Holder onCreateViewHolder(@NonNull ViewGroup parent,int type) {
+                FrameLayout host=new FrameLayout(a);host.setPadding(0,0,0,u.dp(10));
+                host.setLayoutParams(new RecyclerView.LayoutParams(MATCH,WRAP));return new Holder(host);
+            }
+            @Override public void onBindViewHolder(@NonNull Holder h,int p){
+                FrameLayout host=(FrameLayout)h.itemView;
+                host.removeAllViews();host.addView(factory.apply(p),new FrameLayout.LayoutParams(MATCH,WRAP));
+                if(deal && !presented.get(p)){
+                    presented.set(p);
+                    Motion.enter(u,host.getChildAt(0),0,14,254,p*38);
+                }
+            }
+            @Override public int getItemCount(){return count;}
+        });
+        if(listPositions.containsKey(key))view.getLayoutManager().onRestoreInstanceState(listPositions.getParcelable(key));
+        return view;
+    }
+    private View row(Card w,String subtitle,java.util.function.Consumer<View> action){
+        LinearLayout item=u.row();u.pad(item,14,14);item.setBackground(u.shape(WHITE,17,LINE,1));
+        item.setTag("row/"+w.id);
+        LinearLayout pair=u.col();
+        TextView name=u.txt(w.word,19,INK,true);
+        name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
+        u.add(pair,name,MATCH,WRAP);u.gap(pair,5);u.add(pair,u.txt(subtitle,13,SUB,false),MATCH,WRAP);
+        u.add(item,pair,0,WRAP,1);
+        u.add(item,u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]),WRAP,27);u.gap(item,7);
+        u.add(item,u.icon(RIGHT,INK),14,14);u.click(item,()->action.accept(item));return item;
+    }
+    void enrolled(){
+        LinearLayout view=u.col();
+        u.add(view,a.bar("我的学习列表",true,a.dropdown(MODES[a.mode],()->a.chooseMode(this::enrolled),WHITE)),MATCH,66);
+        List<Progress> data=new ArrayList<>(a.state.modes.get(a.mode).values());
+        if(data.isEmpty())u.add(view,u.placeholder(BOOK,"本模式还没有单词，去抽一包吧"),MATCH,0,1);
+        else u.add(view,list("enrolled"+a.mode,data.size(),i->{
+            Progress p=data.get(i);
+            Card w=a.state.card(p.id);
+            String label=p.reviews==0?"待学新词":p.due<=System.currentTimeMillis()?"现在可复习":dueDate.format(new Date(p.due))+" 复习";
+            return row(w,label,source->detail(w,this::enrolled,"enrolled",null,source));
+        }),MATCH,0,1);
+        a.page(view,()->a.selectTab(a.tab),false);route="enrolled";
+    }
+    private void saveFilters(){
+        a.prefs.edit().putInt("albumPool",course).putInt("albumTier",rarity).putInt("albumStatus",status).apply();
+        albumPosition=null;
+    }
+    void album(){new Gallery().show();}
+
+    /** Keep the controls and the recycler attached when just the results change. */
+    private final class Gallery {
+        final boolean wide=u.wide();
+        final LinearLayout controls=u.col(),meters=u.row();
+        final TextView total=u.txt("",13,SUB,true);
+        final View empty=u.placeholder(STACK,"没有符合条件的卡牌");
+        final TextView tierLabel=u.fit(tierNames[rarity],10,14,INK,true);
+        final TextView statusLabel=u.fit(kinds[status],10,14,INK,true);
+        final FrameLayout results=new FrameLayout(a);
+        final ChoiceBar courses=u.segment(POOLS,course,i->{course=i;filter();});
+        final LinearLayout[] tiers=new LinearLayout[4];
+        final TileAdapter cards=new TileAdapter();
+        final RecyclerView grid=new RecyclerView(a){
+            @Override protected void onMeasure(int widthSpec,int heightSpec){
+                int usable=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();
+                GridLayoutManager layout=(GridLayoutManager)getLayoutManager();
+                if(layout!=null && usable>0){
+                    float font=getResources().getConfiguration().fontScale;
+                    int desired=u.dp((wide?99:92)*Math.max(1f,font*.85f));
+                    int columns=Math.max(2,Math.min(6,usable/desired));
+                    if(layout.getSpanCount()!=columns)layout.setSpanCount(columns);
+                }
+                super.onMeasure(widthSpec,heightSpec);
+            }
+        };
+        void show(){
+            LinearLayout view=u.col();
+            u.add(view,a.bar("收藏图鉴",false,u.chip(a.state.owned+" / "+a.state.cards.length,AQUA,TEAL)),MATCH,68);
+            u.pad(controls,u.narrowSide()?12:18,0);
+            for(int j=0;j<tiers.length;j++){
+                int t=j;
+                LinearLayout box=tiers[j]=u.col();box.setGravity(CENTER);
+                u.add(box,u.mid(TIERS[j],13,DARK[j],true),MATCH,22);
+                u.add(box,u.fit(a.state.tiers[j]+" / "+a.state.totals[j],7,12,DARK[j],true),MATCH,21);
+                if(j!=0)u.gap(meters,7);
+                u.click(box,14,()->{rarity=rarity==t+1?0:t+1;filter();});
+                u.add(meters,box,0,60,1);
+            }
+            u.add(controls,meters,MATCH,62);u.gap(controls,13);
+            u.add(controls,courses,MATCH,44);u.gap(controls,10);
+            LinearLayout filter=u.row();
+            u.add(filter,a.dropdown(tierLabel,()->a.pick("按稀有度筛选",tierNames,rarity,i->{
+                if(rarity!=i){rarity=i;filter();}
+            }),WHITE),0,42,1.14f);
+            u.gap(filter,8);
+            u.add(filter,a.dropdown(statusLabel,()->a.pick("按获得状态筛选",kinds,status,i->{
+                if(status!=i){status=i;filter();}
+            }),WHITE),0,42,1);
+            u.add(controls,filter,MATCH,44);
+            LinearLayout line=u.row();u.add(line,total,0,MATCH,1);
+            TextView reset=u.mid("清除筛选",13,TEAL,true);
+            u.click(reset,()->{
+                if(course+rarity+status==0)return;
+                course=rarity=status=0;courses.select(course,true);filter();
+            });
+            u.add(line,reset,78,MATCH);
+            u.add(controls,line,MATCH,42);u.add(view,controls,MATCH,WRAP);
+            grid.setLayoutManager(new GridLayoutManager(a,3));grid.setItemAnimator(null);
+            grid.setAdapter(cards);
+            grid.addOnScrollListener(new RecyclerView.OnScrollListener(){
+                @Override public void onScrollStateChanged(@NonNull RecyclerView view,int state){
+                    if(state!=RecyclerView.SCROLL_STATE_IDLE)cards.finishMoves();
+                }
+            });
+            int edge=u.dp(u.narrowSide()?6:13);
+            grid.setPadding(edge,wide?u.dp(12):0,edge,u.dp(16));grid.setClipToPadding(false);
+            u.behindNavigation(grid);
+            results.addView(grid,new FrameLayout.LayoutParams(MATCH,MATCH));
+            FrameLayout.LayoutParams blank=new FrameLayout.LayoutParams(MATCH,MATCH);
+            if(!wide)blank.bottomMargin=u.dp(76);
+            results.addView(empty,blank);
+            album=grid;renderResults();
+            if(albumPosition!=null)grid.getLayoutManager().onRestoreInstanceState(albumPosition);
+            if(wide)a.page(u.split(results,view,342,true),null,true);
+            else{u.add(view,results,MATCH,0,1);a.page(view,null,true);}
+        }
+        void filter(){
+            saveFilters();
+            grid.stopScroll();
+            renderResults();
+            ((GridLayoutManager)grid.getLayoutManager()).scrollToPositionWithOffset(0,0);
+        }
+        void renderResults(){
+            Motion.text(u,tierLabel,tierNames[rarity]);Motion.text(u,statusLabel,kinds[status]);
+            for(int j=0;j<tiers.length;j++){
+                boolean active=rarity==j+1;
+                tiers[j].setSelected(active);
+                tiers[j].setBackground(u.shape(SOFT[j],14,DARK[j],active?1.6f:0));
+            }
+            // Two passes keep syllabus order without sorting or animating thousands of rows.
+            ArrayList<Card> shown=new ArrayList<>();
+            for(int owned=1;owned>=0;owned--){
+                for(Card w:a.state.cards) {
+                    int copies=a.state.copies[w.id];
+                    if((copies>0?1:0)==owned && matches(w,course,rarity,status,copies))shown.add(w);
+                }
+            }
+            Motion.text(u,total,a.getString(R.string.card_count,shown.size()));
+            boolean placeholder=shown.isEmpty() && empty.getVisibility()!=View.VISIBLE;
+            empty.setVisibility(shown.isEmpty()?View.VISIBLE:View.GONE);
+            grid.setVisibility(shown.isEmpty()?View.GONE:View.VISIBLE);
+            if(placeholder)Motion.enter(u,empty,0,8,Motion.SWAP,0);
+            cards.replace(shown);
+        }
+        private final class TileAdapter extends RecyclerView.Adapter<Holder>{
+            private List<Card> items=Collections.emptyList();
+            private int generation;
+            TileAdapter(){setHasStableIds(true);}
+            @NonNull @Override public Holder onCreateViewHolder(@NonNull ViewGroup parent,int type){
+                return new Holder(new Tile());
+            }
+            @Override public void onBindViewHolder(@NonNull Holder h,int p){((Tile)h.itemView).bind(items.get(p));}
+            @Override public void onViewDetachedFromWindow(@NonNull Holder h){Motion.rest(h.itemView);}
+            @Override public void onViewRecycled(@NonNull Holder h){Motion.reset(((Tile)h.itemView).getChildAt(0));}
+            @Override public int getItemCount(){return items.size();}
+            @Override public long getItemId(int p){return items.get(p).id;}
+
+            void finishMoves(){
+                generation++;
+                for(int i=0;i<grid.getChildCount();i++)Motion.rest(grid.getChildAt(i));
+            }
+            void replace(List<Card> next){
+                boolean animate=grid.isLaidOut() && !a.reduced() && !next.isEmpty();
+                android.util.LongSparseArray<PointF> prior=new android.util.LongSparseArray<>();
+                if(animate)for(int i=0;i<grid.getChildCount();i++){
+                    View tile=grid.getChildAt(i);
+                    prior.put(grid.getChildItemId(tile),new PointF(tile.getX(),tile.getY()));
+                }
+                finishMoves();
+                List<Card> old=items;
+                // Filtering always returns to the start. Diff the destination viewport plus
+                // overscan, and replace the off-screen tail in two ranges, even for 5377 cards.
+                int window=Math.max(48,grid.getChildCount()+12);
+                int from=Math.min(window,old.size()),to=Math.min(window,next.size());
+                DiffUtil.DiffResult diff=DiffUtil.calculateDiff(new DiffUtil.Callback(){
+                    @Override public int getOldListSize(){return from;}
+                    @Override public int getNewListSize(){return to;}
+                    @Override public boolean areItemsTheSame(int x,int y){return old.get(x).id==next.get(y).id;}
+                    @Override public boolean areContentsTheSame(int x,int y){return true;}
+                },false);
+                items=next;
+                if(old.size()>from)notifyItemRangeRemoved(from,old.size()-from);
+                diff.dispatchUpdatesTo(this);
+                if(next.size()>to)notifyItemRangeInserted(to,next.size()-to);
+                if(!animate)return;
+                int revision=generation;
+                OneShotPreDrawListener.add(grid,()->{
+                    if(revision!=generation || grid!=album || a.reduced())return;
+                    int columns=((GridLayoutManager)grid.getLayoutManager()).getSpanCount();
+                    for(int i=0;i<grid.getChildCount();i++){
+                        View tile=grid.getChildAt(i);
+                        PointF before=prior.get(grid.getChildItemId(tile));
+                        if(before==null){
+                            tile.setAlpha(.15f);tile.setTranslationY(u.dp(11));
+                        }else{
+                            float dx=before.x-tile.getLeft(),dy=before.y-tile.getTop();
+                            float distance=(float)Math.hypot(dx,dy);
+                            if(distance<1)continue;
+                            float k=Math.min(1,u.dp(88)/distance);
+                            tile.setTranslationX(dx*k);tile.setTranslationY(dy*k);
+                            tile.setAlpha(.62f+.38f*k);
+                        }
+                        tile.animate().translationX(0).translationY(0).alpha(1)
+                                .setStartDelay(before==null?Math.min(42,14*(i/columns)):0)
+                                .setDuration(Motion.SWAP).setInterpolator(Motion.TRAVEL).start();
+                    }
+                });
+            }
+        }
+    }
+    private final class Tile extends LinearLayout {
+        final TextView word,meta,level,serial;
+        final Paint smallest=new Paint(Paint.ANTI_ALIAS_FLAG);
+        final Ui.Icon state;
+        Card data;
+        Tile(){
+            super(a);
+            setLayoutParams(new RecyclerView.LayoutParams(MATCH,WRAP));
+            setOrientation(VERTICAL);u.pad(this,4,5);
+            LinearLayout inner=u.col();u.pad(inner,u.narrowSide()?5:8,9);u.add(this,inner,MATCH,135);
+            LinearLayout top=u.row();
+            serial=u.fit("",7,11,SUB,false);serial.setTypeface(MONO);
+            serial.setGravity(android.view.Gravity.START|android.view.Gravity.CENTER_VERTICAL);
+            state=u.icon(LOCK,SUB);u.add(top,serial,0,MATCH,1);u.add(top,state,15,15);
+            u.add(inner,top,MATCH,20);
+            word=u.mid("",18,INK,true);word.setMaxLines(1);word.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_SIMPLE);
+            word.setAutoSizeTextTypeUniformWithConfiguration(8,18,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+            smallest.set(word.getPaint());smallest.setTextSize(word.getAutoSizeMinTextSize());
+            u.add(inner,word,MATCH,0,1);level=u.fit("",8,11,SUB,false);u.add(inner,level,MATCH,20);
+            meta=u.fit("",9,11,SUB,true);u.add(inner,meta,MATCH,20);
+            u.click(inner,15,()->{
+                if(a.state.copies[data.id]==0){a.toast("尚未获得 · "+data.detail());return;}
+                albumPosition=album.getLayoutManager().onSaveInstanceState();
+                detail(data,Screens.this::album,"album",null,inner);
+            });
+        }
+        void bind(Card w){
+            data=w;boolean has=a.state.copies[w.id]>0;
+            getChildAt(0).setTag("album/"+w.id);
+            int ink=has?DARK[w.tier]:0xff808c88;
+            getChildAt(0).setBackground(u.shape(has?SOFT[w.tier]:0xffeeefeb,15,has?ink:0xffdee1dc,has?1.5f:1));
+            serial.setText(a.getString(R.string.card_number,w.number()));serial.setTextColor(ink);
+            state.type=has?CHECK:LOCK;state.color=ink;state.invalidate();
+            word.setText(w.word);word.setTextColor(has?INK:0xff89928d);
+            level.setText(a.getString(R.string.album_caption,w.level,TIERS[w.tier]));level.setTextColor(ink);
+            meta.setText(has?a.getString(R.string.owned_count,a.state.copies[w.id]):a.getString(R.string.locked));meta.setTextColor(ink);
+            getChildAt(0).setContentDescription(w.word+" "+level.getText()+" "+meta.getText());
+        }
+        @Override protected void onMeasure(int widthSpec,int heightSpec) {
+            View inner=getChildAt(0);
+            int available=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight()
+                    -inner.getPaddingLeft()-inner.getPaddingRight();
+            int lines=data!=null && smallest.measureText(data.word)>available-1?2:1;
+            if(word.getMaxLines()!=lines)word.setMaxLines(lines);
+            super.onMeasure(widthSpec,heightSpec);
+        }
+    }
+    private void detail(Card w,Runnable back,String origin,Pack pack){
+        detail(w,back,origin,pack,null);
+    }
+    private void detail(Card w,Runnable back,String origin,Pack pack,View source){
+        boolean wide=u.wide();
+        LinearLayout view=u.col();
+        u.add(view,a.bar("单词详情",true,u.chip("已获得 ×"+a.state.copies[w.id],SOFT[w.tier],DARK[w.tier])),MATCH,66);
+        LinearLayout block=u.col();u.pad(block,21,12);block.setClipToPadding(false);
+        WordSheet sheet=new WordSheet(u,w,0,true,null);
+        u.add(block,sheet,MATCH,0,1);
+        LinearLayout panel=block;
+        if(wide){panel=u.col();u.pad(panel,20,6);u.add(view,panel,MATCH,WRAP);}
+        else u.gap(block,18);
+        TextView status=u.fitStart("加入学习",11,16,INK,true);
+        status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        u.add(panel,status,MATCH,35);u.gap(panel,4);
+        LinearLayout modes=wide?u.col():u.row();
+        for(int i=0;i<3;i++){
+            int m=i; boolean exists=a.state.modes.get(i).containsKey(w.id);
+            if(i!=0)u.gap(modes,8);
+            TextView button=u.fit(MODES[i]+(exists?" ✓":" +"),11,16,exists?SUB:INK,true);
+            u.pad(button,8,3);u.glass.control(button,16,exists?WASH:MINT);
+            u.click(button,16,()->{
+                if(!button.isEnabled() || a.busy || !button.isAttachedToWindow())return;
+                a.update(db->db.add(w.id,m),()->{
+                    button.setEnabled(false);button.setTextColor(SUB);
+                    Motion.text(u,button,a.getString(R.string.enrolled_mode,MODES[m]));
+                    u.glass.control(button,16,WASH);
+                    status.setTextColor(TEAL);
+                    Motion.text(u,status,"已加入"+MODES[m]+"待学列表");
+                });
+            });
+            button.setEnabled(!exists);
+            if(wide)u.add(modes,button,MATCH,46);
+            else u.add(modes,button,0,50,1);
+        }
+        u.add(panel,modes,MATCH,wide?WRAP:54);u.gap(panel,10);
+        if(!wide)u.add(view,block,MATCH,0,1);
+        a.page(wide?u.split(block,view,278,false):view,back,false,source,sheet);
+        route="detail";detailsId=w.id;detailsOrigin=origin;lastPack=pack;
+    }
+    void profile(){
+        LinearLayout view=u.col(),body=u.col();
+        u.add(view,a.bar("我的",false,null),MATCH,67);u.pad(body,20,4);
+        LinearLayout hero=panel(MINT);
+        LinearLayout pair=u.row();
+        u.add(pair,u.txt("收集进度",16,INK,true),0,WRAP,1);
+        u.add(pair,u.icon(SPARK,INK),25,25);u.add(hero,pair,MATCH,33);
+        float progress=a.state.owned/(float)a.state.cards.length;
+        u.add(hero,new CollectionMeter(u,lastCollection,progress),MATCH,72);
+        lastCollection=progress;
+        u.gap(hero,14);
+        u.add(hero,u.fitStart("已收集 "+a.state.owned+" 张    ·    累计抽取 "+a.state.draws+" 张",9,14,INK,true),MATCH,27);
+        u.add(body,hero,MATCH,WRAP);
+        u.gap(body,13);LinearLayout links=panel(WHITE);u.pad(links,16,4);
+        entry(links,HISTORY,"抽卡记录",a.state.packCount+" 包",this::history);line(links);
+        entry(links,BOOK,"我的学习列表",MODES[a.mode],this::enrolled);line(links);
+        entry(links,CLOCK,"复习规则","",this::rules);u.add(body,links,MATCH,WRAP);
+        label(body,"高级材质");
+        LinearLayout materials=panel(WHITE);u.pad(materials,10,10);
+        FrameLayout preview=new FrameLayout(a);
+        preview.setBackground(u.shape(WHITE,16));preview.setClipToOutline(true);
+        Glass.Source sample=new Glass.Source(a);
+        sample.addView(new Glass.Swatch(a),new FrameLayout.LayoutParams(MATCH,MATCH));
+        preview.addView(sample,new FrameLayout.LayoutParams(MATCH,MATCH));
+        LinearLayout light=u.col();
+        u.glass.panel(light,14,WHITE,sample);
+        toggle(light,"点触光感","touchLight",true);
+        FrameLayout.LayoutParams inset=new FrameLayout.LayoutParams(MATCH,u.dp(55),CENTER);
+        inset.setMargins(u.dp(12),0,u.dp(12),0);
+        preview.addView(light,inset);
+        u.add(materials,preview,MATCH,87);u.gap(materials,10);
+        String[] levels=Arrays.stream(Glass.Level.values()).map(l->l.label).toArray(String[]::new);
+        u.add(materials,u.segment(levels,u.glass.level().ordinal(),u.glass::select),MATCH,48);
+        u.add(body,materials,MATCH,WRAP);
+        label(body,"偏好设置");
+        LinearLayout options=panel(WHITE);u.pad(options,16,4);
+        toggle(options,"震动反馈","vibrate",true);line(options);
+        toggle(options,"减少动态效果","reduced",false);
+        u.add(body,options,MATCH,WRAP);u.gap(body,14);
+        LinearLayout about=panel(WHITE);u.pad(about,16,4);
+        entry(about,INFO,"关于拆词记","v1.0.0",()->notice("拆词记 1.0.0","在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。四级 4,114 张，六级新增 1,263 张。稀有度取决于词频、级别、拼写和学习价值。\n\n数据仅保存在本机，清除应用数据或卸载会丢失学习记录。"));
+        line(about);entry(about,BOOK,"词库来源与开源许可","",this::credits);u.add(body,about,MATCH,WRAP);u.gap(body,20);
+        ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
+        a.page(view,null,true);
+        resumeReading(scroll,"profileScroll");
+    }
+    private void toggle(LinearLayout parent,String label,String key,boolean def) {
+        Switch sw=new Switch(a);sw.setText(label);sw.setTextSize(16);sw.setTypeface(BOLD);sw.setTextColor(INK);
+        if("touchLight".equals(key))u.pad(sw,15,0);
+        android.graphics.drawable.GradientDrawable on=u.shape(TEAL,18),off=u.shape(0xffc9d4cf,18);
+        on.setSize(u.dp(48),u.dp(29));off.setSize(u.dp(48),u.dp(29));
+        android.graphics.drawable.StateListDrawable track=new android.graphics.drawable.StateListDrawable();
+        track.addState(new int[]{android.R.attr.state_checked},on);track.addState(new int[]{},off);
+        if(!a.reduced()){track.setEnterFadeDuration(145);track.setExitFadeDuration(110);}
+        android.graphics.drawable.GradientDrawable thumb=u.shape(WHITE,16,0x2914342d,1);
+        thumb.setSize(u.dp(24),u.dp(24));
+        sw.setTrackTintList(null);sw.setThumbTintList(null);
+        sw.setTrackDrawable(track);sw.setThumbDrawable(new android.graphics.drawable.InsetDrawable(thumb,u.dp(2.5f)));
+        sw.setSplitTrack(false);sw.setSwitchMinWidth(u.dp(48));sw.setSwitchPadding(u.dp(8));sw.setShowText(false);
+        sw.setChecked(a.prefs.getBoolean(key,def));
+        sw.setBackground(null);Motion.bind(u,sw,12,null);
+        sw.setOnCheckedChangeListener((v,b)->{
+            a.prefs.edit().putBoolean(key,b).apply();
+            if("reduced".equals(key))a.motionPreferenceChanged();
+            if(a.reduced()){Motion.reset(sw);sw.post(sw::jumpDrawablesToCurrentState);}
+        });u.add(parent,sw,MATCH,55);
+    }
+    private void credits(){
+        LinearLayout root=u.col(),content=u.col();
+        u.add(root,a.bar("词库来源与开源许可",true,null),MATCH,67);u.pad(content,22,16);
+        StringBuilder text=new StringBuilder();
+        try(BufferedReader r=new BufferedReader(new InputStreamReader(a.getAssets().open("credits.txt"),StandardCharsets.UTF_8))){
+            String s;while((s=r.readLine())!=null)text.append(s).append('\n');
+        }catch(IOException e){text.append("无法读取许可文件");}
+        TextView t=u.txt(text.toString(),14,INK,false);t.setLineSpacing(u.dp(3),1.12f);t.setTextIsSelectable(true);
+        ScrollView scroll=u.scroll(content);
+        u.add(content,t,MATCH,WRAP);u.add(root,scroll,MATCH,0,1);
+        a.page(root,this::profile,false);route="credits";
+        resumeReading(scroll,"creditsScroll");
+    }
+    void history(){
+        ArrayList<Pack> records=new ArrayList<>();
+        int previous=a.tab;
+        a.update(db->records.addAll(db.history()),()->{
+            LinearLayout root=u.col();
+            u.add(root,a.bar("抽卡记录",true,u.chip(records.size()+" 包",AQUA,TEAL)),MATCH,66);
+            if(records.isEmpty())u.add(root,u.placeholder(HISTORY,"还没有记录，去拆第一包吧"),MATCH,0,1);
+            else u.add(root,list("history",records.size(),pos->{
+                Pack p=records.get(pos);
+                LinearLayout group=panel(WHITE);LinearLayout header=u.row();
+                u.add(header,u.txt((p.count==5?"五连抽":"单抽")+" · "+POOLS[p.pool],15,INK,true),0,WRAP,1);
+                u.add(header,u.txt(stamp.format(new Date(p.created)),12,SUB,false),WRAP,WRAP);
+                u.add(group,header,MATCH,29);u.gap(group,6);line(group);
+                for(int n=0;n<p.shown;n++){
+                    Card w=a.state.card(p.ids[n]);
+                    LinearLayout line=u.row();
+                    line.setTag("history/"+p.id+"/"+w.id);
+                    u.add(line,u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]),WRAP,26);u.gap(line,10);
+                    TextView name=u.txt(w.word,16,INK,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
+                    u.add(line,name,0,WRAP,1);u.add(line,u.txt("CET-"+w.level,12,SUB,false),WRAP,WRAP);
+                    u.click(line,()->detail(w,this::history,"history",null,line));u.add(group,line,MATCH,44);
+                }
+                if(p.shown<p.count)u.add(group,u.txt("还有 "+(p.count-p.shown)+" 张待揭晓",13,TEAL,true),MATCH,32);
+                return group;
+            }),MATCH,0,1);
+            a.page(root,()->a.selectTab(previous),false);route="history";
+        });
+    }
+    void summary(Pack p){
+        LinearLayout root=u.col();
+        u.add(root,a.bar("本包一览",true,u.chip("5 / 5",AQUA,TEAL)),MATCH,67);
+        int fresh=0;
+        for(int id:p.ids)if(a.state.copies[id]==1)fresh++;
+        u.add(root,u.mid("本次收集 "+fresh+" 张新卡",17,TEAL,true),MATCH,58);
+        if(p.id!=0 && lastPack!=p)listPositions.remove("summary");
+        View collected=list("summary",p.count,i->{
+            Card w=a.state.card(p.ids[i]);
+            return row(w,"CET-"+w.level+"  ·  "+(a.state.copies[w.id]==1?"新卡":"已获得"),source->detail(w,()->summary(p),"summary",p,source));
+        });
+        if(!u.wide())u.add(root,collected,MATCH,0,1);
+        LinearLayout footer=u.row();u.pad(footer,20,0);
+        u.add(footer,u.button("返回抽卡",AQUA,INK,()->a.selectTab(0)),0,54,1);u.gap(footer,12);
+        u.add(footer,u.button("去学习",INK,WHITE,()->a.selectTab(1)),0,54,1);
+        u.add(root,footer,MATCH,82);
+        a.page(u.wide()?u.split(collected,root,310,false):root,()->a.selectTab(0),false);
+        route="summary";lastPack=p;
+    }
+}
