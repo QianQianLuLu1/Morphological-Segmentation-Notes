@@ -1,10 +1,37 @@
 # 拆词记 · 交互动效实现与验证
 
-本文分为三部分：前半部分描述**当前源码（交互动效二期）**的实际实现；后半部分保留**一期调试包 `790c…`** 的截图、帧时间和滚动测量，作为历史证据。历史数据不代表当前二期源码的性能或完整界面。
+当前版本沿用首张卡的出袋动画，将[震动反馈](HAPTICS.md)同步到离袋、翻面及揭晓时刻。[帧时间对比](PERFORMANCE.md)和[设备测试](TESTS.md)记录本次验证。第二、三节保留一期调试包 `790c…` 的历史截图与测量。
 
-当前二期调试包为 `release/交互动效二期/拆词记-交互动效二期-调试版.apk`，演示录像为 `release/交互动效二期/拆词记-交互动效二期-演示.mp4`。调试包 ID 为 `com.chaiciji.app.debug`，与原正式版并存，收藏和学习数据各自保存。
+## 一、当前实现
 
-## 一、当前实现（二期）
+### 从撕开封条到翻出首张卡
+
+| 刚露出 | 袋身下滑 | 卡底离袋 | 放大翻面 |
+| --- | --- | --- | --- |
+| ![卡背从撕口探出](screens/reveal/emerge.png) | ![袋口遮住卡底](screens/reveal/half.png) | ![卡底与袋口分开](screens/reveal/clear.png) | ![卡背开始转向正面](screens/reveal/turn.png) |
+
+以上四帧取自 Android 15 竖屏实录，时间约为 2.58、2.68、2.79 和 2.98 秒。本地 `release/拆袋过渡/` 中的两段实录均由模拟器直接录制，竖屏是半撕后续划的五连抽首张，横屏是单抽，横屏出袋可从约 1.4 秒查看。录屏只用于检查画面，测帧时单独采集 Perfetto 轨迹。
+
+二期的袋身从手势完成起独立下落，310 ms 时开始淡出。首张翻面则等本地抽卡完成后再延迟 64 ms 启动。原有裁剪只切掉包装封条，卡背提前变宽时会露出两侧，袋身淡出时也能透出卡底。若读写超过 680 ms，旧包装可能在卡片准备好之前就退场。
+
+[PackStage](../app/src/main/java/com/chaiciji/app/PackStage.java) 保存最后一次绘制的包装矩阵。移到卡片页面后，按窗口坐标差校正包装和碎片的位置。封条可继续飞离，袋身保持完整，直到 [MainActivity](../app/src/main/java/com/chaiciji/app/MainActivity.java) 收到抽卡结果、首轮布局完成并满足原来的 64 ms 引导时间。无障碍操作先于首次绘制时，首次布局会补齐袋身和变换矩阵。
+
+引导期间先排好包装，再在袋口遮罩后绘制卡背，随后创建隐藏的单词正面，分散首次文字排版与绘制的开销。若窗口在此期间暂停，会直接准备好正面并结束动画。尚未执行的回调会核对当前页面和待执行的翻面任务，避免重复启动。
+
+| 首张翻面进度 | 画面与时序 |
+| --- | --- |
+| 0%–25% | 在 300 × 408 的包装坐标里，卡背等比放入袋内，两侧各留至少 16，顶边在封口线下 10。卡背沿袋身上移约袋高的 8%，袋身同时下滑。光晕从词池色过渡到稀有度色。 |
+| 25%–49% | 卡底越过撕口时轻震一次，解除裁剪，逐步从包装坐标过渡到阅读布局。27.5% 开始绕 Y 轴转动。横屏按卡片展开后的高度增加袋身下移距离。 |
+| 49%–79% | 回到原翻面轨迹。约 56% 时正背面互换，同帧触发光效和对应稀有度的震动请求，61% 起出现金属扫光。 |
+| 79%–100% | 操作区进入，五连抽显示剩余牌堆边缘，正面回弹停稳。 |
+
+封条按 510 ms 的轨迹飞离。袋身跟随首张卡的同一次采样，计入 64 ms 引导后，四档卡牌在 288–309 ms 离袋，袋身从 310 ms 开始淡出，680 ms 释放包装位图引用。这里给出的是系统动画倍率为 1 时的设计时间，读写等待不占用出袋时间。
+
+场景从后向前绘制背景光效与粒子、牌堆、卡片、扫光、袋身和封条。卡背使用真实卡片视图，在父画布上用同一条锯齿路径裁剪。袋身使用该路径的补集，半撕时不创建可见卡片。竖屏只向下开放空白操作区，标题仍受保护。路径、变换矩阵、位图及硬件图层均复用，绘制过程无需截屏、读回像素或新建全屏离屏层。
+
+半撕时转屏会恢复撕口位置。揭晓中转屏或离开应用时，已提交的卡包恢复到同一张的阅读状态，无需重抽。动画提前结束也会释放临时图层。五连抽的第 2–5 张沿用原来的翻面流程。
+
+后续卡片在开始翻面时轻震，在进度约 52.8% 首次显示正面时请求对应节奏。若一帧跨越离袋和正面切换，只取正面。关闭动画后跳过撕开确认、离袋和翻面起点，保留封条拖动和新卡揭晓。反馈读取已有的 `CardTurn` 采样值，未修改时长。详见[震动场景与节流](HAPTICS.md)。
 
 ### 材质、背景取样与点触光感
 
@@ -23,7 +50,7 @@
 
 ### 拆包、卡牌与列表反馈
 
-- [PackStage](../app/src/main/java/com/chaiciji/app/PackStage.java) 负责包装、撕口、碎片、粒子、发光与高刷新率请求。静止阅读后停止重绘并释放持续高刷请求；减少动态效果时会关闭或压缩粒子与翻面动画。
+- `PackStage` 负责包装、撕口、碎片、粒子与发光，`MainActivity` 负责高刷新率请求。阅读时星光在约 3.4 秒内淡出，之后停止持续重绘并释放高刷请求。
 - [CardTurn](../app/src/main/java/com/chaiciji/app/CardTurn.java) 按绝对时间采样翻面轨迹，不依赖逐帧累加。首张时长为 `896 + 稀有度 × 28` ms，后续卡片为 `716 + 稀有度 × 26` ms；轨迹包含升起、缩放、Y 轴翻转、回弹和正面停稳。
 - `Motion.FoilSweep` 在卡面翻转中段绘制沿卡面移动的斜向反光；`Motion.Deck` 在五连抽未揭开时绘制至多两层错位牌堆边缘。首张牌仍复用拆包阶段的碎片和光效。
 - [Screens](../app/src/main/java/com/chaiciji/app/Screens.java) 的图鉴筛选、学习评分和详情加入模式使用就地更新、焦点保持与位移动画；「我的」页的收集进度使用 `CollectionMeter` 渐进填充。评分和筛选只替换变化的内容，保留列表位置和标题。
@@ -38,12 +65,14 @@
 | 测试类 | 类型 | 用例数 |
 | --- | --- | ---: |
 | [RulesTest](../app/src/test/java/com/chaiciji/app/RulesTest.java) | JVM | 4 |
-| [CardTurnTest](../app/src/test/java/com/chaiciji/app/CardTurnTest.java) | JVM | 1 |
+| [CardTurnTest](../app/src/test/java/com/chaiciji/app/CardTurnTest.java) | JVM | 2 |
+| [HapticPolicyTest](../app/src/test/java/com/chaiciji/app/HapticPolicyTest.java) | JVM | 8 |
 | [StoreTest](../app/src/androidTest/java/com/chaiciji/app/StoreTest.java) | Android 设备 | 2 |
-| [ViewTest](../app/src/androidTest/java/com/chaiciji/app/ViewTest.java) | Android 设备 | 4 |
-| [InteractionTest](../app/src/androidTest/java/com/chaiciji/app/InteractionTest.java) | Android 设备 | 10 |
+| [ViewTest](../app/src/androidTest/java/com/chaiciji/app/ViewTest.java) | Android 设备 | 8 |
+| [InteractionTest](../app/src/androidTest/java/com/chaiciji/app/InteractionTest.java) | Android 设备 | 12 |
+| [HapticTest](../app/src/androidTest/java/com/chaiciji/app/HapticTest.java) | Android 设备 | 11 |
 
-JVM 单测、Lint 与设备测试的执行边界和最近结果统一记录在[测试记录](TESTS.md)。二期新增的返回手势、纸张过渡、牌堆和扫光尚未形成与一期同等规模的双模拟器帧时间实测；没有新版实测数据时，不把一期帧率套用到当前源码。
+本次帧时间采样覆盖单抽、五连抽首张和第 2–5 张翻面。返回手势及图鉴等其他页面的历史测量单独保留。
 
 ---
 
@@ -125,7 +154,7 @@ JVM 单测、Lint 与设备测试的执行边界和最近结果统一记录在[�
 
 每台连续做三轮。每轮从操作前计时，取单抽撕包 2 秒、五连抽撕包 2 秒和第 2 至 5 张翻面各 1 秒。以 Perfetto 的 SurfaceFlinger 显示帧去重并排除丢弃帧，合计 8 秒。时间标记精度约 10 ms，单个短窗口边界可能相差一帧。系统的 `Dropped Frame` 计数只反映被丢弃的应用图层帧，迟到帧仍可能呈现。
 
-Android 12 第一轮五连抽出现 32.37 ms 间隔，三轮平均距离 90 fps 约 0.17 fps；Android 15 最慢的 1 秒出现在第三轮第 2 张。上述测量只对应一期指定场景和设备，未接入实体手机，不能据此保证当前二期的刷新率、持续发热后的性能或马达手感。
+Android 12 第一轮五连抽出现 32.37 ms 间隔，三轮平均距离 90 fps 约 0.17 fps。Android 15 最慢的 1 秒出现在第三轮第 2 张。上述测量只对应一期指定场景和设备，未接入实体手机，不能据此保证当前版本的刷新率、持续发热后的性能或马达手感。
 
 ### 一期诊断期的波动
 

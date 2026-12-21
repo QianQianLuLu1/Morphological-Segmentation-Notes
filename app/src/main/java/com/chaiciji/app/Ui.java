@@ -26,7 +26,21 @@ final class Ui {
     final float density;
     final Glass glass;
     android.app.Dialog modal;
-    Ui(Context c){ctx=c; density=c.getResources().getDisplayMetrics().density;glass=new Glass(c);}
+    Haptics haptics;
+    View currentPage;
+    Ui(Context c){this(c,null);}
+    Ui(Context c,View root){
+        ctx=c; density=c.getResources().getDisplayMetrics().density;glass=new Glass(c);
+        haptics=new Haptics(root,glass.prefs,new Haptics.AndroidDevice(c));
+    }
+    // Dialog actions and navigation can replace the whole page. Only signal
+    // a new page after it was actually presented, never an outgoing overlay.
+    void pageFeedback(HapticPolicy.Cue cue){
+        View page=currentPage;
+        if(page!=null && !page.isLaidOut())
+            haptics.onFirstFrame(page,cue,()->page==currentPage);
+        else haptics.fire(cue);
+    }
     boolean compact(){return ctx.getResources().getConfiguration().screenHeightDp<=720;}
     boolean wide(){
         android.content.res.Configuration c=ctx.getResources().getConfiguration();
@@ -75,7 +89,25 @@ final class Ui {
     void grow(LinearLayout parent){add(parent,new Space(ctx),0,0,1);}
     void pad(View v,int x,int y){v.setPadding(dp(x),dp(y),dp(x),dp(y));}
     TextView txt(CharSequence label,float sp,int color,boolean bold) {
-        TextView t=new TextView(ctx);
+        return styleText(new TextView(ctx),label,sp,color,bold);
+    }
+    // TextView itself requests feedback only after a selection actually starts
+    // or its handle moves. Keep the editor, action mode and touch dispatch intact.
+    TextView selectable(CharSequence label,float sp){
+        TextView text=new TextView(ctx){
+            @Override public boolean performHapticFeedback(int effect){return performHapticFeedback(effect,0);}
+            @Override public boolean performHapticFeedback(int effect,int flags){
+                if(!isAttachedToWindow() || !isHapticFeedbackEnabled())return false;
+                if(effect==HapticFeedbackConstants.LONG_PRESS)return haptics.fire(getRootView(),HapticPolicy.Cue.HOLD);
+                if(effect==HapticFeedbackConstants.TEXT_HANDLE_MOVE)return haptics.fire(getRootView(),HapticPolicy.Cue.HANDLE);
+                return false;
+            }
+        };
+        styleText(text,label,sp,INK,false);
+        text.setLineSpacing(dp(3),1.12f);text.setTextIsSelectable(true);
+        return text;
+    }
+    private TextView styleText(TextView t,CharSequence label,float sp,int color,boolean bold){
         t.setTextSize(TypedValue.COMPLEX_UNIT_SP,sp); t.setTextColor(color);
         if(bold)t.setTypeface(BOLD);
         t.setIncludeFontPadding(false);

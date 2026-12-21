@@ -4,11 +4,14 @@ import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Paint;
 import android.os.SystemClock;
 import android.view.ContextThemeWrapper;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.widget.TextView;
 
 import androidx.test.platform.app.InstrumentationRegistry;
@@ -34,7 +37,8 @@ public final class ViewTest {
     }
 
     private static final class Events implements PackStage.Listener {
-        int opened;
+        int opened,notches;
+        @Override public void notch(){notches++;}
         boolean partial;
         @Override public void torn() { opened++; }
         @Override public void hint(boolean partial) { this.partial = partial; }
@@ -81,19 +85,142 @@ public final class ViewTest {
                 swipe(first, 10, 318, 153);   // Across the mascot.
                 swipe(first, 10, -36, 0);     // Wrong direction.
                 assertEquals(0, first.tearProgress(), .0001);
+                assertEquals("Misplaced and reversed drags cannot advance a notch",0,events.notches);
                 assertEquals(0, events.opened);
                 swipe(first, 10, 158, 0);
                 assertTrue(events.partial);
                 assertEquals(.51, first.tearProgress(), .03);
+                assertEquals("First movement, 25% and 50%",3,events.notches);
                 assertEquals(0, events.opened);
                 PackStage rotated = layout(events, count, 600, 310);
                 rotated.restoreFront(first.tearProgress());
+                assertEquals("Restoring the torn edge is silent",3,events.notches);
                 assertEquals(first.tearProgress(), rotated.tearProgress(), .001);
                 swipe(rotated, 151, 319, 0);
                 swipe(rotated, 10, 319, 0);
+                assertEquals("Continuation plus 75%, no extra step at completion",5,events.notches);
                 assertEquals(1, events.opened);
             }
         });
+    }
+
+    @Test public void openingBeforeTheFirstLayoutStillHidesTheCardInTheBag() throws Exception {
+        runOnMain(()->{
+            Events events=new Events();
+            PackStage stage=new PackStage(context(),0,1,false,events);
+            assertTrue(stage.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,null));
+            assertEquals("One accessibility action skips intermediate ticks",0,events.notches);
+            assertEquals(1,events.opened);
+            stage.layout(0,0,720,1080);
+            Bitmap frame=Bitmap.createBitmap(720,1080,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(frame);
+            stage.draw(canvas);
+            View shell=new View(context());
+            shell.layout(40,60,680,1020);
+            CardTurn turn=new CardTurn(true,0);
+            turn.sample(0);
+            int save=stage.placeBack(canvas,shell,turn);
+            Paint marker=new Paint();
+            marker.setColor(Color.MAGENTA);
+            canvas.drawRect(40,60,680,1020,marker);
+            if(save!=0)canvas.restoreToCount(save);
+            assertEquals("Back escaped before the lift",0,magentaPixels(frame));
+            assertEquals("The wrapper covers the centre",255,Color.alpha(frame.getPixel(360,540)));
+            frame.recycle();
+        });
+    }
+
+    @Test public void theOpenedWrapperStaysOnStageUntilTheFirstCardIsReady() throws Exception {
+        PackStage[] stage=new PackStage[1];
+        runOnMain(()->{
+            Events events=new Events();
+            stage[0]=layout(events,1,360,480);
+            stage[0].reduceMotion(false);
+            swipe(stage[0],10,319,0);
+            assertEquals(1,events.opened);
+        });
+        // Simulate a slow store callback, longer than the entire foil exit.
+        SystemClock.sleep(760);
+        runOnMain(()->{
+            int w=stage[0].getWidth(),h=stage[0].getHeight();
+            Bitmap frame=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            stage[0].draw(new Canvas(frame));
+            int ink=0;
+            for(int y=h/4;y<h*3/4;y+=4)for(int x=w/4;x<w*3/4;x+=4){
+                int c=frame.getPixel(x,y);
+                if(Color.alpha(c)>240 && Color.green(c)<110)ink++;
+            }
+            frame.recycle();
+            assertTrue("The printed bag must still cover the centre",ink>100);
+        });
+    }
+
+    @Test public void changingToLegendaryLightDoesNotFlashOnTheFirstFrame() throws Exception {
+        runOnMain(()->{
+            PackStage stage=layout(new Events(),1,360,480);
+            stage.reduceMotion(false);
+            swipe(stage,10,319,0);
+            int w=stage.getWidth(),h=stage.getHeight();
+            Bitmap frame=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(frame);
+            stage.draw(canvas);
+            int before=frame.getPixel(w/10,h/2);
+            frame.eraseColor(0);
+            CardTurn turn=new CardTurn(true,3);
+            turn.sample(0);
+            stage.reveal(3,turn);
+            stage.draw(canvas);
+            assertEquals("The glow beside the pack should not switch colours at once",
+                    before,frame.getPixel(w/10,h/2));
+            turn.sample(.25f);
+            frame.eraseColor(0);
+            stage.draw(canvas);
+            int after=frame.getPixel(w/10,h/2);
+            assertTrue("The new glow should be golden",Color.red(after)>Color.blue(after));
+            frame.recycle();
+        });
+    }
+
+    @Test public void expandingBackNeverReentersTheBagInWideWindows() throws Exception {
+        runOnMain(()->{
+            PackStage stage=layout(new Events(),5,850,280);
+            stage.reduceMotion(false);
+            swipe(stage,10,319,0);
+            int w=stage.getWidth(),h=stage.getHeight();
+            View shell=new View(context());
+            float d=stage.getResources().getDisplayMetrics().density;
+            int x=Math.round(16*d),y=Math.round(9*d);
+            shell.layout(x,y,w-x,h-y);
+            CardTurn turn=new CardTurn(true,3);
+            stage.reveal(3,turn);
+            Bitmap image=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
+            Canvas canvas=new Canvas(image);
+            Paint marker=new Paint();
+            marker.setColor(Color.MAGENTA);
+            for(int i=25;i<=48;i++){
+                turn.sample(i/100f);
+                image.eraseColor(0);
+                int save=stage.placeBack(canvas,shell,turn);
+                // A point on the Y rotation axis at the very bottom of the back.
+                float bottom=h*(.5f+turn.y)+shell.getHeight()*turn.scale*.5f;
+                canvas.drawRect(w*.5f-12*d,bottom-6*d,w*.5f+12*d,bottom,marker);
+                canvas.restoreToCount(save);
+                int before=magentaPixels(image);
+                stage.foreground(canvas);
+                assertTrue("Bottom edge missing at "+i+"%",before>0);
+                assertEquals("Bag caught up with the card at "+i+"%",before,magentaPixels(image));
+            }
+            image.recycle();
+        });
+    }
+    private static int magentaPixels(Bitmap image){
+        int w=image.getWidth(),count=0;
+        int[] row=new int[w];
+        for(int y=0;y<image.getHeight();y++){
+            image.getPixels(row,0,w,0,y,w,1);
+            for(int c:row)if(c==Color.MAGENTA)count++;
+        }
+        return count;
     }
 
     @Test public void cancelledTearRetainsItsEdgeAndIgnoresTheRestOfThePointerStream() throws Exception {

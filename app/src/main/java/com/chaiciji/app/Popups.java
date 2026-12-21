@@ -8,15 +8,19 @@ import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 import static com.chaiciji.app.Ui.*;
+import static com.chaiciji.app.HapticPolicy.Cue;
 
 /** Native window focus, Back and accessibility are retained for every modal surface. */
 final class Popups {
     private final Ui u;
     private final Dialog dialog;
     private final LinearLayout body;
+    private final Cue opening;
 
-    Popups(Ui ui,String title) {
+    Popups(Ui ui,String title){this(ui,title,Cue.SELECT);}
+    Popups(Ui ui,String title,Cue opening) {
         u=ui;
+        this.opening=opening;
         dialog=new Dialog(ui.ctx,R.style.ChaicijiPopup);
         dialog.setTitle(title);
         body=u.col();u.pad(body,20,20);
@@ -27,10 +31,11 @@ final class Popups {
         content.setAccessibilityPaneTitle(title);
         dialog.setContentView(content);
     }
-    private void dismiss(Runnable action){
+    private void dismiss(Runnable action,Cue feedback){
         if(!dialog.isShowing())return;
         dialog.dismiss();
         if(action!=null)action.run();
+        if(feedback!=null)u.pageFeedback(feedback);
     }
     void choices(String[] values,int selected,IntConsumer picked){
         for(int i=0;i<values.length;i++){
@@ -55,7 +60,7 @@ final class Popups {
             }
             option.setSelected(active);option.setContentDescription(values[i]);
             option.setMinimumHeight(u.dp(50));
-            u.click(option,16,()->dismiss(()->picked.accept(index)));
+            u.click(option,16,()->dismiss(()->picked.accept(index),active?null:Cue.SELECT));
             u.add(body,option,MATCH,WRAP);u.gap(body,7);
         }
         u.gap(body,5);
@@ -66,15 +71,14 @@ final class Popups {
         message(message,ok,null,null,null,true);
     }
     void message(String message,String ok,Runnable confirm,String cancel,Runnable negative,boolean cancelable) {
-        TextView text=u.txt(message,15,INK,false);
-        text.setLineSpacing(u.dp(3),1.12f);text.setTextIsSelectable(true);
+        TextView text=u.selectable(message,15);
         u.add(body,text,MATCH,WRAP);u.gap(body,21);
         LinearLayout buttons=u.row();
         if(cancel!=null) {
-            u.add(buttons,u.button(cancel,WASH,INK,()->dismiss(negative)),0,50,1);
+            u.add(buttons,u.button(cancel,WASH,INK,()->dismiss(negative,Cue.SELECT)),0,50,1);
             u.gap(buttons,10);
         }
-        u.add(buttons,u.button(ok,INK,WHITE,()->dismiss(confirm)),0,50,1);
+        u.add(buttons,u.button(ok,INK,WHITE,()->dismiss(confirm,confirm==null?Cue.SELECT:Cue.CONFIRM)),0,50,1);
         u.add(body,buttons,MATCH,WRAP);
         show(cancelable);
     }
@@ -98,6 +102,10 @@ final class Popups {
         dialog.setCanceledOnTouchOutside(cancelable);
         if(u.modal!=null)u.modal.dismiss();
         u.modal=dialog;
+        u.haptics.onFirstFrame(body,opening,()->u.modal==dialog && dialog.isShowing());
+        // Explicit cancel, outside tap and Back share one path. Programmatic
+        // replacement and activity destruction call dismiss(), never cancel().
+        dialog.setOnCancelListener(d->{if(u.modal==dialog)u.haptics.fire(Cue.SELECT);});
         dialog.setOnDismissListener(d->{
             manager.removeCrossWindowBlurEnabledListener(update);
             if(u.modal==dialog)u.modal=null;

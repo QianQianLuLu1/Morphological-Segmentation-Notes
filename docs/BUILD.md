@@ -1,6 +1,6 @@
 # 构建、签名与校验
 
-当前源码对应**交互动效二期**，执行下方 `assembleDebug` 即可生成独立调试包。项目同时保留三个历史快照：原 1.0.0 签名正式版、一期调试包 `790c…` 和一期源码 ZIP。原版 APK 的校验值只对应原 1.0.0 源码归档；一期、二期调试包使用 Android 调试证书，包名带 `.debug`，签名和数据目录均与原正式版隔离。
+当前源码包含[震动反馈](HAPTICS.md)和[首张卡出袋动画](MOTION.md)。执行下方 `assembleDebug` 可生成独立调试包。原 1.0.0 签名正式版及前几版调试包保留作历史对照。调试包使用 Android 调试证书，包名带 `.debug`，与正式版的数据目录分开。同签名的新版调试包可覆盖已有调试包。
 
 ## 工具版本
 
@@ -68,7 +68,7 @@ keytool -genkeypair -keystore my-chaiciji.p12 -storetype PKCS12 -alias chaiciji 
 .\gradlew.bat --offline connectedDebugAndroidTest
 ```
 
-`connectedDebugAndroidTest` 需要已连接的 Android 设备或模拟器；没有设备时该任务会失败。它是可选验证步骤，不影响离线构建 APK 和运行 JVM 单测。
+`connectedDebugAndroidTest` 需要已连接的 Android 设备或模拟器。涉及真实抽卡和学习记录的测试默认跳过。在专用测试设备上保持动画开启，按[设备测试步骤](TESTS.md)传入 `motionProfile=true` 可运行全部用例。
 
 ## 校验 APK
 
@@ -95,6 +95,10 @@ zipalign.exe -c -P 16 4 $apk
 ```powershell
 python -B tools/verify_apk.py app\build\outputs\apk\debug\app-debug.apk --debug
 ```
+
+本次震动反馈调试包位于 `release/震动反馈/`。交付目录的 `SHA256.txt` 可用于核对文件，设备与自动化结果见[测试记录](TESTS.md)。震动功能复用已解析的 AndroidX Core 1.13.0，沿用已有的 `android.permission.VIBRATE`，不需要新的构建参数。
+
+上一版拆袋过渡的调试 APK 与当时两台模拟器上的安装文件摘要相同。其源码归档解压到独立目录后可离线构建，6 项 JVM 测试及 Lint 均通过。全量重建的调试包摘要与交付包不同。逐项解包后，差异仅在 `classes3.dex` 中编译器为两个合成 Lambda 记录的校验值。57 个 Java 类文件均相同，`dexdump -a -d` 输出的指令和注解也一致。
 
 不带 `--debug` 校验 APK 时，脚本按正式包名 `com.chaiciji.app` 和非调试标记检查；它不适用于带 `.debug` 后缀的调试包。
 

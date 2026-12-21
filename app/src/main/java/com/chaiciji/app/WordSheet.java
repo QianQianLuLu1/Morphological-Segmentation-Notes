@@ -79,13 +79,17 @@ final class WordSheet extends LinearLayout {
         }
         render();
     }
-    void showHint(){if(mode==2&&!answered&&!hint){hint=true;render();}}
+    boolean showHint(){
+        if(mode!=2 || answered || hint)return false;
+        hint=true;render();return true;
+    }
     void showAnswer(){
         if(answered)return;
         answered=true;
         if(foot!=null){paper.removeView(foot);foot=null;}
         render();
         if(onAnswer!=null)onAnswer.run();
+        u.haptics.fire(this,HapticPolicy.Cue.CONFIRM);
     }
     private void render() {
         boolean compact=u.compact();
@@ -111,7 +115,9 @@ final class WordSheet extends LinearLayout {
             u.add(clue,u.mid(hint?"词性提示   "+pos(w.meaning):"先试着用中文解释这个词",16,INK,true),MATCH,WRAP);
             if(!hint){
                 u.gap(clue,14);
-                u.add(clue,u.button("给我提示",SOFT[w.tier],INK,this::showHint),MATCH,46);
+                u.add(clue,u.button("给我提示",SOFT[w.tier],INK,()->{
+                    if(showHint())u.haptics.fire(this,HapticPolicy.Cue.SELECT);
+                }),MATCH,46);
             }
             definition.show(clue,WRAP,0,4);
         }

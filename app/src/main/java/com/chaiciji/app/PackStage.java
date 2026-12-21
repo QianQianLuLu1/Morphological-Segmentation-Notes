@@ -15,6 +15,7 @@ final class PackStage extends View {
     interface Listener {
         void torn();
         void hint(boolean partial);
+        default void notch(){}
         default void active(boolean pressed){}
     }
     final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG|Paint.FILTER_BITMAP_FLAG);
@@ -30,15 +31,15 @@ final class PackStage extends View {
     private boolean reduced;
     private final boolean touchLight;
     private final Motion.Light light=new Motion.Light();
-    private final Path litArea=new Path();
+    private final Path screenClip=new Path();
     private Bitmap previousArt;
     private long refreshTime;
     private final float d;
     static final long IDLE_MS=4200;
     private long start=SystemClock.uptimeMillis(),awakeUntil=start+IDLE_MS;
     private Bitmap art,strip;
-    private Shader halo,shine,dotFade;
-    private static final int SEGMENTS=16,STRIP_HEIGHT=SEAL+6;
+    private Shader halo,packHalo,shine,dotFade;
+    private static final int SEGMENTS=16,STRIP_HEIGHT=SEAL+6,STRIP_MS=510;
     private final float[] mesh=new float[4*(SEGMENTS+1)];
     private final Path curl=new Path(),rim=new Path();
     private final Shader fold=new LinearGradient(-32,0,8,0,
@@ -61,6 +62,9 @@ final class PackStage extends View {
     static final long REVEAL_MS=3400;
     private final float[] point=new float[2];
     private final Matrix inverse=new Matrix(), model=new Matrix(),fingerSpace=new Matrix();
+    private final Matrix falling=new Matrix(),backPose=new Matrix();
+    private final float[] pose=new float[9];
+    private CardTurn opening;
     static final class Particle {
         long birth;
         float x,y,vx,vy,spin,life,width,gravity;
@@ -79,13 +83,13 @@ final class PackStage extends View {
         setClickable(true);setFocusable(true);setContentDescription("按住卡包顶部虚线，向右滑动撕开。无障碍操作可双击拆开");
         setAccessibilityDelegate(new AccessibilityDelegate(){
             @Override public boolean performAccessibilityAction(View host,int action,android.os.Bundle args){
-                if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK && !award && ripTime==0){advance(W);return true;}
+                if(action==android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK && !award && ripTime==0){advance(W,Step.MOVE);return true;}
                 return super.performAccessibilityAction(host,action,args);
             }
         });
     }
     @Override public boolean onKeyDown(int code,KeyEvent event){
-        if(code==KeyEvent.KEYCODE_DPAD_RIGHT && ripTime==0 && !award){advance(front+W/4f);return true;}
+        if(code==KeyEvent.KEYCODE_DPAD_RIGHT && ripTime==0 && !award){advance(front+W/4f,Step.MOVE);return true;}
         return super.onKeyDown(code,event);
     }
     private void wake(boolean pressed){
@@ -126,16 +130,32 @@ final class PackStage extends View {
         if(value) {
             light.stop();previousArt=null;
             for(Particle particle:particles)particle.birth=0;
+            if(award)finishExit();
         }
         invalidate();
     }
-    void reveal(int rarity,boolean animate){
+    void reveal(int rarity,CardTurn turn){
         previousArt=null;light.stop();
+        boolean animate=turn!=null && !reduced;
+        if(animate && ripTime!=0 && art!=null){
+            opening=turn;
+            packHalo=halo;
+        }else finishExit();
         tier=rarity;award=true;showTime=animate?SystemClock.uptimeMillis():SystemClock.uptimeMillis()-REVEAL_MS-100;
         setContentDescription(null);setAccessibilityDelegate(null);setClickable(false);setFocusable(false);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         updateGlow();
-        if(!reduced && animate && getWidth()>0)burst(getWidth()/2f,getHeight()*.55f,12+rarity*4,false);
+        if(animate && getWidth()>0)burst(getWidth()/2f,getHeight()*.55f,12+rarity*4,false);
         invalidate();
+    }
+    private void finishExit(){
+        opening=null;art=strip=null;packHalo=dotFade=shine=null;dots=null;
+    }
+    // The parent records the moving mask. Retire it on the last sample even
+    // when a paused window won't receive another draw until it resumes.
+    boolean updateExit(){
+        if(opening==null)return false;
+        if(opening.foilMs>=CardTurn.FOIL_MS)finishExit();
+        return true;
     }
     void turn(){
         if(turnTime!=0 || reduced || !award)return;
@@ -159,9 +179,11 @@ final class PackStage extends View {
         if(w<2 || h<2)return;
         scale=Math.min(Math.min(w*.685f/W,h*.815f/H),1.3f*d);
         cx=w*.5f;cy=h*.494f;
-        if(startScale>0)getLocationInWindow(origin);
         updateGlow();
-        if(!award && count>0 && ripTime==0) {
+        if(!award && count>0 && (ripTime==0 || art==null)) {
+            // An accessibility click can arrive before the first layout or draw.
+            getLocationInWindow(origin);
+            position(cx,cy,scale,0,0);
             int step=Math.max(1,(int)(18*d));
             dots=new float[2*(w/step+1)*(h/step+1)];dotCount=0;
             for(int y=(int)(7*d);y<h;y+=step)for(int x=(int)(8*d);x<w;x+=step){
@@ -171,6 +193,15 @@ final class PackStage extends View {
             wrap();
             shine=new LinearGradient(-42,0,42,0,new int[]{0x00ffffff,0x26ffffff,0x50ffffff,0x11ffffff,0x00ffffff},null,Shader.TileMode.CLAMP);
         }
+    }
+    @Override protected void onLayout(boolean changed,int left,int top,int right,int bottom){
+        if(ripTime==0 || art==null || !isAttachedToWindow())return;
+        // Reparenting from the seal page to the card page changes the stage bounds.
+        int x=origin[0],y=origin[1];
+        getLocationInWindow(origin);
+        int dx=x-origin[0],dy=y-origin[1];
+        model.postTranslate(dx,dy);
+        for(Particle b:particles)if(b.birth!=0){b.x+=dx;b.y+=dy;}
     }
     private Paint fill(int color){
         p.setShader(null);p.setStyle(Paint.Style.FILL);p.setColor(color);return p;
@@ -182,21 +213,29 @@ final class PackStage extends View {
     private float curve(float t){t=unit(t);return 1-(1-t)*(1-t)*(1-t);}
     private void backdrop(Canvas c,float t,float r){
         int w=getWidth(),h=getHeight();
-        fill(WHITE).setShader(halo);
-        c.drawRect(0,0,w,h,p);
-        if(tier<0){
+        int remaining=opening==null?0:Math.round(255*(1-opening.extraction));
+        if(remaining>0){
+            fill(WHITE).setShader(packHalo);p.setAlpha(remaining);
+            c.drawRect(0,0,w,h,p);
+        }
+        if(remaining<255){
+            fill(WHITE).setShader(halo);p.setAlpha(255-remaining);
+            c.drawRect(0,0,w,h,p);
+        }
+        if(tier<0 || remaining>0){
+            int opacity=tier<0?255:remaining;
             if(dots!=null){
-                pen(WHITE,2.1f*d).setShader(dotFade);
+                pen(WHITE,2.1f*d).setShader(dotFade);p.setAlpha(opacity);
                 c.drawPoints(dots,0,dotCount,p);
             }
-            deco(c,.098f*w,h*.27f,d*(14+1.5f*(float)Math.sin(t*2)),SUN);
-            deco(c,.895f*w,h*.7f,d*16,WHITE);
-            deco(c,.157f*w,h*.8f,d*9,PEACH);
-            deco(c,.855f*w,h*.14f,d*10,LILAC);
-            c.drawCircle(w*.1f,h*.65f,4*d,pen(INK,1.6f*d));
-            c.drawCircle(w*.9f,h*.24f,3*d,fill(INK));
-            c.drawCircle(w*.076f,h*.33f,2.4f*d,fill(TEAL));
-            c.drawCircle(w*.932f,h*.63f,2.7f*d,fill(PEACH));
+            deco(c,.098f*w,h*.27f,d*(14+1.5f*(float)Math.sin(t*2)),SUN,opacity);
+            deco(c,.895f*w,h*.7f,d*16,WHITE,opacity);
+            deco(c,.157f*w,h*.8f,d*9,PEACH,opacity);
+            deco(c,.855f*w,h*.14f,d*10,LILAC,opacity);
+            c.drawCircle(w*.1f,h*.65f,4*d,pen(Glass.alpha(INK,opacity),1.6f*d));
+            c.drawCircle(w*.9f,h*.24f,3*d,fill(Glass.alpha(INK,opacity)));
+            c.drawCircle(w*.076f,h*.33f,2.4f*d,fill(Glass.alpha(TEAL,opacity)));
+            c.drawCircle(w*.932f,h*.63f,2.7f*d,fill(Glass.alpha(PEACH,opacity)));
         } else if(!reduced && turnTime!=0 && r<1.42f) {
             float strength=(1-curve(Math.min(1,r/1.42f)))*(tier+1)*.25f;
             c.save();c.translate(w/2f,h*.48f);c.rotate(r*18);
@@ -233,8 +272,10 @@ final class PackStage extends View {
             c.drawCircle(0,0,.32f,p);c.restore();
         }
     }
-    private void deco(Canvas c,float x,float y,float size,int color) {
-        star(x,y,size,star);c.drawPath(star,fill(color));c.drawPath(star,pen(INK,1.7f*d));
+    private void deco(Canvas c,float x,float y,float size,int color,int opacity) {
+        star(x,y,size,star);
+        c.drawPath(star,fill(Glass.alpha(color,opacity)));
+        c.drawPath(star,pen(Glass.alpha(INK,opacity),1.7f*d));
     }
     private void burst(float x,float y,int n,boolean foil){
         if(reduced)return;
@@ -278,62 +319,97 @@ final class PackStage extends View {
         long now=SystemClock.uptimeMillis();
         float t=reduced?0:(Math.min(now,awakeUntil)-start)*.001f;
         float r=award?(now-showTime)*.001f:0;
-        float rip=ripTime==0?0:(now-ripTime)*.001f;
         backdrop(c,t,turnTime==0?0:(now-turnTime)*.001f);
         if(!award){
-            drawFoil(c,now,t,rip);
+            drawFoil(c,now,t);
             if(!reduced && touchLight && light.active() && ripTime==0) {
-                edge.transform(model,litArea);
-                c.save();c.clipPath(litArea);light.draw(c,87*d);c.restore();
+                edge.transform(model,screenClip);
+                c.save();c.clipPath(screenClip);light.draw(c,87*d);c.restore();
             }
         }
         else if(!reduced)twinkle(c,r);
         boolean live=drawParticles(c,now);
-        if(!reduced && ((!award && (ripTime==0 ? now<awakeUntil:rip<.68f)) ||
+        if(!reduced && ((!award && (ripTime==0 ? now<awakeUntil:now-ripTime<STRIP_MS)) ||
                 (award && now-showTime<REVEAL_MS) || live))postInvalidateOnAnimation();
     }
-    // Once the card starts rising, the falling wrapper belongs in front of it.
-    void foreground(Canvas c,View parent){
-        if(!award || reduced || art==null || ripTime==0)return;
-        long now=SystemClock.uptimeMillis();
-        float rip=(now-ripTime)*.001f;
-        if(rip<.68f) {
-            drawFoil(c,now,(now-start)*.001f,rip);
-            parent.postInvalidateOnAnimation();
-        } else art=strip=null;
+    /** Draw the actual card back in foil coordinates. The front and the clip share the same torn edge. */
+    int placeBack(Canvas c,View shell,CardTurn turn){
+        if(art==null || ripTime==0)return 0;
+        int w=shell.getWidth(),h=shell.getHeight();
+        if(w==0 || h==0)return 0;
+        // Leave 16 units at each crimp, 10 below the seam and 16 above the base.
+        float fit=Math.min((W-32f)/w,(H-SEAL-26f)/h);
+        float lift=H*.08f,travel=10+h*fit-lift+12;
+        float p=turn.extraction,a=turn.fall;
+        // In landscape the short back expands downwards as it centres on the page.
+        // Reserve its extra travel beyond the first quarter-wrapper of free fall.
+        float growth=Math.max(0,H*.5f+h*.5f/scale-(SEAL+travel)-H*.25f);
+        float drop=travel*turn.slide+H*.60f*a+growth*turn.release;
+        falling.setTranslate(-a*(14+speed*12),drop);
+        falling.preRotate(a*(13+5*speed),W*.5f,220);
+        if(turn.release>=1)return 0;
+
+        int save=c.save();
+        if(p<1){
+            backPose.setConcat(model,falling);
+            flap.transform(backPose,screenClip);
+            c.clipPath(screenClip);
+        }
+        float x=shell.getLeft()+w*.5f,y=shell.getTop()+h*.5f;
+        float centre=SEAL+10+h*fit*.5f-lift*p*(2-p);
+        backPose.setScale(fit,fit,x,y);
+        backPose.postTranslate(W*.5f-x,centre-y);
+        backPose.postConcat(model);
+        if(turn.release>0){
+            // Blend the captured tilt, shear and translation back to the reading layout.
+            backPose.getValues(pose);
+            for(int i=0;i<6;i++)pose[i]*=1-turn.release;
+            pose[Matrix.MSCALE_X]+=turn.release;
+            pose[Matrix.MSCALE_Y]+=turn.release;
+            backPose.setValues(pose);
+        }
+        c.concat(backPose);
+        return save;
     }
-    private void drawFoil(Canvas c,long now,float t,float rip) {
-        if(art!=null && rip<.68f) {
-            float entrance=reduced?1:curve(t/.46f);
+    void foreground(Canvas c){
+        if(opening==null)return;
+        long now=SystemClock.uptimeMillis();
+        drawFoil(c,now,(now-start)*.001f);
+    }
+    private void position(float x,float y,float zoom,float hold,float gaze){
+        model.setTranslate(-W*.5f,-H*.5f);
+        model.postScale(zoom,zoom);
+        if(hold>0)model.postSkew(.017f*tiltY*hold,gaze*.003f);
+        model.postRotate(angle);model.postTranslate(x,y);model.invert(inverse);
+    }
+    private void drawFoil(Canvas c,long now,float t) {
+        if(art!=null) {
             float shake=(now-nudge)*.001f;
-            float wiggle=shake<.33f && !reduced ? (float)Math.sin(shake*75)*(1-shake/.33f)*6*d:0;
             float idle=reduced?0:unit((awakeUntil-now)/630f);
-            float bob=(float)Math.sin(t*1.96f)*4*d*idle;
-            float x=cx+wiggle+(1-entrance)*(startScale>0?startX-origin[0]-cx:getWidth()*.55f);
-            float y=cy+bob+(1-entrance)*(startScale>0?startY-origin[1]-cy:0);
-            angle=-4.5f+(startScale>0?startAngle+4.5f:12)*(1-entrance)+(float)Math.sin(t*1.32)*1.3f*idle;
             float release=1-curve((now-releasedAt)/180f);
             float hold=reduced?0:pointer>=0?curve((now-heldAt)/85f):releasedPressure*release;
             float gaze=(pointer>=0?look:releasedLook)*hold;
-            angle+=gaze*.52f;
-            float zoom=scale*(1+(drag?.014f:-.012f)*hold);
-            if(startScale>0)zoom+=(1-entrance)*(startScale-scale);
-            model.reset();model.postTranslate(-W*.5f,-H*.5f);model.postScale(zoom,zoom);
-            if(hold>0)model.postSkew(.017f*tiltY*hold,gaze*.003f);
-            model.postRotate(angle);model.postTranslate(x,y);model.invert(inverse);
+            if(ripTime==0){
+                float entrance=reduced?1:curve(t/.46f);
+                float wiggle=shake<.33f && !reduced ? (float)Math.sin(shake*75)*(1-shake/.33f)*6*d:0;
+                float bob=(float)Math.sin(t*1.96f)*4*d*idle;
+                float x=cx+wiggle+(1-entrance)*(startScale>0?startX-origin[0]-cx:getWidth()*.55f);
+                float y=cy+bob+(1-entrance)*(startScale>0?startY-origin[1]-cy:0);
+                angle=-4.5f+(startScale>0?startAngle+4.5f:12)*(1-entrance)+(float)Math.sin(t*1.32)*1.3f*idle+gaze*.52f;
+                float zoom=scale*(1+(drag?.014f:-.012f)*hold);
+                if(startScale>0)zoom+=(1-entrance)*(startScale-scale);
+                position(x,y,zoom,hold,gaze);
+            }
             c.save();c.concat(model);
             if(ripTime==0){
                 c.save();c.translate(3-gaze,7-tiltY*4*hold);c.drawPath(edge,fill(0x241a4f43));c.restore();
             }
             p.setShader(null);p.setColor(WHITE);p.setStyle(Paint.Style.FILL);
             c.save();
-            if(ripTime!=0){
-                float a=unit(rip/.68f);
-                c.translate(-a*(14+speed*12),-24*a+584*a*a);c.rotate(a*(13+5*speed),150,220);
-            }
+            if(ripTime!=0)c.concat(falling);
             if(front>0)c.clipOutPath(flap);
-            // Fade as the foil starts to leave the stage, before the action area clips it.
-            int opacity=ripTime==0?255:Math.round(255*(1-curve((rip-.31f)/.36f)));
+            // Even the longest first reveal clears the seam by 309 ms.
+            int opacity=opening==null?255:Math.round(255*(1-curve((opening.foilMs-310)/360f)));
             if(previousArt!=null && now-refreshTime<205){
                 c.drawBitmap(previousArt,null,dst,fill(WHITE));
                 fill(WHITE).setAlpha(Math.round(255*curve((now-refreshTime)/205f)));
@@ -364,7 +440,11 @@ final class PackStage extends View {
                 pen(WHITE,4).setAlpha(opacity);c.drawPath(slit,p);c.restore();
             }
             c.restore();
-            if(front>0)drawFlap(c,rip,hold);
+            if(front>0){
+                // The loose strip can keep flying while the store is busy. The pouch waits.
+                float elapsed=opening==null?now-ripTime:showTime-ripTime+opening.foilMs-CardTurn.LEAD_MS;
+                drawFlap(c,ripTime==0?0:elapsed,hold);
+            }
             if(ripTime==0){
                 if(drag && !reduced && touchLight){
                     float reach=Math.min(W-10,Math.max(9,front));
@@ -399,9 +479,9 @@ final class PackStage extends View {
         return free*(.57f+.43f*free)*tension;
     }
     /** Keep the uncut side pinned. The free end bends farther as the finger pulls upwards. */
-    private void drawFlap(Canvas c,float rip,float hold){
+    private void drawFlap(Canvas c,float elapsedMs,float hold){
         if(strip==null)return;
-        float a=unit(rip/.51f);
+        float a=unit(elapsedMs/STRIP_MS);
         if(a>=1)return;
         float tension=62+(15+pull*28+Math.max(0,speed)*11)*hold;
         for(int i=0;i<=SEGMENTS;i++){
@@ -440,14 +520,16 @@ final class PackStage extends View {
     }
     float tearProgress(){return ripTime==0?front/W:0;}
     void restoreFront(float progress){
-        if(progress>0 && progress<1){advance(progress*W);listener.hint(true);}
+        if(progress>0 && progress<1){advance(progress*W,Step.RESTORE);listener.hint(true);}
     }
-    private void advance(float target) {
+    private enum Step { RESTORE, START, MOVE }
+    private void advance(float target,Step step) {
         if(listener==null||ripTime!=0||award||target<=front+.5f)return;
         float prev=front;
         front=target>=W-6?W:target;
         flap.rewind();slit.rewind();
-        flap.moveTo(0,-2);flap.lineTo(0,SEAL);slit.moveTo(0,SEAL);
+        // Extend above the entire lifted back, including when the bag slides down.
+        flap.moveTo(0,-H);flap.lineTo(0,SEAL);slit.moveTo(0,SEAL);
         for(int i=1;i<jag.length;i++){
             float left=(i-1f)*W/(jag.length-1),right=i*(float)W/(jag.length-1);
             float x=Math.min(front,right);
@@ -455,10 +537,11 @@ final class PackStage extends View {
             flap.lineTo(x,y);slit.lineTo(x,y);
             if(x>=front)break;
         }
-        flap.lineTo(front,-2);flap.close();
+        flap.lineTo(front,-H);flap.close();
         point[0]=front;point[1]=SEAL;model.mapPoints(point);
         if(isAttachedToWindow())burst(point[0],point[1],Math.min(7,1+(int)((front-prev)/4)),true);
         if(front==W){
+            getLocationInWindow(origin);
             ripTime=SystemClock.uptimeMillis();
             releasedAt=ripTime;releasedLook=look;releasedPressure=1;
             drag=false;pointer=-1;
@@ -467,6 +550,9 @@ final class PackStage extends View {
                 point[0]=15+i*38;point[1]=SEAL;model.mapPoints(point);burst(point[0],point[1],7,true);
             }
             listener.torn();
+        }else if(step==Step.START || (step==Step.MOVE && (int)(front*4/W)>(int)(prev*4/W))){
+            // A single input sample can skip several notches. Never backfill them.
+            listener.notch();
         }
         invalidate();
     }
@@ -514,9 +600,9 @@ final class PackStage extends View {
                 invalidate();
                 float dx=point[0]-downX;
                 if(drag && Math.abs(point[1]-SEAL)<65 && dx>4) {
-                    swiped=true;
                     float travel=Math.max(48,W-downX);
-                    advance(startFront+dx/travel*(W-startFront));
+                    advance(startFront+dx/travel*(W-startFront),swiped?Step.MOVE:Step.START);
+                    swiped=true;
                 }
             }
         }

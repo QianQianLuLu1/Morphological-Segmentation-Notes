@@ -11,12 +11,14 @@ import android.widget.*;
 import androidx.activity.BackEventCompat;
 import androidx.activity.ComponentActivity;
 import androidx.activity.OnBackPressedCallback;
+import androidx.core.view.OneShotPreDrawListener;
 import java.util.*;
 import java.util.function.IntConsumer;
 import static android.view.Gravity.*;
 import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.Rules.*;
 import static com.chaiciji.app.Store.*;
+import static com.chaiciji.app.HapticPolicy.Cue;
 
 public final class MainActivity extends ComponentActivity {
     Ui u;
@@ -79,12 +81,12 @@ public final class MainActivity extends ComponentActivity {
         app=(Store)getApplication();
         prefs=getSharedPreferences("preferences",MODE_PRIVATE);
         mode=prefs.getInt("mode",0);pool=prefs.getInt("pool",0);
-        u=new Ui(this);screens=new Screens(this);
+        root=new FrameLayout(this);
+        u=new Ui(this,root);screens=new Screens(this);
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setNavigationBarContrastEnforced(false);
         FrameLayout window=new FrameLayout(this);
         window.setBackgroundColor(PAPER);
-        root=new FrameLayout(this);
         root.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(s.left,s.top,s.right,s.bottom);return insets;
@@ -123,11 +125,11 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout loading=u.placeholder(BOOK,"正在打开本地词库…");
         pages.addView(loading,new FrameLayout.LayoutParams(MATCH,MATCH));
         Motion.enter(u,loading,0,5,170,110);
-        update(null,()->{
+        update(null,ignored->{
             int previous=saved==null?0:saved.getInt("tab",0);
             int selection=saved==null?-1:saved.getInt("selected",-1);
             if(state.active!=null && (saved==null || previous==0 && selection<0 && !saved.containsKey("route"))) {
-                card(null,false,false,saved);
+                card(null,false,false,saved,-1);
             }
             else if(previous==0 && selection>=0) {
                 sealed(selection);
@@ -150,14 +152,14 @@ public final class MainActivity extends ComponentActivity {
         super.onSaveInstanceState(out);
     }
     @Override protected void onResume(){
-        super.onResume();visible=true;
+        super.onResume();visible=true;u.haptics.resume();
         getContentResolver().registerContentObserver(Settings.Global.getUriFor(
                 Settings.Global.ANIMATOR_DURATION_SCALE),false,animationScale);
         motionPreferenceChanged();tick.run();
     }
     @Override protected void onPause(){
         getContentResolver().unregisterContentObserver(animationScale);
-        visible=false;main.removeCallbacks(tick);highFps(false);
+        visible=false;u.haptics.pause();main.removeCallbacks(tick);highFps(false);
         finishMotion();
         super.onPause();
     }
@@ -185,21 +187,26 @@ public final class MainActivity extends ComponentActivity {
         navigation.settle();
     }
     @Override protected void onDestroy(){
+        u.haptics.close();
         if(u.modal!=null)u.modal.dismiss();
         main.removeCallbacksAndMessages(null);super.onDestroy();
     }
-    void update(Store.Action work,Runnable done){
+    void update(Store.Action work,IntConsumer done){
+        update(work,done,work!=null);
+    }
+    void update(Store.Action work,IntConsumer done,boolean userAction){
         if(busy)return;
+        int session=u.haptics.session();
         busy=true;
         app.update(work,s->{
             if(isDestroyed()||isFinishing())return;
-            busy=false;state=s;done.run();
+            busy=false;state=s;done.accept(session);
         },e->{
             if(isDestroyed()||isFinishing())return;
             busy=false;returning=false;pageMotion.cancelBack();
-            new Popups(u,"本地读写未完成").message(
+            new Popups(u,"本地读写未完成",userAction && u.haptics.current(session)?Cue.WARNING:null).message(
                     "请检查设备的可用空间，再试一次。已有学习记录会保留。",
-                    "重试",()->update(work,done),"返回",()->{if(state==null)finish();else selectTab(0);},false);
+                    "重试",()->update(work,done,true),"返回",()->{if(state==null)finish();else selectTab(0);},false);
         });
     }
     private TextView message;
@@ -241,18 +248,6 @@ public final class MainActivity extends ComponentActivity {
             a.preferredDisplayModeId=next;a.preferredRefreshRate=faster?best:0;getWindow().setAttributes(a);
         }
     }
-    private void vibrate(int tier){
-        if(!visible||!prefs.getBoolean("vibrate",true)
-                || Settings.System.getInt(getContentResolver(),Settings.System.HAPTIC_FEEDBACK_ENABLED,1)==0)return;
-        VibratorManager manager=getSystemService(VibratorManager.class);
-        if(manager==null)return;
-        Vibrator motor=manager.getDefaultVibrator();
-        if(!motor.hasVibrator())return;
-        long[][] times={{0,18},{0,20,43,24},{0,24,38,35,34,42},{0,30,38,40,42,55,48,80}};
-        int[][] amps={{0,72},{0,84,0,121},{0,92,0,138,0,184},{0,115,0,158,0,209,0,245}};
-        if(!motor.hasAmplitudeControl()) for(int i=1;i<amps[tier].length;i+=2)amps[tier][i]=VibrationEffect.DEFAULT_AMPLITUDE;
-        motor.vibrate(VibrationEffect.createWaveform(times[tier],amps[tier],-1));
-    }
     void back(){
         if(busy||animating){pageMotion.cancelBack();return;}
         if(backAction!=null){returning=true;backAction.run();}
@@ -268,6 +263,11 @@ public final class MainActivity extends ComponentActivity {
             case 2:screens.album();break;
             case 3:screens.profile();break;
         }
+    }
+    void openTab(int index){
+        if(busy || animating || (tab==index && backAction==null))return;
+        selectTab(index);
+        u.pageFeedback(Cue.SELECT);
     }
     @Override public boolean dispatchTouchEvent(MotionEvent e){
         if(e.getActionMasked()==MotionEvent.ACTION_DOWN && pageMotion!=null)pageMotion.flight.finish();
@@ -305,6 +305,7 @@ public final class MainActivity extends ComponentActivity {
         if(rail)lp.leftMargin=u.dp(79);
         else if(tabs && tab==0)lp.bottomMargin=u.dp(78);
         pageMotion.replace(body,lp,kind,tab>lastTab?1:-1,transition,origin,sheet);
+        u.currentPage=body;
         bottomFade.setVisibility(overlap?View.VISIBLE:View.GONE);
         if(tabs){
             navigation.backdrop(overlap?pages:u.glass.ambient);
@@ -315,7 +316,11 @@ public final class MainActivity extends ComponentActivity {
     }
     LinearLayout bar(String title,boolean child,View tool){
         LinearLayout line=u.row();u.pad(line,u.narrowSide()?12:20,0);
-        if(child){u.add(line,u.tool(BACK,"返回",this::back),42,42);u.gap(line,u.narrowSide()?6:12);}
+        if(child){u.add(line,u.tool(BACK,"返回",()->{
+            boolean accepted=!busy && !animating && backAction!=null;
+            back();
+            if(accepted)u.pageFeedback(Cue.SELECT);
+        }),42,42);u.gap(line,u.narrowSide()?6:12);}
         TextView text=u.txt(title,child?21:27,INK,true);
         text.setMaxLines(1);text.setEllipsize(android.text.TextUtils.TruncateAt.END);
         text.setAutoSizeTextTypeUniformWithConfiguration(13,child?21:27,1,android.util.TypedValue.COMPLEX_UNIT_SP);
@@ -369,13 +374,17 @@ public final class MainActivity extends ComponentActivity {
         u.add(top,u.icon(type,INK),narrow?19:25,narrow?19:25);u.gap(top,narrow?4:7);
         u.add(top,u.fit(label,10,narrow?16:19,INK,true),narrow?0:WRAP,MATCH,narrow?1:0);
         u.add(raised,top,MATCH,55);
-        raised.setOnClickListener(v->tap.run());raised.setFocusable(true);
+        raised.setOnClickListener(v->{
+            View previous=u.currentPage;
+            tap.run();
+            if(previous!=u.currentPage)u.pageFeedback(Cue.SELECT);
+        });raised.setFocusable(true);
         Motion.bind(u,raised,20,top);
         return raised;
     }
     private int poolAccent(){return pool==1?BLUE:pool==2?LILAC:MINT;}
     private void sealed(int selected){
-        if(state.active!=null && selected>0){card(null,false,false);return;}
+        if(state.active!=null && selected>0){resumeCard();return;}
         tab=0;
         boolean home=selected==0;
         boolean pending=state.active!=null;
@@ -409,18 +418,22 @@ public final class MainActivity extends ComponentActivity {
         TextView tip=u.mid("",14,SUB,true);
         FrameLayout frame=new FrameLayout(this);
         PackStage hero=new PackStage(this,pending?state.active.pool:pool,count,reduced(),new PackStage.Listener(){
+            @Override public void notch(){
+                if(!busy && currentSeal==frame.getChildAt(0))u.haptics.fire(Cue.TICK);
+            }
             @Override public void torn(){
                 if(busy)return;
-                if(state.active!=null){card(null,false,false);return;}
+                if(state.active!=null){resumeCard();u.pageFeedback(Cue.SELECT);return;}
+                if(!reduced())u.haptics.fire(Cue.CONFIRM);
                 int selectedPool=pool, selectedMode=mode;
-                update(db->db.open(selectedPool,count,selectedMode),()->{
+                update(db->db.open(selectedPool,count,selectedMode),session->{
                     PackStage old=(PackStage)frame.getChildAt(0);
-                    frame.removeView(old);card(old,true,true);
+                    frame.removeView(old);card(old,true,true,null,session);
                 });
             }
             @Override public void hint(boolean partial){
                 Motion.text(u,tip,partial?"撕痕已保留，接着划到右端":"从卡包左侧的黄色箭头开始");
-                if(!partial && prefs.getBoolean("vibrate",true)) frame.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+                if(!partial && !busy && currentSeal==frame.getChildAt(0))u.haptics.fire(Cue.HINT);
             }
             @Override public void active(boolean pressed){sealFrameRate(pressed);}
         });
@@ -433,7 +446,7 @@ public final class MainActivity extends ComponentActivity {
             tip.setText(pending?"上次拆卡尚未完成":amount);
             u.add(body,tip,MATCH,31);u.gap(body,12);
             LinearLayout controls=u.row();u.pad(controls,u.narrowSide()?12:22,0);
-            if(pending)u.add(controls,drawButton("继续拆卡  "+state.active.shown+" / "+state.active.count,STACK,MINT,()->card(null,false,false)),MATCH,62);
+            if(pending)u.add(controls,drawButton("继续拆卡  "+state.active.shown+" / "+state.active.count,STACK,MINT,this::resumeCard),MATCH,62);
             else {
                 u.add(controls,drawButton("单抽",CARD,MINT,()->sealed(1)),0,62,1);
                 u.gap(controls,u.narrowSide()?9:14);
@@ -464,10 +477,8 @@ public final class MainActivity extends ComponentActivity {
         selectedPack=selected;currentSeal=hero;
         sealFrameRate(false);
     }
-    private void card(PackStage prior,boolean animate,boolean first){
-        card(prior,animate,first,null);
-    }
-    private void card(PackStage prior,boolean animate,boolean first,Bundle restored){
+    private void resumeCard(){card(null,false,false,null,-1);}
+    private void card(PackStage prior,boolean animate,boolean first,Bundle restored,int session){
         tab=0;
         Pack pack=state.active;
         if(pack==null){selectTab(0);return;}
@@ -475,26 +486,37 @@ public final class MainActivity extends ComponentActivity {
         boolean wide=u.wide();
         LinearLayout body=u.col();
         LinearLayout header=bar(pack.count==1?"单抽":("五连抽   "+pack.shown+" / 5"),true,
-                dropdown(MODES[mode],()->{if(!animating&&!busy)chooseMode(()->card(null,false,false));},WHITE));
+                dropdown(MODES[mode],()->{if(!animating&&!busy)chooseMode(this::resumeCard);},WHITE));
         u.add(body,header,MATCH,68);
         PackStage glow=prior==null?new PackStage(this,pack.pool,0,reduced(),null):prior;
         FrameLayout shell=new FrameLayout(this);shell.setCameraDistance(8200*u.density);
         Motion.FoilSweep sweep=new Motion.FoilSweep(u,word.tier);
         Motion.Deck deck=new Motion.Deck(u,pack.count-pack.shown);
         CardTurn turn=new CardTurn(first,word.tier);
-        turn.sample(animate && visible && !reduced()?0:1);
+        boolean play=animate && visible && !reduced();
+        turn.sample(play?0:1);
         FrameLayout scene=new FrameLayout(this){
             @Override public boolean onInterceptTouchEvent(MotionEvent e) {
                 return animating || super.onInterceptTouchEvent(e);
             }
             @Override protected void dispatchDraw(Canvas canvas){
+                int save=0;
+                if(first && !wide && !body.getClipChildren()){
+                    save=canvas.save();
+                    canvas.clipRect(0,0,getWidth(),body.getHeight()-getTop());
+                }
                 super.dispatchDraw(canvas);
                 sweep.draw(canvas,shell);
-                if(first)glow.foreground(canvas,this);
+                if(first)glow.foreground(canvas);
+                if(save!=0)canvas.restoreToCount(save);
             }
             @Override protected boolean drawChild(Canvas canvas,View child,long drawingTime){
-                if(child==shell)deck.edges(canvas,shell,turn.actions);
-                return super.drawChild(canvas,child,drawingTime);
+                if(child!=shell)return super.drawChild(canvas,child,drawingTime);
+                deck.edges(canvas,shell,turn.actions);
+                int save=first?glow.placeBack(canvas,shell,turn):0;
+                boolean drawn=super.drawChild(canvas,child,drawingTime);
+                if(save!=0)canvas.restoreToCount(save);
+                return drawn;
             }
         };
         scene.setClipChildren(false);
@@ -506,9 +528,7 @@ public final class MainActivity extends ComponentActivity {
         shell.addView(WordSheet.back(u),new FrameLayout.LayoutParams(MATCH,MATCH));
         boolean same=restored!=null && restored.getInt("revealed")==word.id;
         boolean reuse=animate && !first && prepared!=null && prepared.w.id==word.id && prepared.mode==mode;
-        WordSheet paper=reuse?prepared:new WordSheet(u,word,mode,same && restored.getBoolean("openAnswer"),null);
-        if(same && restored.getBoolean("openHint"))paper.showHint();
-        shell.addView(paper,new FrameLayout.LayoutParams(MATCH,MATCH));
+        WordSheet cached=reuse?prepared:null;
         scene.addView(shell,box);
         if(wide)u.gap(body,16);else u.add(body,scene,MATCH,0,1);
         boolean repeated=state.copies[word.id]>1;
@@ -520,52 +540,70 @@ public final class MainActivity extends ComponentActivity {
         boolean last=pack.shown==pack.count;
         if(!state.modes.get(mode).containsKey(word.id)){
             u.add(actions,u.button("加入"+MODES[mode],AQUA,INK,()->{
-                if(animating||busy || revealed!=paper)return;
+                if(animating||busy || currentGlow!=glow)return;
                 int m=mode;
-                update(db->db.add(word.id,m),()->{
+                update(db->db.add(word.id,m),action->{
                     // Keep the open answer, hint and reading position on the current card.
                     actions.removeViews(0,2);
                     Motion.text(u,collected,getString(R.string.collected_mode,countLabel,MODES[m]));
+                    if(currentGlow==glow && state.modes.get(m).containsKey(word.id) && u.haptics.current(action))
+                        u.haptics.fire(Cue.SUCCESS);
                 });
             }),0,54,1);
             u.gap(actions,10);
         }
         u.add(actions,u.button(last?(pack.count==5?"本包一览":"收下卡片"):"下一张",INK,WHITE,()->{
-            if(animating||busy || revealed!=paper)return;
+            if(animating||busy || currentGlow!=glow)return;
             int m=mode;
             if(!last && !reduced())highFps(true);
-            update(db->db.advance(pack.id,pack.shown,m),()->{
-                if(!last)card(null,true,false);
+            update(db->db.advance(pack.id,pack.shown,m),action->{
+                if(!last){
+                    Pack next=state.active;
+                    boolean advanced=next!=null && next.id==pack.id && next.shown==pack.shown+1;
+                    card(null,true,false,null,advanced?action:-1);
+                }
                 else if(pack.count==5)screens.summary(pack);
                 else selectTab(0);
+                if(last && state.active==null && u.haptics.current(action))u.pageFeedback(Cue.CONFIRM);
             });
         }),0,54,1.5f);
         u.add(body,actions,MATCH,64);u.gap(body,18);
         View layout=wide?u.split(scene,body,315,false):body;
         if(animate && visible)layout.setTag("flip");
-        if(animate && visible && !reduced()){
+        if(play){
             Motion.enter(u,header,0,3,Motion.QUICK,70);
         }
         page(layout,()->selectTab(0),false);
-        currentGlow=glow;revealed=paper;
-        if(!animate || reduced() || !visible){
-            glow.reveal(word.tier,false);
+        currentGlow=glow;
+        Runnable attachFace=()->{
+            if(currentGlow!=glow || revealed!=null)return;
+            revealed=cached!=null?cached:new WordSheet(u,word,mode,same && restored.getBoolean("openAnswer"),null);
+            if(same && restored.getBoolean("openHint"))revealed.showHint();
+            if(play)revealed.setVisibility(View.INVISIBLE);
+            shell.addView(revealed,new FrameLayout.LayoutParams(MATCH,MATCH));
+        };
+        if(!play || !first)attachFace.run();
+        if(!play){
+            glow.reveal(word.tier,null);
             shell.getChildAt(0).setVisibility(View.GONE);
-            if(animate)vibrate(word.tier);
-            prepareNext(paper,pack);
+            if(animate && u.haptics.current(session))u.haptics.reveal(pack.id,pack.shown,word.tier);
+            prepareNext(revealed,pack);
             return;
         }
         animating=true;
+        // Let the pouch fall through the still-empty footer, up to the page boundary.
+        if(first && !wide)body.setClipChildren(false);
         scene.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         actions.setVisibility(View.INVISIBLE);collected.setVisibility(View.INVISIBLE);
         View reverse=shell.getChildAt(0);
-        paper.setVisibility(View.INVISIBLE);
         shell.setVisibility(View.INVISIBLE);
         shell.setLayerType(View.LAYER_TYPE_HARDWARE,null);
         pendingFlip=()->{
             pendingFlip=null;
-            if(!body.isAttachedToWindow() || revealed!=paper){animating=false;return;}
-            glow.reveal(word.tier,true);
+            if(!body.isAttachedToWindow() || currentGlow!=glow){animating=false;return;}
+            attachFace.run();
+            WordSheet paper=revealed;
+            glow.reveal(word.tier,turn);
             main.postDelayed(settleDisplay,PackStage.REVEAL_MS+100);
             motion=ValueAnimator.ofFloat(0,1);
             motion.setDuration(turn.duration);
@@ -573,7 +611,9 @@ public final class MainActivity extends ComponentActivity {
             motion.addUpdateListener(a->{
                 float t=a.getAnimatedFraction();
                 boolean alreadyFacing=turn.front;
+                boolean inside=first && turn.extraction<1;
                 turn.sample(t);
+                if(first && glow.updateExit())scene.invalidate();
                 shell.setVisibility(View.VISIBLE);
                 shell.setTranslationY(scene.getHeight()*turn.y);
                 shell.setScaleX(turn.scale);shell.setScaleY(turn.scale);
@@ -583,7 +623,9 @@ public final class MainActivity extends ComponentActivity {
                     reverse.setVisibility(View.INVISIBLE);
                     paper.setVisibility(View.VISIBLE);
                     glow.turn();
-                    vibrate(word.tier);
+                    if(u.haptics.current(session))u.haptics.reveal(pack.id,pack.shown,word.tier);
+                }else if(inside && turn.extraction>=1 && u.haptics.current(session) && !reduced()){
+                    u.haptics.fire(Cue.SELECT);
                 }
                 shell.setRotationY(turn.rotationY);
                 sweep.progress(scene,t);
@@ -596,6 +638,7 @@ public final class MainActivity extends ComponentActivity {
             });
             motion.addListener(new AnimatorListenerAdapter(){
                 @Override public void onAnimationEnd(Animator a){
+                    if(first && !wide)body.setClipChildren(true);
                     scene.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
                     shell.setLayerType(View.LAYER_TYPE_NONE,null);
                     actions.setVisibility(View.VISIBLE);collected.setVisibility(View.VISIBLE);
@@ -605,8 +648,23 @@ public final class MainActivity extends ComponentActivity {
                     prepareNext(paper,pack);
                 }
             });
+            if(!first && u.haptics.current(session) && !reduced())u.haptics.fire(Cue.SELECT);
             motion.start();
         };
-        main.postDelayed(pendingFlip,first?64:0);
+        if(!first){main.post(pendingFlip);return;}
+        // First lay out the wrapper. Record the back under the closed mask on
+        // the next frame and prepare the text after that traversal. A pause
+        // may have settled the turn synchronously before either callback.
+        long earliest=SystemClock.uptimeMillis()+CardTurn.LEAD_MS;
+        Runnable ready=pendingFlip;
+        OneShotPreDrawListener.add(scene,()->{
+            if(pendingFlip!=ready)return;
+            main.postAtTime(ready,earliest);
+            scene.postOnAnimation(()->{
+                if(pendingFlip!=ready)return;
+                shell.setVisibility(View.VISIBLE);
+                main.post(attachFace);
+            });
+        });
     }
 }

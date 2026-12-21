@@ -16,6 +16,7 @@ import static android.view.Gravity.CENTER;
 import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.Store.*;
 import static com.chaiciji.app.Rules.*;
+import static com.chaiciji.app.HapticPolicy.Cue;
 
 final class Screens {
     final MainActivity a;
@@ -75,7 +76,7 @@ final class Screens {
             case "study":case "due":
                 review("study".equals(route),false,bundle);break;
             case "enrolled":enrolled();break;
-            case "history":history();break;
+            case "history":history(false);break;
             case "credits":credits();break;
             case "summary":if(pack==null)return false;summary(pack);break;
             case "detail":
@@ -85,7 +86,7 @@ final class Screens {
                 Runnable back=this::album;
                 if("summary".equals(from)&&pack!=null)back=()->summary(pack);
                 if("enrolled".equals(from))back=this::enrolled;
-                if("history".equals(from))back=this::history;
+                if("history".equals(from))back=()->history(false);
                 detail(a.state.card(id),back,from,pack);break;
             default:return false;
         }
@@ -131,9 +132,9 @@ final class Screens {
         TextView note=u.txt("",14,SUB,false),totals=u.fitStart("",9,14,SUB,false);
         LinearLayout stats=panel(WHITE);
         u.add(stats,totals,MATCH,25);u.gap(stats,10);line(stats);
-        TextView size=entry(stats,STACK,"我的学习列表","0 词",this::enrolled);
+        TextView size=entry(stats,STACK,"我的学习列表","0 词",this::openEnrolled);
         line(stats);
-        entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;saveFilters();a.selectTab(2);});
+        entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;saveFilters();a.openTab(2);});
         u.add(body,u.segment(MODES,a.mode,i->{
             a.mode=i;a.prefs.edit().putInt("mode",i).apply();
             refreshStudy(note,totals,size);
@@ -209,7 +210,7 @@ final class Screens {
             if(current==null) {
                 if(saved!=null){study();return;}
                 if(graded){study();a.toast(pending?"这批新词学完了":"到期单词复习完了");}
-                else if(pending)new Popups(u,"暂无待学新词").message(
+                else if(pending)new Popups(u,"暂无待学新词",Cue.WARNING).message(
                         "抽到新卡会自动加入当前模式，也可以从图鉴添加已获得的卡。",
                         "去抽卡",()->a.selectTab(0),"返回",null,true);
                 else refreshCounts();
@@ -229,6 +230,7 @@ final class Screens {
             else controls.show(u.button("查看答案",INK,WHITE,()->{
                 if(!a.busy && currentSheet==sheet)sheet.showAnswer();
             }),u.dp(54),0,7);
+            if(!graded && saved==null)u.pageFeedback(Cue.SELECT);
         }
         private void attach(){
             LinearLayout body=u.col(),inside=u.col();
@@ -262,7 +264,13 @@ final class Screens {
                 u.click(option,()->{
                     if(a.busy || currentSheet!=sheet || !sheet.answered || !option.isAttachedToWindow())return;
                     long stamped=System.currentTimeMillis();
-                    a.update(db->db.grade(mode,current,grade,stamped),()->advance(true,null));
+                    a.update(db->db.grade(mode,current,grade,stamped),session->{
+                        Progress result=a.state.modes.get(mode).get(current.id);
+                        advance(true,null);
+                        if(result!=null && result.reviews==current.reviews+1 && u.haptics.current(session)){
+                            u.pageFeedback(currentSheet==null?Cue.SUCCESS:Cue.CONFIRM);
+                        }
+                    });
                 });
                 if(g>0)u.gap(options,wide?7:10);
                 if(wide)u.add(options,option,MATCH,54);
@@ -324,6 +332,7 @@ final class Screens {
         u.add(item,u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]),WRAP,27);u.gap(item,7);
         u.add(item,u.icon(RIGHT,INK),14,14);u.click(item,()->action.accept(item));return item;
     }
+    private void openEnrolled(){enrolled();u.pageFeedback(Cue.SELECT);}
     void enrolled(){
         LinearLayout view=u.col();
         u.add(view,a.bar("我的学习列表",true,a.dropdown(MODES[a.mode],()->a.chooseMode(this::enrolled),WHITE)),MATCH,66);
@@ -378,7 +387,7 @@ final class Screens {
                 u.add(box,u.mid(TIERS[j],13,DARK[j],true),MATCH,22);
                 u.add(box,u.fit(a.state.tiers[j]+" / "+a.state.totals[j],7,12,DARK[j],true),MATCH,21);
                 if(j!=0)u.gap(meters,7);
-                u.click(box,14,()->{rarity=rarity==t+1?0:t+1;filter();});
+                u.click(box,14,()->{rarity=rarity==t+1?0:t+1;filter();u.haptics.fire(Cue.SELECT);});
                 u.add(meters,box,0,60,1);
             }
             u.add(controls,meters,MATCH,62);u.gap(controls,13);
@@ -397,6 +406,7 @@ final class Screens {
             u.click(reset,()->{
                 if(course+rarity+status==0)return;
                 course=rarity=status=0;courses.select(course,true);filter();
+                u.haptics.fire(Cue.CONFIRM);
             });
             u.add(line,reset,78,MATCH);
             u.add(controls,line,MATCH,42);u.add(view,controls,MATCH,WRAP);
@@ -534,7 +544,7 @@ final class Screens {
             u.add(inner,word,MATCH,0,1);level=u.fit("",8,11,SUB,false);u.add(inner,level,MATCH,20);
             meta=u.fit("",9,11,SUB,true);u.add(inner,meta,MATCH,20);
             u.click(inner,15,()->{
-                if(a.state.copies[data.id]==0){a.toast("尚未获得 · "+data.detail());return;}
+                if(a.state.copies[data.id]==0){a.toast("尚未获得 · "+data.detail());u.haptics.fire(Cue.WARNING);return;}
                 albumPosition=album.getLayoutManager().onSaveInstanceState();
                 detail(data,Screens.this::album,"album",null,inner);
             });
@@ -584,12 +594,14 @@ final class Screens {
             u.pad(button,8,3);u.glass.control(button,16,exists?WASH:MINT);
             u.click(button,16,()->{
                 if(!button.isEnabled() || a.busy || !button.isAttachedToWindow())return;
-                a.update(db->db.add(w.id,m),()->{
+                a.update(db->db.add(w.id,m),session->{
                     button.setEnabled(false);button.setTextColor(SUB);
                     Motion.text(u,button,a.getString(R.string.enrolled_mode,MODES[m]));
                     u.glass.control(button,16,WASH);
                     status.setTextColor(TEAL);
                     Motion.text(u,status,"已加入"+MODES[m]+"待学列表");
+                    if(button.isAttachedToWindow() && a.state.modes.get(m).containsKey(w.id) && u.haptics.current(session))
+                        u.haptics.fire(Cue.SUCCESS);
                 });
             });
             button.setEnabled(!exists);
@@ -600,6 +612,7 @@ final class Screens {
         if(!wide)u.add(view,block,MATCH,0,1);
         a.page(wide?u.split(block,view,278,false):view,back,false,source,sheet);
         route="detail";detailsId=w.id;detailsOrigin=origin;lastPack=pack;
+        if(source!=null)u.pageFeedback(Cue.SELECT);
     }
     void profile(){
         LinearLayout view=u.col(),body=u.col();
@@ -616,7 +629,7 @@ final class Screens {
         u.add(body,hero,MATCH,WRAP);
         u.gap(body,13);LinearLayout links=panel(WHITE);u.pad(links,16,4);
         entry(links,HISTORY,"抽卡记录",a.state.packCount+" 包",this::history);line(links);
-        entry(links,BOOK,"我的学习列表",MODES[a.mode],this::enrolled);line(links);
+        entry(links,BOOK,"我的学习列表",MODES[a.mode],this::openEnrolled);line(links);
         entry(links,CLOCK,"复习规则","",this::rules);u.add(body,links,MATCH,WRAP);
         label(body,"高级材质");
         LinearLayout materials=panel(WHITE);u.pad(materials,10,10);
@@ -642,7 +655,7 @@ final class Screens {
         u.add(body,options,MATCH,WRAP);u.gap(body,14);
         LinearLayout about=panel(WHITE);u.pad(about,16,4);
         entry(about,INFO,"关于拆词记","v1.0.0",()->notice("拆词记 1.0.0","在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。四级 4,114 张，六级新增 1,263 张。稀有度取决于词频、级别、拼写和学习价值。\n\n数据仅保存在本机，清除应用数据或卸载会丢失学习记录。"));
-        line(about);entry(about,BOOK,"词库来源与开源许可","",this::credits);u.add(body,about,MATCH,WRAP);u.gap(body,20);
+        line(about);entry(about,BOOK,"词库来源与开源许可","",()->credits(true));u.add(body,about,MATCH,WRAP);u.gap(body,20);
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
         a.page(view,null,true);
         resumeReading(scroll,"profileScroll");
@@ -661,30 +674,37 @@ final class Screens {
         sw.setTrackDrawable(track);sw.setThumbDrawable(new android.graphics.drawable.InsetDrawable(thumb,u.dp(2.5f)));
         sw.setSplitTrack(false);sw.setSwitchMinWidth(u.dp(48));sw.setSwitchPadding(u.dp(8));sw.setShowText(false);
         sw.setChecked(a.prefs.getBoolean(key,def));
+        // Only one output for click, thumb drag and accessibility, even on vendor switches.
+        sw.setHapticFeedbackEnabled(false);
         sw.setBackground(null);Motion.bind(u,sw,12,null);
         sw.setOnCheckedChangeListener((v,b)->{
             a.prefs.edit().putBoolean(key,b).apply();
             if("reduced".equals(key))a.motionPreferenceChanged();
             if(a.reduced()){Motion.reset(sw);sw.post(sw::jumpDrawablesToCurrentState);}
+            if(sw.isAttachedToWindow())u.haptics.fire(b?Cue.ON:Cue.OFF);
         });u.add(parent,sw,MATCH,55);
     }
-    private void credits(){
+    private void credits(){credits(false);}
+    private void credits(boolean fromTap){
         LinearLayout root=u.col(),content=u.col();
         u.add(root,a.bar("词库来源与开源许可",true,null),MATCH,67);u.pad(content,22,16);
         StringBuilder text=new StringBuilder();
+        Cue result=Cue.SELECT;
         try(BufferedReader r=new BufferedReader(new InputStreamReader(a.getAssets().open("credits.txt"),StandardCharsets.UTF_8))){
             String s;while((s=r.readLine())!=null)text.append(s).append('\n');
-        }catch(IOException e){text.append("无法读取许可文件");}
-        TextView t=u.txt(text.toString(),14,INK,false);t.setLineSpacing(u.dp(3),1.12f);t.setTextIsSelectable(true);
+        }catch(IOException e){text.append("无法读取许可文件");result=Cue.WARNING;}
+        TextView t=u.selectable(text.toString(),14);
         ScrollView scroll=u.scroll(content);
         u.add(content,t,MATCH,WRAP);u.add(root,scroll,MATCH,0,1);
         a.page(root,this::profile,false);route="credits";
         resumeReading(scroll,"creditsScroll");
+        if(fromTap)u.pageFeedback(result);
     }
-    void history(){
+    void history(){history(true);}
+    private void history(boolean fromTap){
         ArrayList<Pack> records=new ArrayList<>();
         int previous=a.tab;
-        a.update(db->records.addAll(db.history()),()->{
+        a.update(db->records.addAll(db.history()),session->{
             LinearLayout root=u.col();
             u.add(root,a.bar("抽卡记录",true,u.chip(records.size()+" 包",AQUA,TEAL)),MATCH,66);
             if(records.isEmpty())u.add(root,u.placeholder(HISTORY,"还没有记录，去拆第一包吧"),MATCH,0,1);
@@ -701,13 +721,14 @@ final class Screens {
                     u.add(line,u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]),WRAP,26);u.gap(line,10);
                     TextView name=u.txt(w.word,16,INK,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
                     u.add(line,name,0,WRAP,1);u.add(line,u.txt("CET-"+w.level,12,SUB,false),WRAP,WRAP);
-                    u.click(line,()->detail(w,this::history,"history",null,line));u.add(group,line,MATCH,44);
+                    u.click(line,()->detail(w,()->history(false),"history",null,line));u.add(group,line,MATCH,44);
                 }
                 if(p.shown<p.count)u.add(group,u.txt("还有 "+(p.count-p.shown)+" 张待揭晓",13,TEAL,true),MATCH,32);
                 return group;
             }),MATCH,0,1);
             a.page(root,()->a.selectTab(previous),false);route="history";
-        });
+            if(fromTap && u.haptics.current(session))u.pageFeedback(Cue.SELECT);
+        },fromTap);
     }
     void summary(Pack p){
         LinearLayout root=u.col();
@@ -722,8 +743,8 @@ final class Screens {
         });
         if(!u.wide())u.add(root,collected,MATCH,0,1);
         LinearLayout footer=u.row();u.pad(footer,20,0);
-        u.add(footer,u.button("返回抽卡",AQUA,INK,()->a.selectTab(0)),0,54,1);u.gap(footer,12);
-        u.add(footer,u.button("去学习",INK,WHITE,()->a.selectTab(1)),0,54,1);
+        u.add(footer,u.button("返回抽卡",AQUA,INK,()->a.openTab(0)),0,54,1);u.gap(footer,12);
+        u.add(footer,u.button("去学习",INK,WHITE,()->a.openTab(1)),0,54,1);
         u.add(root,footer,MATCH,82);
         a.page(u.wide()?u.split(collected,root,310,false):root,()->a.selectTab(0),false);
         route="summary";lastPack=p;

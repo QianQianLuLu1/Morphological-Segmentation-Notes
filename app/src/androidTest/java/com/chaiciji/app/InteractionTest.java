@@ -1,8 +1,14 @@
 package com.chaiciji.app;
 
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.drawable.ColorDrawable;
 import android.os.SystemClock;
+import android.view.KeyEvent;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.ViewTreeObserver;
 import android.widget.Switch;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -11,6 +17,8 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import android.view.accessibility.AccessibilityNodeInfo;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.Test;
@@ -18,7 +26,7 @@ import static org.junit.Assert.*;
 
 /** Exercise the same labelled controls that are exposed to keyboard and touch users. */
 public final class InteractionTest {
-    private static View find(View root, String label) {
+    static View find(View root, String label) {
         if (root.getVisibility() != View.VISIBLE) return null;
         if (root instanceof TextView && label.contentEquals(((TextView) root).getText())) return root;
         if (root instanceof ViewGroup) {
@@ -31,7 +39,7 @@ public final class InteractionTest {
         return null;
     }
 
-    private static View control(MainActivity a, String label) {
+    static View control(MainActivity a, String label) {
         View hit = find(a.getWindow().getDecorView(), label);
         assertNotNull(label, hit);
         while (!hit.isClickable() && hit.getParent() instanceof View) hit = (View) hit.getParent();
@@ -39,7 +47,7 @@ public final class InteractionTest {
         return hit;
     }
 
-    private static void await(ActivityScenario<MainActivity> scene, String label) {
+    static void await(ActivityScenario<MainActivity> scene, String label) {
         long limit = SystemClock.uptimeMillis() + 6000;
         AtomicBoolean found = new AtomicBoolean();
         do {
@@ -50,7 +58,7 @@ public final class InteractionTest {
         fail("Missing control " + label);
     }
 
-    private static View findDescription(View view,String prefix){
+    static View findDescription(View view,String prefix){
         CharSequence name=view.getContentDescription();
         if(name!=null && name.toString().startsWith(prefix))return view;
         if(view instanceof ViewGroup){
@@ -63,7 +71,7 @@ public final class InteractionTest {
         return null;
     }
 
-    private static TextView textStartingWith(View view,String prefix){
+    static TextView textStartingWith(View view,String prefix){
         if(view instanceof TextView && ((TextView)view).getText().toString().startsWith(prefix))return (TextView)view;
         if(view instanceof ViewGroup){
             ViewGroup group=(ViewGroup)view;
@@ -113,17 +121,20 @@ public final class InteractionTest {
     }
 
     // Opt in only on a dedicated debug installation. This drives real draws and reviews.
-    private static void requireTestProfile(){
+    static void requireTestProfile(){
         org.junit.Assume.assumeTrue("Pass -e motionProfile true on a disposable test device",
                 Boolean.parseBoolean(InstrumentationRegistry.getArguments().getString("motionProfile")));
     }
-    private static void collect(ActivityScenario<MainActivity> scene){
+    static void collect(ActivityScenario<MainActivity> scene){
         await(scene,"单抽");
         scene.onActivity(a -> control(a,"单抽").performClick());
         await(scene,"沿虚线向右撕开");
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
         scene.onActivity(a -> assertTrue(findDescription(a.getWindow().getDecorView(),"按住卡包顶部")
                 .performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,null)));
+        takeSingle(scene);
+    }
+    private static void takeSingle(ActivityScenario<MainActivity> scene){
         await(scene,"收下卡片");
         long until=SystemClock.uptimeMillis()+6000;
         do {
@@ -138,6 +149,145 @@ public final class InteractionTest {
             SystemClock.sleep(45);
         }while(SystemClock.uptimeMillis()<until);
         fail("Failed to collect a single card");
+    }
+
+    @Test public void theFirstBackEmergesGraduallyWithinTheWidthOfTheWrapper(){
+        requireTestProfile();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"单抽");
+            scene.onActivity(a -> control(a,"单抽").performClick());
+            await(scene,"沿虚线向右撕开");
+            SystemClock.sleep(500); // Let the entrance finish before opening without a finger.
+            int[] samples=new int[4]; // narrow strip, substantial area, side leak, early exposure
+            AtomicBoolean lightFirstFrame=new AtomicBoolean();
+            AtomicBoolean hiddenBack=new AtomicBoolean();
+            AtomicBoolean clearExit=new AtomicBoolean();
+            AtomicBoolean crossesHeader=new AtomicBoolean();
+            scene.onActivity(a -> {
+                View root=a.getWindow().getDecorView();
+                View stage=findDescription(root,"按住卡包顶部");
+                float width=Math.min(stage.getWidth()*.685f,stage.getHeight()*.815f*300/408);
+                width=Math.min(width,390*a.u.density);
+                int maxWidth=(int)Math.ceil(width/5);
+                clearExit.set(a.u.wide()); // Landscape uses the whole column for the card.
+                Bitmap frame=Bitmap.createBitmap(root.getWidth()/5,root.getHeight()/5,Bitmap.Config.ARGB_8888);
+                int[] row=new int[frame.getWidth()];
+                Canvas canvas=new Canvas(frame);
+                canvas.scale(.2f,.2f);
+                root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+                    @Override public boolean onPreDraw(){
+                        if(!a.animating || !(stage.getParent() instanceof ViewGroup))return true;
+                        ViewGroup group=(ViewGroup)stage.getParent();
+                        View card=group.getChildAt(1);
+                        if(card==null)return true;
+                        if(card.getVisibility()!=View.VISIBLE){
+                            // Leave the first layout of the newly attached wrapper free of text layout.
+                            View face=((ViewGroup)card).getChildAt(1);
+                            if(face==null || !face.isLaidOut())lightFirstFrame.set(true);
+                            return true;
+                        }
+                        boolean turning=card.getRotationY()!=0;
+                        if(turning && (clearExit.get() || Math.abs(card.getRotationY())>45)){
+                            card.setForeground(null);
+                            root.getViewTreeObserver().removeOnPreDrawListener(this);
+                            frame.recycle();
+                            return true;
+                        }
+                        // Mark just the real back layer, leaving both its clip and the foil intact.
+                        if(turning)card.setForeground(null);
+                        else if(card.getForeground()==null)card.setForeground(new ColorDrawable(Color.MAGENTA));
+                        frame.eraseColor(0);
+                        ((View)group.getParent()).draw(canvas);
+                        int pixels=0;
+                        // On very tall screens the foil doesn't reach the empty footer until
+                        // the back has started turning and the wrapper has begun fading.
+                        int footer=group.getBottom()/5+3;
+                        for(int y=turning?footer:0;y<frame.getHeight();y++){
+                            frame.getPixels(row,0,row.length,0,y,row.length,1);
+                            int left=row.length,right=-1,foil=0;
+                            for(int x=0;x<row.length;x++){
+                                if(row[x]==Color.MAGENTA){
+                                    pixels++;left=Math.min(x,left);right=x;
+                                }
+                                if(Color.alpha(row[x])>(turning?96:240))foil++;
+                            }
+                            if(y>=footer && foil>maxWidth/2)clearExit.set(true);
+                            if(y<group.getTop()/5-2 && Color.alpha(row[row.length/2])>12)crossesHeader.set(true);
+                            if(right-left>maxWidth)samples[2]++;
+                        }
+                        if(turning)return true;
+                        float ratio=card.getHeight()/(float)card.getWidth();
+                        float area=maxWidth*maxWidth*Math.min(ratio,1/ratio);
+                        if(stage.getContentDescription()!=null){
+                            hiddenBack.set(true);
+                            samples[3]+=pixels;
+                        }
+                        if(pixels>0 && pixels<area*.20f)samples[0]++;
+                        if(samples[0]>0 && pixels>area*.35f)samples[1]++;
+                        return true;
+                    }
+                });
+                assertTrue(stage.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,null));
+            });
+            takeSingle(scene);
+            assertTrue("Lay out the wrapper before measuring the hidden face",lightFirstFrame.get());
+            assertTrue("Draw the back under the mask before the lift",hiddenBack.get());
+            assertEquals("The back stays inside the torn bag during the lead-in",0,samples[3]);
+            assertEquals("No card edges outside the bag before the turn",0,samples[2]);
+            assertTrue("First a strip, then the back",samples[0]>0 && samples[1]>0);
+            assertTrue("The falling foil clears the scene without a hard cut",clearExit.get());
+            assertFalse("The detached strip must stay below the header",crossesHeader.get());
+        }
+    }
+
+    @Test public void recreatingKeepsTheTearOrSettlesTheAlreadyDrawnCard() throws Exception {
+        requireTestProfile();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"单抽");
+            scene.onActivity(a -> control(a,"单抽").performClick());
+            await(scene,"沿虚线向右撕开");
+            AtomicReference<Store.State> before=new AtomicReference<>(),opened=new AtomicReference<>();
+            scene.onActivity(a -> {
+                PackStage stage=(PackStage)findDescription(a.getWindow().getDecorView(),"按住卡包顶部");
+                before.set(a.state);
+                for(int i=0;i<2;i++)stage.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN,KeyEvent.KEYCODE_DPAD_RIGHT));
+                assertEquals(.5f,stage.tearProgress(),.001f);
+            });
+            scene.recreate();
+            await(scene,"沿虚线向右撕开");
+            CountDownLatch lifting=new CountDownLatch(1);
+            scene.onActivity(a -> {
+                View root=a.getWindow().getDecorView();
+                PackStage stage=(PackStage)findDescription(root,"按住卡包顶部");
+                assertEquals(.5f,stage.tearProgress(),.001f);
+                assertEquals(before.get().draws,a.state.draws);
+                root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+                    @Override public boolean onPreDraw(){
+                        if(a.animating && stage.getContentDescription()==null){
+                            root.getViewTreeObserver().removeOnPreDrawListener(this);
+                            opened.set(a.state);
+                            lifting.countDown();
+                        }
+                        return true;
+                    }
+                });
+                assertTrue(stage.performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,null));
+            });
+            assertTrue("First reveal did not start",lifting.await(6,TimeUnit.SECONDS));
+            scene.recreate();
+            await(scene,"收下卡片");
+            scene.onActivity(a -> {
+                assertFalse("Do not replay the reveal",a.animating);
+                assertEquals(before.get().draws+1,a.state.draws);
+                assertEquals(before.get().packCount+1,a.state.packCount);
+                assertEquals(opened.get().active.id,a.state.active.id);
+                assertEquals(1,a.state.active.shown);
+                int id=opened.get().active.ids[0];
+                assertEquals(id,a.state.active.ids[0]);
+                assertNotNull(find(a.getWindow().getDecorView(),"NO. "+a.state.card(id).number()));
+            });
+            takeSingle(scene);
+        }
     }
 
     @Test public void gradingChangesOneCardAndKeepsTheSessionHeaderAndFocus(){

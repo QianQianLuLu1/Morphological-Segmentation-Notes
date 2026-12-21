@@ -1,0 +1,3 @@
+trace,phase,start_ns,seconds,displayed_frames,fps,p95_ms,max_ms,dropped
+api31-before,tear1,46970000000,0.8,71,88.75,12.71,23.1,0
+api31-after,tear1,45930000000,0.8,71,88.75,12.48,21.19,0

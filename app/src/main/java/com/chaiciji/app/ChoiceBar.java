@@ -58,6 +58,7 @@ final class ChoiceBar extends LinearLayout {
                 // A tab change may be rejected while a store operation is pending.
                 if(!nav)select(index,true);
                 pick.accept(index);
+                if(selection==index && isAttachedToWindow())u.pageFeedback(HapticPolicy.Cue.SELECT);
             });
             if(rail)u.add(this,item,MATCH,0,1);else u.add(this,item,0,MATCH,1);
         }
