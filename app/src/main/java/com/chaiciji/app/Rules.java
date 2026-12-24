@@ -11,17 +11,56 @@ final class Rules {
     static final long DAY = 86_400_000L;
     private static final int[][] MINUTES = {{5,120,1440},{15,360,4320},{30,720,10080}};
 
+    static final class Reading {
+        final int index;
+        final String label,ukIpa,usIpa;
+        final boolean primary;
+        final byte[] ukTokens,usTokens;
+        Reading(int index,String label,boolean primary,String ukIpa,String usIpa,byte[] ukTokens,byte[] usTokens){
+            this.index=index;this.label=label;this.primary=primary;
+            this.ukIpa=ukIpa;this.usIpa=usIpa;this.ukTokens=ukTokens;this.usTokens=usTokens;
+        }
+    }
     static final class Card {
         final int id, level, tier;
-        final String word, spell, ipa, meaning, example, aliases, family, source, author, license;
+        final boolean active;
+        final List<Reading> readings;
+        final String word, spell, ipa, meaning, example, aliases, family, source, author, license,clue;
         Card(int id, String word, String spell, String ipa, String meaning, String example,
              int level, int tier, String aliases, String family, String source, String author, String license) {
+            this(id,word,spell,ipa,meaning,example,level,tier,aliases,family,source,author,license,true,"");
+        }
+        Card(int id, String word, String spell, String ipa, String meaning, String example,
+             int level, int tier, String aliases, String family, String source, String author, String license,
+             boolean active,String clue) {
+            this(id,word,spell,ipa,meaning,example,level,tier,aliases,family,source,author,license,active,clue,Collections.emptyList());
+        }
+        Card(int id, String word, String spell, String ipa, String meaning, String example,
+             int level, int tier, String aliases, String family, String source, String author, String license,
+             boolean active,String clue,List<Reading> readings) {
+            this.readings=Collections.unmodifiableList(readings);
+            this.active=active;this.clue=clue;
             this.id=id; this.word=word; this.spell=spell; this.ipa=ipa; this.meaning=meaning;
             this.example=example; this.level=level; this.tier=tier; this.aliases=aliases;
             this.family=family; this.source=source; this.author=author; this.license=license;
         }
+        Reading primaryReading(){
+            for(Reading reading:readings)if(reading.primary)return reading;
+            return null;
+        }
         String number(){return String.format(Locale.ROOT, "%04d", id);}
         String detail(){return "CET-" + level + " · " + TIERS[tier];}
+        String partOfSpeech(){
+            if(meaning.startsWith("情态"))return "情态动词";
+            if(meaning.startsWith("vt.vi."))return "vt.vi.";
+            int end=meaning.indexOf('.');
+            return end<0?"":meaning.substring(0,end+1);
+        }
+        String intermediateHint(){
+            if(!clue.isEmpty())return clue;
+            String term=meaning.substring(partOfSpeech().length()).trim().split("[，；（ 　]",2)[0];
+            return term.substring(0,Math.min(2,term.length()/2));
+        }
     }
 
     static final class Progress {

@@ -12,8 +12,9 @@ android {
         applicationId "com.chaiciji.app"
         minSdk 31
         targetSdk 35
-        versionCode 1
-        versionName "1.0.0"
+        versionCode 3
+        versionName "1.1.0"
+        resValue 'string', 'app_version', versionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
     signingConfigs {
@@ -39,9 +40,12 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-    androidResources { noCompress += ['sqlite'] }
+    // Keep the model directly mappable. Compress the native libraries for a single universal APK.
+    androidResources { noCompress += ['sqlite', 'onnx', 'bin'] }
+    packaging { jniLibs { useLegacyPackaging = true } }
 }
 dependencies {
+    implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.0'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'androidx.concurrent:concurrent-futures:1.2.0'
     implementation 'androidx.activity:activity:1.10.1'

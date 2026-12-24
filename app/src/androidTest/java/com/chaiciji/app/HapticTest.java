@@ -7,11 +7,13 @@ import android.view.View;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import androidx.core.view.OneShotPreDrawListener;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import java.util.Map;
 import java.util.concurrent.*;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Test;
@@ -256,12 +258,13 @@ public final class HapticTest {
     }
 
     private static void inDialog(ActivityScenario<MainActivity> scene,String label){
-        scene.onActivity(a->{
-            View hit=find(a.u.modal.getWindow().getDecorView(),label);
-            assertNotNull(label,hit);
-            while(!hit.isClickable() && hit.getParent() instanceof View)hit=(View)hit.getParent();
-            assertTrue(label,hit.performClick());
-        });
+        scene.onActivity(a->chooseOption(a,label));
+    }
+    private static void chooseOption(MainActivity a,String label){
+        View hit=find(a.u.modal.getWindow().getDecorView(),label);
+        assertNotNull(label,hit);
+        while(!hit.isClickable() && hit.getParent() instanceof View)hit=(View)hit.getParent();
+        assertTrue(label,hit.performClick());
     }
     @Test public void aDialogRespondsToTheUserChoiceOrCancelButNeverToDisposal() throws Exception {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
@@ -355,8 +358,59 @@ public final class HapticTest {
         }
     }
 
+    @Test public void aSlowFirstFrameKeepsAFreshCheckOnlyUntilCommit() throws Exception {
+        AtomicLong lastCheck=new AtomicLong(-1),ageAtDraw=new AtomicLong(-1);
+        Recorder output=new Recorder(){
+            @Override public boolean allowed(){
+                lastCheck.set(SystemClock.uptimeMillis());
+                return super.allowed();
+            }
+        };
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            ready(scene,"图鉴");
+            scene.onActivity(a->{
+                a.u.haptics.close();
+                a.u.haptics=new Haptics(a.root,a.prefs,output);
+                a.u.haptics.resume();
+                a.u.haptics.onFirstFrame(a.root,Cue.SELECT,()->true);
+                OneShotPreDrawListener.add(a.root,()->{
+                    // A slow renderer can delay commit well beyond three 40 ms checks.
+                    SystemClock.sleep(180);
+                    ageAtDraw.set(SystemClock.uptimeMillis()-lastCheck.get());
+                });
+                a.root.invalidate();
+            });
+            output.expect("SELECT");
+            long finalCheck=lastCheck.get();
+            output.quiet();
+            assertTrue("Stale check before commit: "+ageAtDraw.get(),
+                    ageAtDraw.get()>=0 && ageAtDraw.get()<=HapticPolicy.MAX_LATENESS);
+            assertEquals("Checks must stop after commit",finalCheck,lastCheck.get());
+        }
+    }
+
+    @Test public void changedFilterSignalsWhenTheNewResultsArePresented() throws Exception {
+        prefs.edit().putInt("albumStatus",0).apply();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            ready(scene,"图鉴");
+            Recorder output=observe(scene);
+            click(scene,"图鉴");output.expect("SELECT");output.quiet();
+            ready(scene,"全部状态");
+            click(scene,"全部状态");output.expect("SELECT");output.quiet();
+            scene.onActivity(a->{
+                chooseOption(a,"未获得");
+                // Keep this frame pending longer than a stale event may live.
+                SystemClock.sleep(HapticPolicy.MAX_LATENESS+40);
+            });
+            ready(scene,"未获得");
+            output.expect("SELECT");output.quiet();
+        }
+    }
+
     @Test public void ownedAndLockedCardsHaveDistinctFeedbackAndSystemBackIsSilent() throws Exception {
         requireTestProfile();
+        // Clearing a filter now keeps the current card, which may be locked on a reused device.
+        prefs.edit().putInt("albumStatus",0).putInt("albumPool",0).putInt("albumTier",0).apply();
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             collect(scene);
             click(scene,"图鉴");click(scene,"清除筛选");ready(scene,"共 5377 张");
@@ -399,17 +453,17 @@ public final class HapticTest {
             click(scene,"我的");output.expect("SELECT");output.quiet();
             click(scene,"词库来源与开源许可");output.expect("SELECT");output.quiet();
             scene.onActivity(a->{
-                android.widget.TextView text=textStartingWith(a.root,"拆词记 1.0.0");
+                android.widget.TextView text=textStartingWith(a.root,"拆词记 "+a.getString(R.string.app_version));
                 assertTrue(text.isTextSelectable());
                 text.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             });
             output.expect("HOLD");output.quiet();
-            scene.onActivity(a->textStartingWith(a.root,"拆词记 1.0.0")
+            scene.onActivity(a->textStartingWith(a.root,"拆词记 "+a.getString(R.string.app_version))
                     .performHapticFeedback(android.view.HapticFeedbackConstants.TEXT_HANDLE_MOVE));
             output.expect("HANDLE");output.quiet();
             scene.onActivity(a->{
                 a.prefs.edit().putBoolean("vibrate",false).apply();
-                android.widget.TextView text=textStartingWith(a.root,"拆词记 1.0.0");
+                android.widget.TextView text=textStartingWith(a.root,"拆词记 "+a.getString(R.string.app_version));
                 assertTrue(text.isTextSelectable());
                 assertFalse(text.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS));
                 assertFalse(text.performHapticFeedback(android.view.HapticFeedbackConstants.TEXT_HANDLE_MOVE));

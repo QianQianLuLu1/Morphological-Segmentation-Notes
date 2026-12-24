@@ -14,6 +14,7 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.activity.BackEventCompat;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.platform.app.InstrumentationRegistry;
 import android.view.accessibility.AccessibilityNodeInfo;
@@ -117,6 +118,183 @@ public final class InteractionTest {
                 assertEquals(id[0],((RecyclerView)tile.getParent()).getChildItemId(tile));
                 control(a,"清除筛选").performClick();
             });
+        }
+    }
+
+    private static void assertReadable(TextView label){
+        assertNotNull(label);
+        String title=label.getText().toString();
+        android.text.Layout layout=label.getLayout();
+        int last=layout.getLineCount()-1;
+        assertTrue(title+" wraps out of view",last>=0 && last<label.getMaxLines());
+        assertTrue(title+" clipped vertically",layout.getLineBottom(last)<=
+                label.getHeight()-label.getCompoundPaddingTop()-label.getCompoundPaddingBottom()+1);
+        assertEquals(title,title.length(),layout.getLineEnd(last));
+        for(int i=0;i<=last;i++){
+            assertEquals(title,0,layout.getEllipsisCount(i));
+            assertTrue(title+" clipped horizontally",layout.getLineWidth(i)<=
+                    label.getWidth()-label.getCompoundPaddingLeft()-label.getCompoundPaddingRight()+1);
+        }
+        if(last==0)assertTrue(title+" exceeds the label",label.getPaint().measureText(title)<=
+                label.getWidth()-label.getCompoundPaddingLeft()-label.getCompoundPaddingRight()+1);
+    }
+
+    @Test public void studyAndGradingKeepLabelsAndIntervalsReadable(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"学习");
+            scene.onActivity(a->{
+                // Only the activity snapshot changes. The device's learning data is untouched.
+                a.mode=1;
+                a.state=new Store.State(new Store.Catalog(java.util.Arrays.asList(a.state.cards),"test"),
+                        new int[a.state.copies.length]);
+                a.state.modes.get(1).put(3205,new Rules.Progress(3205,0,0,0));
+                for(int id=1;id<1000;id++)a.state.modes.get(1).put(id,new Rules.Progress(id,0,0,0));
+                control(a,"学习").performClick();
+            });
+            await(scene,"学习新词");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a->{
+                for(String label:new String[]{"到期复习","待学新词","1000 词","学习新词","图鉴",
+                        "我的学习列表","从图鉴添加单词","学习并自评后，会在这里安排复习"})
+                    assertReadable((TextView)find(a.root,label));
+                assertReadable(textStartingWith(a.root,"先看部分释义"));
+                assertReadable(textStartingWith(a.root,"已学 "));
+                control(a,"学习新词").performClick();
+            });
+            await(scene,"语境提示");
+            scene.onActivity(a->control(a,"查看答案").performClick());
+            await(scene,"记住了");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a->{
+                for(String title:new String[]{"本轮剩余 1000 词","忘了","15 分钟后","模糊","6 小时后","记住了","3 天后"})
+                    assertReadable((TextView)find(a.root,title));
+            });
+        }
+    }
+
+    @Test public void bothLicenseTextsAreReadableAndSelectableInTheOfflineApp(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"我的");
+            scene.onActivity(a->control(a,"我的").performClick());
+            await(scene,"词库来源与开源许可");
+            scene.onActivity(a->control(a,"词库来源与开源许可").performClick());
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a->{
+                TextView body=textStartingWith(a.root,"拆词记 1.");
+                assertNotNull(body);assertTrue(body.isTextSelectable());
+                String text=body.getText().toString();
+                assertTrue(text.contains("Statement of Purpose"));
+                assertTrue(text.contains("4. Limitations and Disclaimers."));
+                assertTrue(text.contains("Paternité - 2.0"));
+                assertTrue(text.contains("8. Divers"));
+                for(String title:new String[]{"来源","CC0 全文","CC BY 法文全文"})
+                    assertReadable((TextView)control(a,title));
+                ScrollView scroll=scrollAround(body);
+                control(a,"CC0 全文").performClick();
+                int english=scroll.getScrollY();assertTrue(english>0);
+                control(a,"CC BY 法文全文").performClick();
+                assertTrue(scroll.getScrollY()>english);
+                control(a,"来源").performClick();
+                assertEquals(0,scroll.getScrollY());
+                scroll.scrollTo(0,body.getHeight());
+                assertTrue(scroll.getScrollY()>0);
+                assertFalse(scroll.canScrollVertically(1));
+            });
+        }
+    }
+
+    private static RecyclerView albumGrid(MainActivity a){
+        View tile=textStartingWith(a.root,"#");
+        while(!(tile instanceof RecyclerView))tile=(View)tile.getParent();
+        return (RecyclerView)tile;
+    }
+
+    @Test public void emptyResultsAndAnExcludedAnchorKeepTheNearestReadingPosition(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"图鉴");
+            scene.onActivity(a->{
+                // An empty collection makes the "owned" filter empty even on a reused device.
+                a.state=new Store.State(new Store.Catalog(java.util.Arrays.asList(a.state.cards),"test"),
+                        new int[a.state.copies.length]);
+                control(a,"图鉴").performClick();control(a,"清除筛选").performClick();
+            });
+            await(scene,"共 5377 张");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a->((GridLayoutManager)albumGrid(a).getLayoutManager())
+                    .scrollToPositionWithOffset(3210,-25));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            int[] original=new int[1],nearest=new int[1];
+            scene.onActivity(a->{
+                RecyclerView grid=albumGrid(a);
+                int pos=((GridLayoutManager)grid.getLayoutManager()).findFirstVisibleItemPosition();
+                assertTrue(pos>3200);
+                original[0]=(int)grid.getAdapter().getItemId(pos);
+                assertEquals("Before filtering",-25,grid.findViewHolderForItemId(original[0]).itemView.getTop()-grid.getPaddingTop());
+                int level=a.state.card(original[0]).level;
+                for(int distance=1;distance<pos;distance++){
+                    int forward=(int)grid.getAdapter().getItemId(pos+distance);
+                    int backward=(int)grid.getAdapter().getItemId(pos-distance);
+                    if(a.state.card(forward).level!=level){nearest[0]=forward;break;}
+                    if(a.state.card(backward).level!=level){nearest[0]=backward;break;}
+                }
+                assertNotEquals(0,nearest[0]);
+                control(a,"全部状态").performClick();
+                View hit=find(a.u.modal.getWindow().getDecorView(),"已获得");
+                while(!hit.isClickable())hit=(View)hit.getParent();
+                hit.performClick();
+            });
+            await(scene,"没有符合条件的卡牌");
+            scene.onActivity(a->control(a,"清除筛选").performClick());
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a->{
+                RecyclerView grid=albumGrid(a);
+                assertNotNull(grid.findViewHolderForItemId(original[0]));
+                assertEquals("After clearing empty result",-25,grid.findViewHolderForItemId(original[0]).itemView.getTop()-grid.getPaddingTop());
+                control(a,a.state.card(original[0]).level==4?"六级":"四级").performClick();
+            });
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a->{
+                RecyclerView grid=albumGrid(a);
+                assertNull(grid.findViewHolderForItemId(original[0]));
+                RecyclerView.ViewHolder match=grid.findViewHolderForItemId(nearest[0]);
+                assertNotNull(match);
+                assertEquals(-25,match.itemView.getTop()-grid.getPaddingTop());
+                control(a,"清除筛选").performClick();
+            });
+        }
+    }
+
+    @Test public void filteringDeepInTheAlbumPreservesCardAndOffsetAcrossRecreation(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"图鉴");
+            scene.onActivity(a->{
+                control(a,"图鉴").performClick();
+                control(a,"清除筛选").performClick();
+            });
+            await(scene,"共 5377 张");
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            scene.onActivity(a->((GridLayoutManager)albumGrid(a).getLayoutManager())
+                    .scrollToPositionWithOffset(2610,-37));
+            InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+            int[] anchor=new int[1];
+            scene.onActivity(a->{
+                RecyclerView grid=albumGrid(a);
+                GridLayoutManager layout=(GridLayoutManager)grid.getLayoutManager();
+                anchor[0]=(int)grid.getAdapter().getItemId(layout.findFirstVisibleItemPosition());
+                assertTrue(layout.findFirstVisibleItemPosition()>=2605);
+                control(a,a.state.card(anchor[0]).level==4?"四级":"六级").performClick();
+            });
+            for(int step=0;step<2;step++){
+                if(step!=0){scene.recreate();await(scene,"收藏图鉴");}
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                scene.onActivity(a->{
+                    RecyclerView grid=albumGrid(a);
+                    RecyclerView.ViewHolder item=grid.findViewHolderForItemId(anchor[0]);
+                    assertNotNull("A surviving card must remain in view",item);
+                    assertEquals(-37,item.itemView.getTop()-grid.getPaddingTop());
+                });
+            }
+            scene.onActivity(a->control(a,"清除筛选").performClick());
         }
     }
 
@@ -315,7 +493,14 @@ public final class InteractionTest {
                 CharSequence count=textStartingWith(root,"本轮剩余 ").getText();
                 after.set("本轮剩余 "+(Integer.parseInt(count.toString().split(" ")[1])-1)+" 词");
                 View action=control(a,"记住了");
+                View accent=findDescription(root,"播放英音");
+                assertNotNull(accent);
                 action.performClick();action.performClick();
+                assertTrue(a.busy);
+                int stopped=a.u.speech.session();
+                accent.performClick();
+                assertEquals("The graded card must stay silent while its score is saved",
+                        stopped,a.u.speech.session());
             });
             await(scene,after.get());
             scene.onActivity(a -> {
@@ -327,6 +512,90 @@ public final class InteractionTest {
     }
 
     @Test public void leavingDetailsRestoresFocusToTheCardThatWasOpened(){
+        checkAlbumFocus(false);
+    }
+
+    @Test public void recreatedDetailsReturnToTheFocusedAlbumCard(){
+        checkAlbumFocus(true);
+    }
+
+    private static void checkListReturn(ActivityScenario<MainActivity> scene,String key,String title){
+        await(scene,title);
+        // The profile entry and the async history page have the same title.
+        AtomicBoolean ready=new AtomicBoolean();
+        long limit=SystemClock.uptimeMillis()+6000;
+        do{
+            scene.onActivity(a->ready.set(!a.busy && a.root.findViewWithTag(key)!=null));
+            if(ready.get())break;
+            SystemClock.sleep(30);
+        }while(SystemClock.uptimeMillis()<limit);
+        scene.onActivity(a->{
+            View row=a.root.findViewWithTag(key);
+            assertNotNull(key,row);
+            assertTrue(row.requestFocusFromTouch());
+            row.performClick();
+        });
+        await(scene,"单词详情");
+        scene.recreate();
+        await(scene,"单词详情");
+        scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
+        await(scene,title);
+        InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+        scene.onActivity(a->{
+            View row=a.root.findViewWithTag(key);
+            assertNotNull(key,row);
+            assertTrue("Focus on "+key,row.isFocused());
+        });
+    }
+
+    @Test public void recreatedDetailsReturnToSummaryHistoryAndStudyWithoutMotion(){
+        requireTestProfile();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"五连抽");
+            boolean[] prior={false};
+            scene.onActivity(a->{
+                prior[0]=a.prefs.getBoolean("reduced",false);
+                a.prefs.edit().putBoolean("reduced",true).apply();a.motionPreferenceChanged();
+            });
+            try{
+                scene.onActivity(a->control(a,"五连抽").performClick());
+                await(scene,"沿虚线向右撕开");
+                scene.onActivity(a->assertTrue(findDescription(a.root,"按住卡包顶部")
+                        .performAccessibilityAction(AccessibilityNodeInfo.ACTION_CLICK,null)));
+                long[] packId={0};int[] cardId={0};
+                for(int slot=1;slot<=5;slot++){
+                    int current=slot;
+                    String label=slot==5?"本包一览":"下一张";
+                    await(scene,label);
+                    scene.onActivity(a->{
+                        assertEquals(current,a.state.active.shown);
+                        packId[0]=a.state.active.id;cardId[0]=a.state.active.ids[0];
+                        control(a,label).performClick();
+                    });
+                    await(scene,slot==5?"返回抽卡":"五连抽   "+(slot+1)+" / 5");
+                }
+                checkListReturn(scene,"row/"+cardId[0],"本包一览");
+                scene.onActivity(a->control(a,"返回抽卡").performClick());
+                scene.onActivity(a->control(a,"我的").performClick());
+                scene.onActivity(a->control(a,"抽卡记录").performClick());
+                checkListReturn(scene,"history/"+packId[0]+"/"+cardId[0],"抽卡记录");
+                scene.onActivity(a->a.back());
+                scene.onActivity(a->control(a,"我的学习列表").performClick());
+                await(scene,"我的学习列表");
+                InstrumentationRegistry.getInstrumentation().waitForIdleSync();
+                String[] enrolledKey={null};
+                scene.onActivity(a->{
+                    int first=a.state.modes.get(a.mode).keySet().iterator().next();
+                    enrolledKey[0]="row/"+first;
+                });
+                checkListReturn(scene,enrolledKey[0],"我的学习列表");
+            }finally{
+                scene.onActivity(a->{a.prefs.edit().putBoolean("reduced",prior[0]).apply();a.motionPreferenceChanged();});
+            }
+        }
+    }
+
+    private void checkAlbumFocus(boolean recreate){
         requireTestProfile();
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             collect(scene);
@@ -345,6 +614,10 @@ public final class InteractionTest {
             });
             await(scene,"单词详情");
             SystemClock.sleep(430);
+            if(recreate){
+                scene.recreate();
+                await(scene,"单词详情");
+            }
             scene.onActivity(a -> a.getOnBackPressedDispatcher().onBackPressed());
             await(scene,source.get());
             SystemClock.sleep(420);

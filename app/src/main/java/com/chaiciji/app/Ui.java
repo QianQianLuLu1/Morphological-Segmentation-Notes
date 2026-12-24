@@ -27,17 +27,19 @@ final class Ui {
     final Glass glass;
     android.app.Dialog modal;
     Haptics haptics;
+    final SpeechPlayer speech;
     View currentPage;
     Ui(Context c){this(c,null);}
     Ui(Context c,View root){
         ctx=c; density=c.getResources().getDisplayMetrics().density;glass=new Glass(c);
         haptics=new Haptics(root,glass.prefs,new Haptics.AndroidDevice(c));
+        speech=new SpeechPlayer(c);
     }
-    // Dialog actions and navigation can replace the whole page. Only signal
-    // a new page after it was actually presented, never an outgoing overlay.
+    // A changed filter can relayout a whole grid on an existing page.
+    // Schedule the cue against the result frame so layout cannot age it out.
     void pageFeedback(HapticPolicy.Cue cue){
         View page=currentPage;
-        if(page!=null && !page.isLaidOut())
+        if(page!=null && (!page.isLaidOut() || page.isLayoutRequested()))
             haptics.onFirstFrame(page,cue,()->page==currentPage);
         else haptics.fire(cue);
     }

@@ -9,6 +9,8 @@ PROJECT_FILES = [
     ".gitattributes", ".gitignore", "README.md", "settings.gradle", "build.gradle",
     "gradle.properties", "gradlew", "gradlew.bat", "app/build.gradle",
     "gradle/wrapper/gradle-wrapper.properties", "gradle/wrapper/gradle-wrapper.jar",
+    "app/src/main/assets/speech/model_quantized.onnx",
+    "app/src/main/assets/speech/bf_emma.bin", "app/src/main/assets/speech/af_heart.bin",
 ]
 ALLOWED = {
     "app/src": {".java", ".xml", ".sqlite", ".sha256", ".txt"},

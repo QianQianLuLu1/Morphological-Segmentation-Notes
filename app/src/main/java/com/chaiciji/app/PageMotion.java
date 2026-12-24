@@ -1,5 +1,6 @@
 package com.chaiciji.app;
 
+import android.os.Bundle;
 import android.view.View;
 import android.widget.FrameLayout;
 import androidx.activity.BackEventCompat;
@@ -11,7 +12,7 @@ final class PageMotion {
     private final FrameLayout host;
     final PaperFlight flight;
     private View currentSheet;
-    private Object originKey;
+    private String originKey;
     private boolean restoreFocus;
     private View outgoing, gesture;
     private int edge = 1;
@@ -21,6 +22,19 @@ final class PageMotion {
         this.u=u;
         this.host=host;
         flight=new PaperFlight(u,host);
+    }
+
+    // The source view belongs to the old window. Only its stable tag survives rotation.
+    void saveDetail(Bundle out){
+        if(currentSheet!=null && originKey!=null){
+            out.putString("detailSource",originKey);
+            out.putBoolean("detailFocus",restoreFocus);
+        }
+    }
+    void restoreDetail(Bundle in){
+        if(currentSheet==null)return;
+        originKey=in.getString("detailSource");
+        restoreFocus=in.getBoolean("detailFocus");
     }
 
     void begin(BackEventCompat event){
@@ -72,7 +86,7 @@ final class PageMotion {
             flight.connect(currentSheet,next,null,originKey,restoreFocus,animate);
         }
         currentSheet=sheet;
-        originKey=origin!=null?origin.getTag():null;
+        originKey=origin!=null?(String)origin.getTag():null;
         restoreFocus=origin!=null && origin.isFocused();
         boolean swiped=gesture!=null;
         gesture=null;

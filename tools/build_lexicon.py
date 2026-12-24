@@ -3,17 +3,42 @@ import csv,sqlite3,re,hashlib,math,unicodedata,argparse,collections,tempfile,os
 from pathlib import Path
 if __package__:
     from .words import expand
+    from . import pronunciation
 else:
     from words import expand
+    import pronunciation
 BASE=Path(__file__).resolve().parents[1]
 SRC=BASE/'tools/lexicon.tsv'
 OUT=BASE/'app/src/main/assets/cet.sqlite'
+# v1 identified a syllabus sense by its numbered source row, even for homographs.
+V1_KEYS='c60f80d80c8a023356a07bb7394d6e3b25c70dfe4c0bdc5201363271a693f03e'
 def require(ok,message):
     if not ok: raise ValueError(message)
 def norm(s):
     return re.sub(r"[\s\-’‐']+",' ',unicodedata.normalize('NFKC',s).casefold()).strip()
+def validate_clue(r):
+    lines=[re.sub(r'^(?:(?:[a-z]+\.)+|情态动词|[a-z]+(?: [a-z]+)*)\s+', '', line)
+           for line in r['meaning'].split('　')]
+    first=lines[0]
+    term=re.split('[，；（ ]',first)[0]
+    prefix=term[:min(2,len(term)//2)]
+    clue=r['clue']
+    require(clue==clue.strip() and len(clue)<=24,r['word']+' invalid clue')
+    require(re.search('[一-龥]',clue or prefix),r['word']+' missing Chinese clue')
+    if clue:
+        # The example may use a later sense. Check each complete translation, not just the first.
+        answers=[part.split('（',1)[0].strip() for line in lines for part in re.split('[，；、]',line)]
+        require(len(clue)>=3 and not any(answer and answer in clue for answer in answers)
+                and clue not in r['meaning'],
+                r['word']+' clue gives away the answer')
+
 def validate(entries,pdf=None):
     require(len(entries)==5377,'Expected 5377 printed headword rows')
+    frozen=''.join('\t'.join(r[k] for k in ('id','page','row','raw','word'))+'\n' for r in entries)
+    require(hashlib.sha256(frozen.encode()).hexdigest()==V1_KEYS,'Permanent syllabus card identities changed')
+    order=[int(r['display_order']) for r in entries]
+    require(min(order)>0 and len(set(order))==len(entries),'Duplicate or invalid display order')
+    require(all(r['active'] in ('0','1') for r in entries),'Invalid availability')
     orig=None
     if pdf:
         from read_syllabus import syllabus
@@ -31,6 +56,7 @@ def validate(entries,pdf=None):
         require(r['family']==' / '.join(family),key+' missing or misassigned derivative')
         require((r['license']=='原创') == (not r['sentence_id'] and not r['author']),key+' invalid source fields')
         require(bool(re.search('[一-龥]',r['meaning'])) and not re.search('暂无|待补|释义缺失|例句缺失|占位符|TODO',str(r)), key+' invalid definition')
+        validate_clue(r)
         require(bool(re.fullmatch('[a-zɑæɒɔəɛɜʌɪʊθðʃʒŋɡɐɚɝˈˌː ,ʤʧ]+',r['ipa'])),key+' invalid IPA '+r['ipa'])
         require(re.search(r'(?<!\w)'+re.escape(norm(key))+r'(?!\w)',norm(r['example'])),key+' usage not found in '+r['example'])
         require(re.search(r'(?<!\w)'+re.escape(key)+r'(?!\w)', r['example'], re.I),key+' missing inline highlight')
@@ -109,6 +135,7 @@ def draw_keys(entries):
 def payload(pdf=None):
     with SRC.open(encoding='utf8',newline='') as stream:
         entries=list(csv.DictReader(stream,delimiter='\t'))
+    entries.sort(key=lambda r:int(r['id']))
     validate(entries,pdf)
     rarity={r['id']:sum(j>=round(len(entries)*t) for t in (.60,.87,.97)) for j,r in enumerate(sorted(entries,key=lambda r:(score(r),int(r['id']))))}
     require(all(rarity[r['id']]==0 for r in entries if r['word'] in
@@ -118,27 +145,42 @@ def payload(pdf=None):
                 {'petrochemical','metabolism','encyclopedia','prerequisite'}),
             'Unexpected score for a specialist term')
     groups=draw_keys(entries)
-    return [(int(r['id']),r['word'],groups[r['id']],r['ipa'],r['meaning'],r['example'],int(r['level']),rarity[r['id']],r['aliases'],r['family'],r['sentence_id'],r['author'],r['license'],score(r)) for r in entries]
+    for level in ('4','6'):
+        pool={groups[r['id']] for r in entries if r['level']==level and r['active']=='1'}
+        require(len(pool)>=5,'Not enough distinct active spellings for CET-'+level)
+    return [(int(r['id']),r['word'],groups[r['id']],r['ipa'],r['meaning'],r['example'],int(r['level']),
+             rarity[r['id']],r['aliases'],r['family'],r['sentence_id'],r['author'],r['license'],score(r),
+             int(r['display_order']),int(r['active']),r['clue']) for r in entries]
 def run(verify=False,pdf=None):
     rows=payload(pdf)
+    speech=pronunciation.readings(rows)
     if not verify:
         OUT.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:
             tmp=Path(temp)/'new.db'
             c=sqlite3.connect(tmp)
             c.executescript("""PRAGMA page_size=4096;
-              PRAGMA user_version=1;
+              PRAGMA user_version=3;
               CREATE TABLE words(id INTEGER PRIMARY KEY,word TEXT NOT NULL,spell TEXT NOT NULL,
               ipa TEXT NOT NULL,meaning TEXT NOT NULL,example TEXT NOT NULL,level INTEGER NOT NULL,
               rarity INTEGER NOT NULL,aliases TEXT NOT NULL,family TEXT NOT NULL,sentence_id TEXT NOT NULL,
-              author TEXT NOT NULL,license TEXT NOT NULL,difficulty REAL NOT NULL);
+              author TEXT NOT NULL,license TEXT NOT NULL,difficulty REAL NOT NULL,
+              display_order INTEGER UNIQUE NOT NULL,active INTEGER NOT NULL CHECK(active IN(0,1)),clue TEXT NOT NULL);
+              CREATE TABLE pronunciation(
+                card INTEGER NOT NULL REFERENCES words(id), reading INTEGER NOT NULL,
+                label TEXT NOT NULL, is_primary INTEGER NOT NULL CHECK(is_primary IN (0,1)),
+                uk_ipa TEXT NOT NULL, us_ipa TEXT NOT NULL, uk_tokens BLOB NOT NULL, us_tokens BLOB NOT NULL,
+                PRIMARY KEY(card,reading)) WITHOUT ROWID;
             """)
-            c.executemany("INSERT INTO words VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",rows)
+            c.executemany("INSERT INTO words VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",rows)
+            c.executemany("INSERT INTO pronunciation VALUES(?,?,?,?,?,?,?,?)",speech)
             c.commit()
             c.close()
             os.replace(tmp,OUT)
     db=sqlite3.connect(OUT.resolve().as_uri()+'?mode=ro',uri=True)
     require(db.execute('PRAGMA integrity_check').fetchone()[0]=='ok','broken database')
+    require(db.execute('PRAGMA user_version').fetchone()[0]==3,'Expected v3 lexicon')
+    require(db.execute('SELECT * FROM pronunciation ORDER BY card,reading').fetchall()==speech,'pronunciation data differs')
     require(db.execute('SELECT * FROM words ORDER BY id').fetchall()==rows,'assets and sources differ')
     stats=db.execute('select rarity,count(*),sum(level=4),sum(level=6),round(avg(difficulty),2) from words group by rarity order by rarity').fetchall()
     require(len(stats)==4 and all(b[4]>a[4] and b[3]/b[1]>a[3]/a[1]
@@ -148,6 +190,8 @@ def run(verify=False,pdf=None):
     if not verify: OUT.with_suffix('.sha256').write_bytes((digest+'\n').encode())
     require(OUT.with_suffix('.sha256').read_text().strip()==digest,'checksum mismatch')
     print('Validated all rows and %s unique sentences. SHA-256 %s'%(len(rows),digest))
+    print('Active cards:',sum(r[-2] for r in rows),'Context clues:',sum(bool(r[-1]) for r in rows))
+    print('Readings:',len(speech),'UK and US pronunciations:',len(speech)*2)
     print('Rarity, count, CET4, CET6, mean score:',stats)
 if __name__=='__main__':
     args=argparse.ArgumentParser()

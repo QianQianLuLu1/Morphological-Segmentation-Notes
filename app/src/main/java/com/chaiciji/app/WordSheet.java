@@ -22,7 +22,8 @@ final class WordSheet extends LinearLayout {
     private final ScrollView scroller;
     private final Motion.Slot phonetics,definition;
     private final LinearLayout example,notes,attribution;
-    private boolean soundShown;
+    private boolean soundShown,presented;
+    private PronunciationPanel sounds;
     private LinearLayout foot;
     boolean answered,hint;
     WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer){
@@ -41,12 +42,15 @@ final class WordSheet extends LinearLayout {
         LinearLayout head=u.row();
         u.pad(head,14,0);
         boolean compact=u.compact();u.add(paper,head,MATCH,compact?42:51);
-        u.add(head,u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]),WRAP,28);
+        TextView rarity=u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]);
+        u.pad(rarity,8,2);rarity.setMinHeight(u.dp(28));
+        u.add(head,rarity,WRAP,WRAP);
         u.gap(head,8);
-        u.add(head,u.txt("CET-"+w.level,13,SUB,true),WRAP,WRAP);
-        u.grow(head);
-        TextView sn=u.txt("NO. "+w.number(),12,SUB,true);sn.setTypeface(MONO);
-        u.add(head,sn,WRAP,WRAP);
+        u.add(head,u.fitStart("CET-"+w.level,9,13,SUB,true),0,MATCH,1);
+        u.gap(head,6);
+        TextView sn=u.fit("NO. "+w.number(),8,12,SUB,true);
+        sn.setTypeface(MONO);sn.setGravity(END|CENTER_VERTICAL);
+        u.add(head,sn,0,MATCH,1.55f);
         body=u.col();
         u.pad(body,compact?14:19,0);
         scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
@@ -57,7 +61,7 @@ final class WordSheet extends LinearLayout {
         title.setLetterSpacing(-.025f);
         u.add(body,title,MATCH,compact?44:58);
         phonetics=u.add(body,new Motion.Slot(u),MATCH,WRAP);
-        u.gap(body,compact?9:20);
+        u.gap(body,compact?9:13);
         View cut=new View(getContext()){
             final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c){
@@ -79,6 +83,11 @@ final class WordSheet extends LinearLayout {
         }
         render();
     }
+    void present(boolean fresh){
+        if(presented)return;
+        presented=true;
+        if(sounds!=null)sounds.ready(fresh);
+    }
     boolean showHint(){
         if(mode!=2 || answered || hint)return false;
         hint=true;render();return true;
@@ -96,23 +105,46 @@ final class WordSheet extends LinearLayout {
         // Never construct an answer, even offscreen, until it has been requested.
         if(!soundShown){
             soundShown=mode!=2 || answered || hint;
-            phonetics.show(soundShown?u.mid("/"+w.ipa+"/",17,TEAL,false):
-                    u.mid("回想它的读音和含义",14,SUB,false),WRAP,0,4);
-        }
+            if(!soundShown)phonetics.show(u.mid("回想它的读音和含义",14,SUB,false),WRAP,0,4);
+            else if(w.readings.isEmpty())phonetics.show(u.mid("/"+w.ipa+"/",17,TEAL,false),WRAP,0,4);
+            else{
+                sounds=new PronunciationPanel(u,w,answered);
+                phonetics.show(sounds,WRAP,0,4);
+                if(presented)sounds.ready(true);
+            }
+        }else if(answered && sounds!=null)sounds.describe(true);
         Motion.follow(u,example);Motion.follow(u,attribution);
         if(answered) {
             TextView def=u.txt(w.meaning.replace('　','\n'),17,INK,true);def.setLineSpacing(u.dp(4),1.06f);
             definition.show(def,WRAP,0,6);
+        } else if(mode==1 && !w.clue.isEmpty()){
+            LinearLayout hintBox=u.col(),label=u.row();
+            TextView tag=u.chip("语境提示",AQUA,TEAL);
+            u.pad(tag,8,3);tag.setMinHeight(u.dp(26));
+            u.add(label,tag,WRAP,WRAP);u.gap(label,8);
+            // The example can use a later sense. Only expose grammatical labels.
+            java.util.Set<String> tags=new java.util.LinkedHashSet<>();
+            Matcher parts=PARTS.matcher(w.meaning);
+            while(parts.find())tags.add(parts.group(1));
+            TextView grammar=u.txt(String.join(" / ",tags),13,SUB,true);
+            boolean large=getResources().getConfiguration().fontScale>1.4f;
+            if(large)u.grow(label);
+            else{u.add(label,grammar,0,WRAP,1);u.gap(label,6);}
+            TextView mask=u.txt("▰ ▰ ▰",12,SUB,true);
+            mask.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+            u.add(label,mask,WRAP,WRAP);
+            u.add(hintBox,label,MATCH,WRAP);u.gap(hintBox,8);
+            TextView clue=u.txt(w.intermediateHint(),17,INK,true);
+            clue.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
+            u.add(hintBox,clue,MATCH,WRAP);
+            if(large){u.gap(hintBox,6);u.add(hintBox,grammar,MATCH,WRAP);}
+            definition.show(hintBox,WRAP,0,5);
         } else if(mode==1) {
-            String line=w.meaning.split("　",2)[0];
-            String pos=pos(line);
-            String visible=line.substring(Math.min(pos.length(),line.length())).trim().split("[，；（ ]")[0];
-            int show=visible.length()<2?0:Math.min(2,visible.length()/2);
-            String clue=pos+"  "+visible.substring(0,show)+"  ▰ ▰ ▰";
+            String clue=w.partOfSpeech()+"  "+w.intermediateHint()+"  ▰ ▰ ▰";
             definition.show(u.txt(clue,17,INK,true),WRAP,0,5);
         } else {
             LinearLayout clue=u.col();u.gap(clue,9);
-            u.add(clue,u.mid(hint?"词性提示   "+pos(w.meaning):"先试着用中文解释这个词",16,INK,true),MATCH,WRAP);
+            u.add(clue,u.mid(hint?"词性提示   "+w.partOfSpeech():"先试着用中文解释这个词",16,INK,true),MATCH,WRAP);
             if(!hint){
                 u.gap(clue,14);
                 u.add(clue,u.button("给我提示",SOFT[w.tier],INK,()->{
@@ -152,11 +184,7 @@ final class WordSheet extends LinearLayout {
                 if(isAttachedToWindow())Motion.enter(u,attribution,0,5,Motion.SWAP,68);
         }
     }
-    private String pos(String def){
-        if(def.startsWith("情态"))return "情态动词";
-        int end=def.indexOf('.');
-        return end<0?"":def.substring(0,end+1);
-    }
+    private static final Pattern PARTS=Pattern.compile("(?:^|　)((?:[a-z]+\\.)+|情态动词)");
     private void field(LinearLayout content,String name,String value){
         u.gap(content,12); u.add(content,u.txt(name+"   "+value,14,SUB,false),MATCH,WRAP);
     }

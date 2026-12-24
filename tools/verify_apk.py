@@ -4,6 +4,7 @@ from hashlib import sha256
 from pathlib import Path
 import os
 import re
+import struct
 import subprocess
 import zipfile
 
@@ -11,11 +12,51 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "app/src/main/assets"
 PACKAGE = "com.chaiciji.app"
 TOOLS = "35.0.1"
+# Historical APKs are immutable. Verify their shipped bytes independently of the new assets.
+V1_ASSETS = {
+    "cet.sqlite": "89fee2686b909555a265d2b773ae0dd656ec54f5b1bc9befb4f106c3705c31eb",
+    "cet.sha256": "61c063f9e46b6ac7312b20dc6c9e99943e5c308fd387092e84f67dd9e5d8e516",
+    "credits.txt": "f9b4e613d821debfc3bc8707e0cc7c4a50d41906398908f2d31d01a9370619c0",
+}
+V101_ASSETS = {
+    "cet.sqlite": "53c2aef87a8b67fa72b63a3847644c94dd1ca6b9db4809baa1a89b08ba807474",
+    "cet.sha256": "d20cde4f80e037f25ef3cbce3d446ddbccb13a1b74e11a4f3916bf7ad7b83354",
+    "credits.txt": "866bbd5da3014b52899b81097bea2820d3b2fb6cf4c099aff0fac052815525fc",
+}
+LEGAL_TEXTS = {
+    "Creative Commons Legal Code\n\nCC0 1.0 Universal": "6d489af6292662d9e36d34ce49423784984a5f6e41d7b58f49b01264df59fa03",
+    "Paternité - 2.0": "4d4b1942075e20c8d74ea44916a1b0edf065be02a206a2d232679297222fda8b",
+}
 
 
 def require(condition, error):
     if not condition:
         raise ValueError(error)
+
+
+def verify_speech(z):
+    manifest = Path(__file__).with_name("speech_assets.txt").read_text(encoding="utf8")
+    expected = {name: digest for line in manifest.splitlines() if line and not line.startswith("#")
+                for digest, name in [line.split()]}
+    actual = {name for name in z.namelist() if name.endswith(".so") or name.startswith("assets/speech/")}
+    require(actual == expected.keys(), f"Unexpected speech assets or ABIs: {actual ^ expected.keys()}")
+    require(not any(n.lower().endswith((".mp3", ".wav", ".ogg")) for n in z.namelist()),
+            "Unexpected packaged audio")
+    for name, digest in expected.items():
+        data = z.read(name)
+        require(sha256(data).hexdigest() == digest, "Changed engine or voice: " + name)
+        if name.endswith((".onnx", ".bin")):
+            require(z.getinfo(name).compress_type == zipfile.ZIP_STORED, "Asset not mappable: " + name)
+        if name.endswith(".so"):
+            # zipalign covers the archive, not the ELF program headers loaded after extraction.
+            wide = data[4] == 2
+            offset = struct.unpack_from("<Q" if wide else "<I", data, 32 if wide else 28)[0]
+            size, count = struct.unpack_from("<HH", data, 54 if wide else 42)
+            headers = [struct.unpack_from("<IIQQQQQQ" if wide else "<IIIIIIII", data, offset+i*size)
+                       for i in range(count)]
+            align = [h[-1] for h in headers if h[0] == 1]
+            require(align and min(align) >= 16384, "ELF alignment below 16 KiB: " + name)
+    print("Offline Kokoro model, 2 voices, notices and 4 Android ABIs verified")
 
 
 def verify(apk, sdk, expected, debug=False):
@@ -44,14 +85,30 @@ def verify(apk, sdk, expected, debug=False):
                    "targetSdkVersion:'35'", "launchable-activity: name='" + PACKAGE + ".MainActivity'"]:
         require(marker in badging, "Missing " + marker)
     require(("application-debuggable" in badging) == debug, "Debuggable flag does not match the requested build")
+    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0"), 1)
+                    if f"versionCode='{i}' versionName='{v}'" in badging), None)
+    require(version, "Unexpected app version")
+    historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS}.get(version)
     with zipfile.ZipFile(apk) as z:
+        require(len(set(z.namelist())) == len(z.namelist()), "Duplicate APK entry")
         require(z.testzip() is None, "APK ZIP CRC failure")
-        for name in ["cet.sqlite", "cet.sha256", "credits.txt"]:
-            require(z.read("assets/" + name) == (ASSETS/name).read_bytes(),
-                    "Mismatched APK asset: " + name)
+        for name in V1_ASSETS:
+            content = z.read("assets/" + name)
+            valid = sha256(content).hexdigest() == historical[name] if historical else content == (ASSETS/name).read_bytes()
+            require(valid, "Mismatched APK asset: " + name)
+        if version != "1.0.0":
+            credits = z.read("assets/credits.txt").decode("utf8")
+            for header, legal_hash in LEGAL_TEXTS.items():
+                start = credits.index(header)
+                section = credits[start:].split("\n\n\nCC BY 2.0 FR ·", 1)[0].strip()
+                require(sha256(section.encode()).hexdigest() == legal_hash, "Incomplete legal text: " + header)
         require(sha256(z.read("assets/cet.sqlite")).hexdigest() ==
                 z.read("assets/cet.sha256").decode("ascii").strip(), "Bad embedded lexicon digest")
-        require(not any(s.endswith(".so") for s in z.namelist()), "Unexpected native dependency")
+        if historical:
+            require(not any(s.endswith(".so") for s in z.namelist()), "Unexpected native dependency")
+        else:
+            verify_speech(z)
+    print("Version", version)
     print("Permissions", *sorted(used))
     print("Signer certificate SHA-256", digest[1])
     print("APK SHA-256", sha256(apk.read_bytes()).hexdigest())

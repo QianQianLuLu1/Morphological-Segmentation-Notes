@@ -9,9 +9,28 @@ import static com.chaiciji.app.Rules.*;
 import static com.chaiciji.app.Store.*;
 
 public class StoreTest {
+    @Test public void speechIsLoadedByPermanentCardAndReading() throws Exception {
+        Catalog catalog=readLibrary(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        int count=0;
+        for(Card card:catalog.cards){
+            assertEquals(1,card.readings.stream().filter(r->r.primary).count());
+            for(Reading r:card.readings){
+                assertTrue(r.ukTokens.length>0 && r.usTokens.length>0);
+                count++;
+            }
+        }
+        assertEquals(5515,count);
+        assertEquals("eɪ",catalog.byId[1].primaryReading().ukIpa);
+        assertEquals("liːd",catalog.byId[2778].primaryReading().ukIpa);
+        assertEquals("lɛd",catalog.byId[2779].primaryReading().usIpa);
+        assertEquals("动词",catalog.byId[3914].readings.get(1).label);
+        assertEquals("waɪnd",catalog.byId[5298].primaryReading().ukIpa);
+    }
+
     @Test public void actualPoolDrawsAndRestoresAfterClosingDatabase() throws Exception {
         Context c=InstrumentationRegistry.getInstrumentation().getTargetContext();
-        Card[] cards=readLibrary(c);
+        Catalog catalog=readLibrary(c);
+        Card[] cards=catalog.cards;
         assertEquals(5377,cards.length);
         Random rand=new Random(9);
         int[] owned=new int[cards.length+1];
@@ -19,7 +38,7 @@ public class StoreTest {
             int scope=i%3;
             Set<String> spell=new HashSet<>();
             for(int id:draw(cards,owned,scope,5,rand)){
-                Card card=cards[id-1];
+                Card card=catalog.byId[id];
                 assertTrue(spell.add(card.spell));
                 assertTrue(scope==0 || card.level==LEVELS[scope]);
                 owned[id]++;
@@ -29,7 +48,7 @@ public class StoreTest {
         try {
             int[] ids;
             long pack;
-            try(Local db=new Local(c,cards,file)){
+            try(Local db=new Local(c,catalog,file)){
                 db.open(2,5,0);
                 State first=db.state();
                 assertEquals(1,first.owned);
@@ -46,7 +65,7 @@ public class StoreTest {
                 db.grade(1,p,2,200);
                 db.add(ids[0],1);
             }
-            try(Local db=new Local(c,cards,file)){
+            try(Local db=new Local(c,catalog,file)){
                 State s=db.state();
                 assertEquals(1,s.packCount);
                 assertArrayEquals(ids,s.active.ids);
@@ -74,14 +93,15 @@ public class StoreTest {
     // subsequent repeats through the same transactions as a user's next pack.
     @Test public void fullAlbumPreservesScheduledReviewsAndHistoryAcrossRestart() throws Exception {
         Context context = InstrumentationRegistry.getInstrumentation().getTargetContext();
-        Card[] cards = readLibrary(context);
+        Catalog catalog=readLibrary(context);
+        Card[] cards = catalog.cards;
         int collected = cards.length - 3;
         String file = "qa-full-" + UUID.randomUUID() + ".db";
         long now = 1_000_000_000L;
         int[] pack;
         long packId;
         try {
-            try (Local store = new Local(context, cards, file)) {
+            try (Local store = new Local(context, catalog, file)) {
                 android.database.sqlite.SQLiteDatabase sql = store.getWritableDatabase();
                 sql.beginTransaction();
                 try {
@@ -105,13 +125,13 @@ public class StoreTest {
                 packId = current.id;
                 Set<String> spellings = new HashSet<>();
                 for (int i = 0; i < 5; i++) {
-                    assertTrue(spellings.add(cards[pack[i]-1].spell));
+                    assertTrue(spellings.add(catalog.byId[pack[i]].spell));
                     assertEquals(i < 3, pack[i] > collected);
                 }
                 for (int shown = 1; shown <= 3; shown++) store.advance(packId, shown, 1);
                 assertEquals(cards.length, store.state().owned);
             }
-            try (Local store = new Local(context, cards, file)) {
+            try (Local store = new Local(context, catalog, file)) {
                 State before = store.state();
                 assertEquals(4, before.active.shown);
                 assertEquals(packId, before.active.id);
@@ -125,7 +145,7 @@ public class StoreTest {
                 Pack repeats = store.state().active;
                 for (int shown = 1; shown <= 5; shown++) store.advance(repeats.id, shown, 1);
             }
-            try (Local store = new Local(context, cards, file)) {
+            try (Local store = new Local(context, catalog, file)) {
                 State finalState = store.state();
                 assertNull(finalState.active);
                 assertEquals(cards.length, finalState.owned);

@@ -1,0 +1,127 @@
+"""Run with python -B tools/test_build_lexicon.py. All changes stay in a temporary directory."""
+import csv
+import sqlite3
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+
+if __package__:
+    from . import build_lexicon as builder
+else:
+    import build_lexicon as builder
+
+
+class LexiconTest(unittest.TestCase):
+    def setUp(self):
+        with builder.SRC.open(encoding="utf8", newline="") as stream:
+            self.rows = list(csv.DictReader(stream, delimiter="\t"))
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        folder = Path(self.temp.name)
+        self.enterContext(patch.multiple(builder, SRC=folder / "words.tsv", OUT=folder / "cet.sqlite"))
+
+    def build(self):
+        with builder.SRC.open("w", encoding="utf8", newline="") as stream:
+            writer = csv.DictWriter(stream, fieldnames=self.rows[0], delimiter="\t")
+            writer.writeheader()
+            writer.writerows(self.rows)
+        builder.run()
+
+    def test_clue_cannot_quote_another_translation(self):
+        row = next(r for r in self.rows if r["word"] == "dream" and r["clue"])
+        row["clue"] = "希望能实现的愿望"
+        with self.assertRaisesRegex(ValueError, "clue gives away the answer"):
+            self.build()
+
+    def test_spoken_readings_follow_permanent_senses_and_cover_every_headword(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            self.assertEqual((5377, 5515, 5377), db.execute(
+                "SELECT count(distinct card),count(*),sum(is_primary) FROM pronunciation").fetchone())
+            self.assertEqual([("liːd", "lid"), ("led", "lɛd")], db.execute(
+                "SELECT uk_ipa,us_ipa FROM pronunciation WHERE card IN (2778,2779) ORDER BY card").fetchall())
+            self.assertEqual([("名词", "ˈrɛkərd"), ("动词", "rɪˈkɔrd")], db.execute(
+                "SELECT label,us_ipa FROM pronunciation WHERE card=3914 ORDER BY reading").fetchall())
+            self.assertEqual([("动词", "prɪˈzent"), ("名词", "ˈprezənt")], db.execute(
+                "SELECT label,uk_ipa FROM pronunciation WHERE card=3717 ORDER BY reading").fetchall())
+            self.assertEqual([("动词", "soʊ"), ("名词", "saʊ")], db.execute(
+                "SELECT label,us_ipa FROM pronunciation WHERE card=4453 ORDER BY reading").fetchall())
+            self.assertEqual(("eɪ",), db.execute(
+                "SELECT us_ipa FROM pronunciation WHERE card=1 AND is_primary=1").fetchone())
+            self.assertEqual(0, db.execute(
+                "SELECT count(*) FROM pronunciation WHERE min(length(uk_tokens),length(us_tokens))=0").fetchone()[0])
+
+    def test_missing_short_definition_clue_is_rejected(self):
+        self.rows[0]["clue"] = ""
+        with self.assertRaisesRegex(ValueError, "missing Chinese clue"):
+            self.build()
+
+    def test_isolated_pronunciation_hints_preserve_all_phones_and_distinguish_short_words(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            def forms(card):
+                return [(uk.hex(), us.hex()) for uk, us in db.execute(
+                    "SELECT uk_tokens,us_tokens FROM pronunciation WHERE card=? ORDER BY reading", (card,))]
+            self.assertEqual([('53','53'),('9c1804','9c1804')], forms(1))  # a
+            self.assertEqual([('9c185204100a','9c185204100a')], forms(104))  # age
+            self.assertEqual([('9c534004','9c534004'),('9c47400a','9c8a4004')], forms(3304))  # of
+            self.assertEqual(forms(1860), forms(2444))  # eye, I
+            self.assertEqual(0, db.execute(
+                "SELECT count(*) FROM pronunciation a JOIN pronunciation b "
+                "ON a.card=b.card AND a.reading<b.reading "
+                "WHERE a.uk_tokens=b.uk_tokens OR a.us_tokens=b.us_tokens").fetchone()[0])
+
+    def test_bad_audio_inputs_are_rejected_before_writing_the_lexicon(self):
+        src = builder.pronunciation.SOURCE
+        with src.open(encoding='utf8', newline='') as f:
+            rows = list(csv.DictReader(f, delimiter='\t'))
+        path = builder.OUT.with_name('speech.tsv')
+        with patch.object(builder.pronunciation, 'SOURCE', path):
+            for changes in [dict(uk_phones=''), dict(uk_phones='???'), dict(us_phones='ˈA'),
+                            dict(uk_ipa='x'), dict(is_primary='1'), dict(label='')]:
+                with self.subTest(changes=changes):
+                    with path.open('w', encoding='utf8', newline='') as f:
+                        writer = csv.DictWriter(f, fieldnames=rows[0].keys(), delimiter='\t')
+                        writer.writeheader()
+                        writer.writerow({**rows[0], **changes})
+                        writer.writerows(rows[1:])
+                    with self.assertRaisesRegex(ValueError, 'pronunciation'):
+                        self.build()
+                    self.assertFalse(builder.OUT.exists())
+
+    def test_permanent_numbers_cannot_be_exchanged(self):
+        self.rows[0]["id"], self.rows[1]["id"] = self.rows[1]["id"], self.rows[0]["id"]
+        with self.assertRaisesRegex(ValueError, "identities changed"):
+            self.build()
+
+    def test_duplicate_display_order_is_rejected(self):
+        self.rows[0]["display_order"] = self.rows[1]["display_order"]
+        with self.assertRaisesRegex(ValueError, "display order"):
+            self.build()
+
+    def test_each_course_needs_five_distinct_available_spellings(self):
+        for row in self.rows:
+            if row["level"] == "6":
+                row["active"] = "0"
+        with self.assertRaisesRegex(ValueError, "Not enough distinct active spellings for CET-6"):
+            self.build()
+
+    def test_reorder_and_withdrawal_keep_full_numbered_rows(self):
+        first, last = self.rows[0], self.rows[-1]
+        first["display_order"], last["display_order"] = last["display_order"], first["display_order"]
+        first["active"] = "0"
+        self.rows.reverse()
+        self.build()
+        builder.run(verify=True)
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            self.assertEqual((5377, "zoom"), db.execute(
+                "SELECT id,word FROM words WHERE active=1 ORDER BY display_order LIMIT 1").fetchone())
+            self.assertEqual(("a", 0, first["meaning"], first["clue"]), db.execute(
+                "SELECT word,active,meaning,clue FROM words WHERE id=1").fetchone())
+            self.assertEqual((5377, 5376), db.execute("SELECT count(*),sum(active) FROM words").fetchone())
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)

@@ -1,6 +1,6 @@
 # 拆词记 · 交互动效实现与验证
 
-当前版本沿用首张卡的出袋动画，将[震动反馈](HAPTICS.md)同步到离袋、翻面及揭晓时刻。[帧时间对比](PERFORMANCE.md)和[设备测试](TESTS.md)记录本次验证。第二、三节保留一期调试包 `790c…` 的历史截图与测量。
+1.0.1 沿用首张卡的出袋动画和[震动反馈](HAPTICS.md)。新增图鉴筛选定位、详情来源和焦点恢复。见[帧时间对比](PERFORMANCE.md)和[设备测试](TESTS.md)。文中旧调试包的截图与测量保留原版本信息。
 
 ## 一、当前实现
 
@@ -46,6 +46,7 @@
 - [PageMotion](../app/src/main/java/com/chaiciji/app/PageMotion.java) 负责标签切换、二级页打开/关闭、详情展开、翻面及同主题卡包切换。真实的新页面立即加入视图树并接收输入；旧页面只作为短期绘制层保留，在退场完成后移除。
 - 接入系统预测式返回回调。系统提供手势进度时，当前页面随进度缩放、轻微平移、纵向随手指偏移并变淡；取消时回弹到原位，完成时执行原返回动作。屏幕左右边缘均可触发，方向由手势边缘决定。
 - 打开已获得卡片时，[PaperFlight](../app/src/main/java/com/chaiciji/app/PaperFlight.java) 把详情与原卡片位置连接起来；关闭详情时收回原位置并恢复焦点。普通标签与二级页使用透明度、短位移和纸张色过渡，快速反向切换时只保留当前可见的旧页面，避免多层叠加。
+- 1.0.1 在 Activity 重建前保存来源标识、原焦点状态和窗口尺寸。从图鉴、学习列表、抽卡记录或本包一览返回时按原标识找到视图。屏幕尺寸变化时先定位当前卡，历史记录按包和包内位置定位。原控件曾持有焦点时恢复焦点，减少动态效果时同样有效。
 - 当前过渡时长常量为：按下 78 ms、松开 196 ms、短反馈 165 ms、替换 212 ms、标签 252 ms、页面 288 ms、纸张 345 ms。退出动画约 128–150 ms；这些数值位于 `Motion` 和 `PageMotion` 中。
 
 ### 拆包、卡牌与列表反馈
@@ -54,13 +55,14 @@
 - [CardTurn](../app/src/main/java/com/chaiciji/app/CardTurn.java) 按绝对时间采样翻面轨迹，不依赖逐帧累加。首张时长为 `896 + 稀有度 × 28` ms，后续卡片为 `716 + 稀有度 × 26` ms；轨迹包含升起、缩放、Y 轴翻转、回弹和正面停稳。
 - `Motion.FoilSweep` 在卡面翻转中段绘制沿卡面移动的斜向反光；`Motion.Deck` 在五连抽未揭开时绘制至多两层错位牌堆边缘。首张牌仍复用拆包阶段的碎片和光效。
 - [Screens](../app/src/main/java/com/chaiciji/app/Screens.java) 的图鉴筛选、学习评分和详情加入模式使用就地更新、焦点保持与位移动画；「我的」页的收集进度使用 `CollectionMeter` 渐进填充。评分和筛选只替换变化的内容，保留列表位置和标题。
+- 图鉴记录第一张可见卡的永久卡号及其距离内容顶边的像素偏移。重筛选后，先按已得优先排列所有在架卡，再在筛选结果中取与原位置距离最短的一张，距离相同时选后方。空结果保留上次有效位置。列表只对新旧可见区域及相邻卡做差异比较，其他部分按区间刷新。靠近末尾时由网格布局补齐可视区域。
 - 无障碍方面，答案揭晓前不把隐藏释义放入文本或无障碍树；翻面动画期间场景不向无障碍服务暴露临时层；过渡中的退场页不接收输入和焦点。
 
 ### 减少动态效果与测试边界
 
 打开「我的 → 偏好设置 → 减少动态效果」，或把系统动画时长设为零后，页面过渡、返回手势缩放、粒子、翻面、点触光晕和填充动画会停止或直接落到终态，但撕包、提示、查看答案、评分、返回和焦点恢复仍可执行。震动由独立开关控制。
 
-当前源码的自动化用例盘点：
+1.0.1 的自动化用例数见下表。
 
 | 测试类 | 类型 | 用例数 |
 | --- | --- | ---: |
@@ -68,11 +70,13 @@
 | [CardTurnTest](../app/src/test/java/com/chaiciji/app/CardTurnTest.java) | JVM | 2 |
 | [HapticPolicyTest](../app/src/test/java/com/chaiciji/app/HapticPolicyTest.java) | JVM | 8 |
 | [StoreTest](../app/src/androidTest/java/com/chaiciji/app/StoreTest.java) | Android 设备 | 2 |
-| [ViewTest](../app/src/androidTest/java/com/chaiciji/app/ViewTest.java) | Android 设备 | 8 |
-| [InteractionTest](../app/src/androidTest/java/com/chaiciji/app/InteractionTest.java) | Android 设备 | 12 |
-| [HapticTest](../app/src/androidTest/java/com/chaiciji/app/HapticTest.java) | Android 设备 | 11 |
+| [ViewTest](../app/src/androidTest/java/com/chaiciji/app/ViewTest.java) | Android 设备 | 11 |
+| [InteractionTest](../app/src/androidTest/java/com/chaiciji/app/InteractionTest.java) | Android 设备 | 18 |
+| [HapticTest](../app/src/androidTest/java/com/chaiciji/app/HapticTest.java) | Android 设备 | 13 |
+| [MigrationTest](../app/src/androidTest/java/com/chaiciji/app/MigrationTest.java) | Android 设备 | 4 |
+| [词库变更测试](../tools/test_build_lexicon.py) | Python | 6 |
 
-本次帧时间采样覆盖单抽、五连抽首张和第 2–5 张翻面。返回手势及图鉴等其他页面的历史测量单独保留。
+本次帧时间采样覆盖单抽、五连抽首张、第 2–5 张翻面及三次图鉴滑动。返回手势与其他页面的历史测量单独保留。
 
 ---
 

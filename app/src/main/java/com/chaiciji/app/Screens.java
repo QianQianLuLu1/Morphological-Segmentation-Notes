@@ -13,6 +13,8 @@ import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.*;
 import static android.view.Gravity.CENTER;
+import static android.view.Gravity.CENTER_VERTICAL;
+import static android.view.Gravity.END;
 import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.Store.*;
 import static com.chaiciji.app.Rules.*;
@@ -24,7 +26,7 @@ final class Screens {
     private TextView dueCount,studyCount,reviewText,upcoming;
     private float lastCollection;
     private RecyclerView album;
-    private android.os.Parcelable albumPosition;
+    private int albumAnchor,albumOffset;
     private RecyclerView list;
     private ScrollView reading;
     private android.os.Bundle listPositions=new android.os.Bundle();
@@ -34,6 +36,7 @@ final class Screens {
     private Pack lastPack;
     private int detailsId;
     private String detailsOrigin;
+    private android.os.Bundle detailLocation;
     void pageChanged(){
         saveReading();
         reading=null;
@@ -41,13 +44,13 @@ final class Screens {
             saveListPosition();list=null;
         }
         if(album!=null && album.isAttachedToWindow()){
-            albumPosition=album.getLayoutManager().onSaveInstanceState();
+            saveAlbumPosition();
             album=null;
         }
         if(dueCount!=null && dueCount.isAttachedToWindow()){
             dueCount=studyCount=reviewText=upcoming=null;
         }
-        route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;
+        route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;detailLocation=null;
     }
     void save(android.os.Bundle out){
         saveReading();
@@ -59,16 +62,19 @@ final class Screens {
             out.putBoolean("hint",currentSheet.hint);
         }
         if(lastPack!=null)out.putIntArray("lastPack",lastPack.ids);
-        if(detailsId!=0){out.putInt("details",detailsId);out.putString("detailsFrom",detailsOrigin);}
-        if(album!=null && album.isAttachedToWindow()){
-            albumPosition=album.getLayoutManager().onSaveInstanceState();
+        if(detailsId!=0){
+            out.putInt("details",detailsId);out.putString("detailsFrom",detailsOrigin);
+            out.putBundle("detailLocation",detailLocation);
         }
-        if(albumPosition!=null)out.putParcelable("gallery",albumPosition);
+        saveAlbumPosition();
+        out.putInt("albumAnchor",albumAnchor);
+        out.putInt("albumOffset",albumOffset);
     }
     boolean restore(android.os.Bundle bundle,int tab){
         a.tab=tab;
         if(bundle.getBundle("listPositions")!=null)listPositions=bundle.getBundle("listPositions");
-        albumPosition=bundle.getParcelable("gallery");
+        albumAnchor=bundle.getInt("albumAnchor");
+        albumOffset=bundle.getInt("albumOffset");
         int[] ids=bundle.getIntArray("lastPack");
         Pack pack=ids==null?null:new Pack(0,0,0,ids.length,ids.length,ids);
         String route=bundle.getString("route","");
@@ -78,16 +84,18 @@ final class Screens {
             case "enrolled":enrolled();break;
             case "history":history(false);break;
             case "credits":credits();break;
+            case "speechCredits":speechCredits();break;
             case "summary":if(pack==null)return false;summary(pack);break;
             case "detail":
                 int id=bundle.getInt("details");
-                if(id<=0||id>a.state.cards.length||a.state.copies[id]==0)return false;
+                if(id<=0||id>=a.state.copies.length||a.state.copies[id]==0)return false;
                 String from=bundle.getString("detailsFrom","album");
                 Runnable back=this::album;
                 if("summary".equals(from)&&pack!=null)back=()->summary(pack);
                 if("enrolled".equals(from))back=this::enrolled;
                 if("history".equals(from))back=()->history(false);
-                detail(a.state.card(id),back,from,pack);break;
+                detail(a.state.card(id),back,from,pack);
+                detailLocation=bundle.getBundle("detailLocation");break;
             default:return false;
         }
         return true;
@@ -119,7 +127,8 @@ final class Screens {
         u.add(row,u.txt(text,16,INK,true),0,WRAP,1);
         TextView value=null;
         if(!tail.isEmpty()){value=u.add(row,u.txt(tail,13,SUB,false),WRAP,WRAP);u.gap(row,9);}
-        u.add(row,u.icon(RIGHT,SUB),16,16);u.click(row,tap);u.add(parent,row,MATCH,55);
+        row.setMinimumHeight(u.dp(55));
+        u.add(row,u.icon(RIGHT,SUB),16,16);u.click(row,tap);u.add(parent,row,MATCH,WRAP);
         return value;
     }
 
@@ -129,9 +138,10 @@ final class Screens {
         u.add(view,a.bar("学习",false,u.tool(INFO,"复习规则",this::rules)),MATCH,shortPage?60:68);
         body.setPadding(u.dp(20),u.dp(4),u.dp(20),u.dp(28));
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
-        TextView note=u.txt("",14,SUB,false),totals=u.fitStart("",9,14,SUB,false);
+        TextView note=u.fitStart("",7,14,SUB,false),totals=u.txt("",14,SUB,false);
         LinearLayout stats=panel(WHITE);
-        u.add(stats,totals,MATCH,25);u.gap(stats,10);line(stats);
+        totals.setMinHeight(u.dp(25));
+        u.add(stats,totals,MATCH,WRAP);u.gap(stats,10);line(stats);
         TextView size=entry(stats,STACK,"我的学习列表","0 词",this::openEnrolled);
         line(stats);
         entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;saveFilters();a.openTab(2);});
@@ -144,18 +154,20 @@ final class Screens {
         if(shortPage)u.pad(card,16,10);
         LinearLayout top=u.row();
         u.add(top,u.icon(CLOCK,MINT),22,22);u.gap(top,8);
-        u.add(top,u.txt("到期复习",17,WHITE,true),0,WRAP,1);
+        u.add(top,u.fitStart("到期复习",9,17,WHITE,true),0,MATCH,1);
         u.add(top,u.icon(SPARK,SUN),26,26);u.add(card,top,MATCH,shortPage?28:32);
         dueCount=u.fitStart("",19,shortPage?35:43,WHITE,true);dueCount.setTypeface(HEAVY);
         u.add(card,dueCount,MATCH,shortPage?53:70);
-        upcoming=u.fitStart("",10,13,0xffc8e6dd,false);u.add(card,upcoming,MATCH,shortPage?24:26);
+        upcoming=u.fitStart("",7,13,0xffc8e6dd,false);u.add(card,upcoming,MATCH,shortPage?24:26);
         u.gap(card,shortPage?6:11);
         reviewText=u.button("开始复习",MINT,INK,()->review(false,false));u.add(card,reviewText,MATCH,shortPage?48:52);
         u.add(body,card,MATCH,WRAP);u.gap(body,shortPage?10:13);
         LinearLayout pending=panel(WHITE),strip=u.row();u.add(strip,u.icon(BOOK,TEAL),22,22);u.gap(strip,9);
         if(shortPage)u.pad(pending,16,10);
-        u.add(strip,u.txt("待学新词",17,INK,true),0,WRAP,1);
-        studyCount=u.txt("",shortPage?20:23,TEAL,true);u.add(strip,studyCount,WRAP,WRAP);
+        u.add(strip,u.fitStart("待学新词",9,17,INK,true),0,MATCH,1);
+        studyCount=u.fit("",8,shortPage?20:23,TEAL,true);
+        studyCount.setGravity(END|CENTER_VERTICAL);
+        u.add(strip,studyCount,0,MATCH,.9f);
         u.add(pending,strip,MATCH,shortPage?30:34);u.gap(pending,shortPage?7:12);
         u.add(pending,u.button("学习新词",SUN,INK,()->review(true,false)),MATCH,shortPage?48:50);
         u.add(body,pending,MATCH,WRAP);u.gap(body,14);
@@ -165,7 +177,7 @@ final class Screens {
         refreshStudy(note,totals,size);
     }
     private void refreshStudy(TextView note,TextView totals,TextView size){
-        String[] notes={"直接看释义，短间隔复习","先看部分释义，适中间隔复习","先回想词义，长间隔复习"};
+        String[] notes={"直接看释义，短间隔复习","先看部分释义或语境提示，适中间隔复习","先回想词义，长间隔复习"};
         Motion.text(u,note,notes[a.mode]);
         Map<Integer,Progress> entries=a.state.modes.get(a.mode);
         int reviews=0,learned=0;
@@ -200,7 +212,7 @@ final class Screens {
     private final class ReviewSession {
         final boolean pending,wide=u.wide();
         final int mode=a.mode;
-        final TextView remaining=u.mid("",14,SUB,true);
+        final TextView remaining=u.fit("",9,14,SUB,true);
         final Motion.Slot card=new Motion.Slot(u),controls=new Motion.Slot(u);
 
         ReviewSession(boolean pending){this.pending=pending;}
@@ -226,6 +238,7 @@ final class Screens {
             if(same && saved.getBoolean("hint"))sheet.showHint();
             currentSheet=sheet;
             card.show(sheet,MATCH,23,0);
+            sheet.present(!same);
             if(sheet.answered)grades(current);
             else controls.show(u.button("查看答案",INK,WHITE,()->{
                 if(!a.busy && currentSheet==sheet)sheet.showAnswer();
@@ -260,9 +273,11 @@ final class Screens {
                 long minutes=(rate(current,mode,g,now).due-now)/60_000L;
                 String after=minutes<60?minutes+" 分钟":minutes<1440?(minutes/60)+" 小时":(minutes/1440)+" 天";
                 LinearLayout option=u.col();option.setGravity(CENTER);u.glass.control(option,17,colors[g]);
-                u.add(option,u.mid(labels[g],16,INK,true),MATCH,25);u.add(option,u.mid(after+"后",12,INK,false),MATCH,21);
+                u.add(option,u.fit(labels[g],8,16,INK,true),MATCH,wide?25:28);
+                u.add(option,u.fit(after+"后",7,12,INK,false),MATCH,wide?21:23);
                 u.click(option,()->{
                     if(a.busy || currentSheet!=sheet || !sheet.answered || !option.isAttachedToWindow())return;
+                    u.speech.stop();
                     long stamped=System.currentTimeMillis();
                     a.update(db->db.grade(mode,current,grade,stamped),session->{
                         Progress result=a.state.modes.get(mode).get(current.id);
@@ -318,7 +333,11 @@ final class Screens {
             }
             @Override public int getItemCount(){return count;}
         });
-        if(listPositions.containsKey(key))view.getLayoutManager().onRestoreInstanceState(listPositions.getParcelable(key));
+        if(detailLayoutChanged() && detailLocation.getInt("position",-1)>=0 && detailLocation.getInt("position")<count){
+            // In history a single recycler item is a pack, not an individual card.
+            ((LinearLayoutManager)view.getLayoutManager()).scrollToPositionWithOffset(
+                    detailLocation.getInt("position"),-detailLocation.getInt("inRow"));
+        }else if(listPositions.containsKey(key))view.getLayoutManager().onRestoreInstanceState(listPositions.getParcelable(key));
         return view;
     }
     private View row(Card w,String subtitle,java.util.function.Consumer<View> action){
@@ -348,7 +367,17 @@ final class Screens {
     }
     private void saveFilters(){
         a.prefs.edit().putInt("albumPool",course).putInt("albumTier",rarity).putInt("albumStatus",status).apply();
-        albumPosition=null;
+    }
+    private void saveAlbumPosition(){
+        // An empty result or a second tap before layout must not erase the last real viewport.
+        if(album==null || !album.isShown() || album.hasPendingAdapterUpdates())return;
+        GridLayoutManager layout=(GridLayoutManager)album.getLayoutManager();
+        int pos=layout.findFirstVisibleItemPosition();
+        if(pos==RecyclerView.NO_POSITION)return;
+        View first=layout.findViewByPosition(pos);
+        if(first==null)return;
+        albumAnchor=(int)album.getChildItemId(first);
+        albumOffset=layout.getDecoratedTop(first)-album.getPaddingTop();
     }
     void album(){new Gallery().show();}
 
@@ -361,9 +390,10 @@ final class Screens {
         final TextView tierLabel=u.fit(tierNames[rarity],10,14,INK,true);
         final TextView statusLabel=u.fit(kinds[status],10,14,INK,true);
         final FrameLayout results=new FrameLayout(a);
-        final ChoiceBar courses=u.segment(POOLS,course,i->{course=i;filter();});
+        final ChoiceBar courses=u.segment(POOLS,course,this::changeCourse);
         final LinearLayout[] tiers=new LinearLayout[4];
         final TileAdapter cards=new TileAdapter();
+        final int[] rank=new int[a.state.copies.length];
         final RecyclerView grid=new RecyclerView(a){
             @Override protected void onMeasure(int widthSpec,int heightSpec){
                 int usable=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();
@@ -387,26 +417,26 @@ final class Screens {
                 u.add(box,u.mid(TIERS[j],13,DARK[j],true),MATCH,22);
                 u.add(box,u.fit(a.state.tiers[j]+" / "+a.state.totals[j],7,12,DARK[j],true),MATCH,21);
                 if(j!=0)u.gap(meters,7);
-                u.click(box,14,()->{rarity=rarity==t+1?0:t+1;filter();u.haptics.fire(Cue.SELECT);});
+                u.click(box,14,()->{rarity=rarity==t+1?0:t+1;filter(box);u.pageFeedback(Cue.SELECT);});
                 u.add(meters,box,0,60,1);
             }
             u.add(controls,meters,MATCH,62);u.gap(controls,13);
             u.add(controls,courses,MATCH,44);u.gap(controls,10);
             LinearLayout filter=u.row();
             u.add(filter,a.dropdown(tierLabel,()->a.pick("按稀有度筛选",tierNames,rarity,i->{
-                if(rarity!=i){rarity=i;filter();}
+                if(rarity!=i){rarity=i;filter((View)tierLabel.getParent());}
             }),WHITE),0,42,1.14f);
             u.gap(filter,8);
             u.add(filter,a.dropdown(statusLabel,()->a.pick("按获得状态筛选",kinds,status,i->{
-                if(status!=i){status=i;filter();}
+                if(status!=i){status=i;filter((View)statusLabel.getParent());}
             }),WHITE),0,42,1);
             u.add(controls,filter,MATCH,44);
             LinearLayout line=u.row();u.add(line,total,0,MATCH,1);
             TextView reset=u.mid("清除筛选",13,TEAL,true);
             u.click(reset,()->{
                 if(course+rarity+status==0)return;
-                course=rarity=status=0;courses.select(course,true);filter();
-                u.haptics.fire(Cue.CONFIRM);
+                course=rarity=status=0;courses.select(course,true);filter(reset);
+                u.pageFeedback(Cue.CONFIRM);
             });
             u.add(line,reset,78,MATCH);
             u.add(controls,line,MATCH,42);u.add(view,controls,MATCH,WRAP);
@@ -424,16 +454,24 @@ final class Screens {
             FrameLayout.LayoutParams blank=new FrameLayout.LayoutParams(MATCH,MATCH);
             if(!wide)blank.bottomMargin=u.dp(76);
             results.addView(empty,blank);
+            if("album".equals(detailsOrigin) && detailLayoutChanged()){
+                albumAnchor=detailsId;albumOffset=0;
+            }
             album=grid;renderResults();
-            if(albumPosition!=null)grid.getLayoutManager().onRestoreInstanceState(albumPosition);
             if(wide)a.page(u.split(results,view,342,true),null,true);
             else{u.add(view,results,MATCH,0,1);a.page(view,null,true);}
         }
-        void filter(){
-            saveFilters();
+        void changeCourse(int index){
+            course=index;
+            filter(courses.getChildAt(index));
+        }
+        void filter(View source){
             grid.stopScroll();
+            saveAlbumPosition();
+            // When the grid reappears Android may otherwise focus and scroll its first tile.
+            if(!source.isInTouchMode())source.requestFocus();
+            saveFilters();
             renderResults();
-            ((GridLayoutManager)grid.getLayoutManager()).scrollToPositionWithOffset(0,0);
         }
         void renderResults(){
             Motion.text(u,tierLabel,tierNames[rarity]);Motion.text(u,statusLabel,kinds[status]);
@@ -442,12 +480,15 @@ final class Screens {
                 tiers[j].setSelected(active);
                 tiers[j].setBackground(u.shape(SOFT[j],14,DARK[j],active?1.6f:0));
             }
-            // Two passes keep syllabus order without sorting or animating thousands of rows.
+            // Index the full owned-first order so a removed anchor still has a position.
             ArrayList<Card> shown=new ArrayList<>();
+            int ordinal=0;
             for(int owned=1;owned>=0;owned--){
                 for(Card w:a.state.cards) {
                     int copies=a.state.copies[w.id];
-                    if((copies>0?1:0)==owned && matches(w,course,rarity,status,copies))shown.add(w);
+                    if((copies>0?1:0)!=owned)continue;
+                    rank[w.id]=ordinal++;
+                    if(matches(w,course,rarity,status,copies))shown.add(w);
                 }
             }
             Motion.text(u,total,a.getString(R.string.card_count,shown.size()));
@@ -455,7 +496,18 @@ final class Screens {
             empty.setVisibility(shown.isEmpty()?View.VISIBLE:View.GONE);
             grid.setVisibility(shown.isEmpty()?View.GONE:View.VISIBLE);
             if(placeholder)Motion.enter(u,empty,0,8,Motion.SWAP,0);
-            cards.replace(shown);
+            int target=0;
+            if(albumAnchor>0 && albumAnchor<rank.length && !shown.isEmpty()){
+                int best=Integer.MAX_VALUE;
+                for(int i=0;i<shown.size();i++){
+                    int distance=Math.abs(rank[shown.get(i).id]-rank[albumAnchor]);
+                    if(distance>best)break;
+                    best=distance;target=i; // Later neighbor wins a tie.
+                }
+            }
+            cards.replace(shown,target);
+            if(!shown.isEmpty())
+                ((GridLayoutManager)grid.getLayoutManager()).scrollToPositionWithOffset(target,albumOffset);
         }
         private final class TileAdapter extends RecyclerView.Adapter<Holder>{
             private List<Card> items=Collections.emptyList();
@@ -474,7 +526,7 @@ final class Screens {
                 generation++;
                 for(int i=0;i<grid.getChildCount();i++)Motion.rest(grid.getChildAt(i));
             }
-            void replace(List<Card> next){
+            void replace(List<Card> next,int target){
                 boolean animate=grid.isLaidOut() && !a.reduced() && !next.isEmpty();
                 android.util.LongSparseArray<PointF> prior=new android.util.LongSparseArray<>();
                 if(animate)for(int i=0;i<grid.getChildCount();i++){
@@ -483,20 +535,25 @@ final class Screens {
                 }
                 finishMoves();
                 List<Card> old=items;
-                // Filtering always returns to the start. Diff the destination viewport plus
-                // overscan, and replace the off-screen tail in two ranges, even for 5377 cards.
+                // Only diff the old and new viewports plus overscan. Collapse the rest
+                // into at most two removals and two insertions even after a deep scroll.
                 int window=Math.max(48,grid.getChildCount()+12);
-                int from=Math.min(window,old.size()),to=Math.min(window,next.size());
+                int first=((GridLayoutManager)grid.getLayoutManager()).findFirstVisibleItemPosition();
+                int oldStart=Math.min(old.size(),Math.max(0,first-6));
+                int newStart=Math.max(0,target-6);
+                int from=Math.min(window,old.size()-oldStart),to=Math.min(window,next.size()-newStart);
                 DiffUtil.DiffResult diff=DiffUtil.calculateDiff(new DiffUtil.Callback(){
                     @Override public int getOldListSize(){return from;}
                     @Override public int getNewListSize(){return to;}
-                    @Override public boolean areItemsTheSame(int x,int y){return old.get(x).id==next.get(y).id;}
+                    @Override public boolean areItemsTheSame(int x,int y){return old.get(oldStart+x).id==next.get(newStart+y).id;}
                     @Override public boolean areContentsTheSame(int x,int y){return true;}
                 },false);
                 items=next;
-                if(old.size()>from)notifyItemRangeRemoved(from,old.size()-from);
+                if(old.size()>oldStart+from)notifyItemRangeRemoved(oldStart+from,old.size()-oldStart-from);
+                if(oldStart>0)notifyItemRangeRemoved(0,oldStart);
                 diff.dispatchUpdatesTo(this);
-                if(next.size()>to)notifyItemRangeInserted(to,next.size()-to);
+                if(newStart>0)notifyItemRangeInserted(0,newStart);
+                if(next.size()>newStart+to)notifyItemRangeInserted(newStart+to,next.size()-newStart-to);
                 if(!animate)return;
                 int revision=generation;
                 OneShotPreDrawListener.add(grid,()->{
@@ -545,7 +602,6 @@ final class Screens {
             meta=u.fit("",9,11,SUB,true);u.add(inner,meta,MATCH,20);
             u.click(inner,15,()->{
                 if(a.state.copies[data.id]==0){a.toast("尚未获得 · "+data.detail());u.haptics.fire(Cue.WARNING);return;}
-                albumPosition=album.getLayoutManager().onSaveInstanceState();
                 detail(data,Screens.this::album,"album",null,inner);
             });
         }
@@ -570,6 +626,28 @@ final class Screens {
             super.onMeasure(widthSpec,heightSpec);
         }
     }
+    // A smaller viewport can exclude the old source even when the first row is restored.
+    private android.os.Bundle locateDetail(View source){
+        if(source==null)return null;
+        android.os.Bundle location=new android.os.Bundle();
+        android.content.res.Configuration config=a.getResources().getConfiguration();
+        location.putInt("width",config.screenWidthDp);location.putInt("height",config.screenHeightDp);
+        if(list!=null){
+            View row=list.findContainingItemView(source);
+            if(row!=null){
+                int offset=0;
+                for(View v=source;v!=row;v=(View)v.getParent())offset+=v.getTop();
+                location.putInt("position",list.getChildAdapterPosition(row));
+                location.putInt("inRow",offset);
+            }
+        }
+        return location;
+    }
+    private boolean detailLayoutChanged(){
+        android.content.res.Configuration config=a.getResources().getConfiguration();
+        return detailLocation!=null && (config.screenWidthDp!=detailLocation.getInt("width") ||
+                config.screenHeightDp!=detailLocation.getInt("height"));
+    }
     private void detail(Card w,Runnable back,String origin,Pack pack){
         detail(w,back,origin,pack,null);
     }
@@ -583,15 +661,16 @@ final class Screens {
         LinearLayout panel=block;
         if(wide){panel=u.col();u.pad(panel,20,6);u.add(view,panel,MATCH,WRAP);}
         else u.gap(block,18);
-        TextView status=u.fitStart("加入学习",11,16,INK,true);
+        TextView status=u.fitStart(w.active?"加入学习":"已下架 · 暂停学习，原有进度已保留",11,16,INK,true);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         u.add(panel,status,MATCH,35);u.gap(panel,4);
         LinearLayout modes=wide?u.col():u.row();
         for(int i=0;i<3;i++){
             int m=i; boolean exists=a.state.modes.get(i).containsKey(w.id);
             if(i!=0)u.gap(modes,8);
-            TextView button=u.fit(MODES[i]+(exists?" ✓":" +"),11,16,exists?SUB:INK,true);
-            u.pad(button,8,3);u.glass.control(button,16,exists?WASH:MINT);
+            boolean disabled=exists || !w.active;
+            TextView button=u.fit(MODES[i]+(!w.active?"":exists?" ✓":" +"),11,16,disabled?SUB:INK,true);
+            u.pad(button,8,3);u.glass.control(button,16,disabled?WASH:MINT);
             u.click(button,16,()->{
                 if(!button.isEnabled() || a.busy || !button.isAttachedToWindow())return;
                 a.update(db->db.add(w.id,m),session->{
@@ -604,13 +683,16 @@ final class Screens {
                         u.haptics.fire(Cue.SUCCESS);
                 });
             });
-            button.setEnabled(!exists);
+            button.setEnabled(!disabled);
             if(wide)u.add(modes,button,MATCH,46);
             else u.add(modes,button,0,50,1);
         }
         u.add(panel,modes,MATCH,wide?WRAP:54);u.gap(panel,10);
         if(!wide)u.add(view,block,MATCH,0,1);
+        android.os.Bundle location=locateDetail(source);
         a.page(wide?u.split(block,view,278,false):view,back,false,source,sheet);
+        sheet.present(source!=null);
+        detailLocation=location;
         route="detail";detailsId=w.id;detailsOrigin=origin;lastPack=pack;
         if(source!=null)u.pageFeedback(Cue.SELECT);
     }
@@ -651,10 +733,28 @@ final class Screens {
         label(body,"偏好设置");
         LinearLayout options=panel(WHITE);u.pad(options,16,4);
         toggle(options,"震动反馈","vibrate",true);line(options);
-        toggle(options,"减少动态效果","reduced",false);
+        toggle(options,"减少动态效果","reduced",false);line(options);
+        toggle(options,"自动朗读单词",PronunciationPanel.AUTO,false);
+        u.add(options,u.txt("打开词卡时朗读一次主读音。挑战模式下，查看提示或答案后才朗读。",13,SUB,false),MATCH,WRAP);
+        u.gap(options,14);line(options);
+        boolean us=a.prefs.getBoolean(PronunciationPanel.US,true);
+        int speed=a.prefs.getInt(PronunciationPanel.SPEED,1);
+        u.gap(options,14);u.add(options,u.txt("默认发音",16,INK,true),MATCH,WRAP);u.gap(options,8);
+        u.add(options,u.segment(new String[]{"英式","美式"},us?1:0,
+                i->a.prefs.edit().putBoolean(PronunciationPanel.US,i==1).apply()),MATCH,48);
+        u.gap(options,16);u.add(options,u.txt("发音速度",16,INK,true),MATCH,WRAP);u.gap(options,8);
+        u.add(options,u.segment(new String[]{"0.8×","1.0×","1.2×"},speed>=0 && speed<3?speed:1,
+                i->a.prefs.edit().putInt(PronunciationPanel.SPEED,i).apply()),MATCH,48);
+        u.gap(options,12);
         u.add(body,options,MATCH,WRAP);u.gap(body,14);
         LinearLayout about=panel(WHITE);u.pad(about,16,4);
-        entry(about,INFO,"关于拆词记","v1.0.0",()->notice("拆词记 1.0.0","在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。四级 4,114 张，六级新增 1,263 张。稀有度取决于词频、级别、拼写和学习价值。\n\n数据仅保存在本机，清除应用数据或卸载会丢失学习记录。"));
+        String version=a.getString(R.string.app_version);
+        entry(about,INFO,"关于拆词记","v"+version,()->{
+            int basic=0;
+            for(Card w:a.state.cards)if(w.level==4)basic++;
+            String totals=String.format(Locale.CHINA,"四级 %,d 张，六级新增 %,d 张。",basic,a.state.cards.length-basic);
+            notice("拆词记 "+version,"在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。"+totals+"稀有度取决于词频、级别、拼写和学习价值。\n\n数据仅保存在本机，清除应用数据或卸载会丢失学习记录。");
+        });
         line(about);entry(about,BOOK,"词库来源与开源许可","",()->credits(true));u.add(body,about,MATCH,WRAP);u.gap(body,20);
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
         a.page(view,null,true);
@@ -682,7 +782,9 @@ final class Screens {
             if("reduced".equals(key))a.motionPreferenceChanged();
             if(a.reduced()){Motion.reset(sw);sw.post(sw::jumpDrawablesToCurrentState);}
             if(sw.isAttachedToWindow())u.haptics.fire(b?Cue.ON:Cue.OFF);
-        });u.add(parent,sw,MATCH,55);
+        });
+        sw.setMinimumHeight(u.dp(55));
+        u.add(parent,sw,MATCH,WRAP);
     }
     private void credits(){credits(false);}
     private void credits(boolean fromTap){
@@ -695,10 +797,62 @@ final class Screens {
         }catch(IOException e){text.append("无法读取许可文件");result=Cue.WARNING;}
         TextView t=u.selectable(text.toString(),14);
         ScrollView scroll=u.scroll(content);
+        int cc0=text.indexOf("CC0 1.0 · 英文许可全文"),fr=text.indexOf("CC BY 2.0 FR · 法文许可全文");
+        if(cc0>=0 && fr>=0){
+            LinearLayout links=u.row();u.pad(links,16,0);
+            boolean large=a.getResources().getConfiguration().fontScale>1.4f;
+            String[] titles={"来源","CC0 全文","CC BY 法文全文"};
+            int[] offsets={0,cc0,fr};
+            float[] weights={1,1.4f,2.1f};
+            for(int i=0;i<titles.length;i++){
+                int destination=offsets[i];
+                TextView link=u.button(titles[i],i==0?WHITE:AQUA,i==0?INK:TEAL,()->jumpTo(scroll,t,destination));
+                u.pad(link,4,0);
+                if(large){
+                    link.setMaxLines(2);
+                    link.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
+                    link.setLineSpacing(0,1);
+                }
+                if(i!=0)u.gap(links,6);
+                u.add(links,link,0,MATCH,weights[i]);
+            }
+            u.add(root,links,MATCH,large?76:48);u.gap(root,6);
+        }
+        entry(content,BOOK,"离线发音与许可","",()->{speechCredits();u.pageFeedback(Cue.SELECT);});
+        line(content);u.gap(content,12);
         u.add(content,t,MATCH,WRAP);u.add(root,scroll,MATCH,0,1);
         a.page(root,this::profile,false);route="credits";
         resumeReading(scroll,"creditsScroll");
         if(fromTap)u.pageFeedback(result);
+    }
+    private void speechCredits(){
+        LinearLayout root=u.col();
+        u.add(root,a.bar("发音模型与开源许可",true,null),MATCH,67);
+        // Lay out only visible paragraphs of the runtime's lengthy third-party notices.
+        ArrayList<String> parts=new ArrayList<>();
+        try(BufferedReader reader=new BufferedReader(new InputStreamReader(
+                a.getAssets().open("speech/notices.txt"),StandardCharsets.UTF_8))){
+            StringBuilder paragraph=new StringBuilder();
+            String s;
+            while((s=reader.readLine())!=null){
+                if((s.isEmpty() && paragraph.length()>900) || paragraph.length()>2400){
+                    parts.add(paragraph.toString());paragraph.setLength(0);
+                }
+                if(paragraph.length()>0 || !s.isEmpty())paragraph.append(s).append('\n');
+            }
+            if(paragraph.length()>0)parts.add(paragraph.toString());
+        }catch(IOException e){parts.add("无法读取许可文件");}
+        u.add(root,list("speechCredits",parts.size(),i->u.selectable(parts.get(i),14)),MATCH,0,1);
+        a.page(root,this::credits,false);
+        route="speechCredits";
+    }
+    private void jumpTo(ScrollView scroll,TextView body,int offset){
+        android.text.Layout layout=body.getLayout();
+        if(layout==null)return;
+        int y=offset==0?0:body.getTop()+layout.getLineTop(layout.getLineForOffset(offset))-u.dp(8);
+        int old=scroll.getScrollY();
+        scroll.scrollTo(0,y);
+        if(scroll.getScrollY()!=old)u.haptics.fire(Cue.SELECT);
     }
     void history(){history(true);}
     private void history(boolean fromTap){
@@ -720,7 +874,7 @@ final class Screens {
                     line.setTag("history/"+p.id+"/"+w.id);
                     u.add(line,u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]),WRAP,26);u.gap(line,10);
                     TextView name=u.txt(w.word,16,INK,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
-                    u.add(line,name,0,WRAP,1);u.add(line,u.txt("CET-"+w.level,12,SUB,false),WRAP,WRAP);
+                    u.add(line,name,0,WRAP,1);u.add(line,u.txt(w.active?"CET-"+w.level:"已下架",12,SUB,false),WRAP,WRAP);
                     u.click(line,()->detail(w,()->history(false),"history",null,line));u.add(group,line,MATCH,44);
                 }
                 if(p.shown<p.count)u.add(group,u.txt("还有 "+(p.count-p.shown)+" 张待揭晓",13,TEAL,true),MATCH,32);
@@ -739,7 +893,8 @@ final class Screens {
         if(p.id!=0 && lastPack!=p)listPositions.remove("summary");
         View collected=list("summary",p.count,i->{
             Card w=a.state.card(p.ids[i]);
-            return row(w,"CET-"+w.level+"  ·  "+(a.state.copies[w.id]==1?"新卡":"已获得"),source->detail(w,()->summary(p),"summary",p,source));
+            return row(w,"CET-"+w.level+"  ·  "+(!w.active?"已下架":a.state.copies[w.id]==1?"新卡":"已获得"),
+                    source->detail(w,()->summary(p),"summary",p,source));
         });
         if(!u.wide())u.add(root,collected,MATCH,0,1);
         LinearLayout footer=u.row();u.pad(footer,20,0);

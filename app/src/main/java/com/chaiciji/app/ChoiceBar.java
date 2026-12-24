@@ -48,8 +48,8 @@ final class ChoiceBar extends LinearLayout {
                 LinearLayout cell=u.col();cell.setGravity(CENTER);
                 icons[i]=u.icon(i+1,INK);
                 u.add(cell,icons[i],22,22);u.gap(cell,3);
-                labels[i]=u.fit(names[i],10,12,INK,true);
-                u.add(cell,labels[i],MATCH,18);
+                labels[i]=u.fit(names[i],8,12,INK,true);
+                u.add(cell,labels[i],MATCH,getResources().getConfiguration().fontScale>1.15f?25:18);
                 item=cell;
             } else item=labels[i]=u.fit(names[i],10,14,INK,true);
             item.setContentDescription(names[i]);

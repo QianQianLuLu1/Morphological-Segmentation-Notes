@@ -1,6 +1,8 @@
 # 构建、签名与校验
 
-当前源码包含[震动反馈](HAPTICS.md)和[首张卡出袋动画](MOTION.md)。执行下方 `assembleDebug` 可生成独立调试包。原 1.0.0 签名正式版及前几版调试包保留作历史对照。调试包使用 Android 调试证书，包名带 `.debug`，与正式版的数据目录分开。同签名的新版调试包可覆盖已有调试包。
+当前源码为 1.1.0（版本号 3），内置第三版只读词库和离线英美语音模型。学习库保持版本 2。执行下方 `assembleDebug` 可生成独立调试包。调试包使用 Android 调试证书，包名带 `.debug`，与正式版的数据目录分开。同签名的新版调试包可覆盖已有调试包。
+
+已交付的签名正式版是 1.0.0。1.0.1 调试版保留在 `release/功能补全/`。本次交付目录 `release/离线发音/` 包含 1.1.0 调试 APK、源码 ZIP、验证记录 ZIP 和 `SHA256.txt`，未签发新版正式包。
 
 ## 工具版本
 
@@ -10,8 +12,10 @@
 | Java | 源码兼容级别 17；交付原版使用 JDK 17.0.2 x64 |
 | Android SDK | Platform 35、Build Tools 35.0.1、Platform Tools |
 | 构建工具 | Android Gradle Plugin 8.7.3、Gradle Wrapper 8.13 |
-| 正式包 | `com.chaiciji.app` · 1.0.0（1） |
+| 当前调试包 | `com.chaiciji.app.debug` · 1.1.0（3） |
+| 已交付的正式包 | `com.chaiciji.app` · 1.0.0（1） |
 | 运行依赖 | AndroidX Activity 1.10.1、RecyclerView 1.4.0、Concurrent Futures 1.2.0 |
+| 离线语音 | ONNX Runtime Android 1.28.0、Kokoro-82M v1.0 INT8、bf_emma、af_heart |
 | 测试依赖 | JUnit 4.13.2、AndroidX Test Runner 1.6.2、Test Ext JUnit 1.2.1 |
 
 直接在解压目录或仓库根目录执行命令，使用仓库内的 Wrapper。Gradle 分发包地址与校验值在 [gradle-wrapper.properties](../gradle/wrapper/gradle-wrapper.properties)。构建 APK 不需要系统 Gradle、NDK、Python 或额外下载词库。首次准备开发机依赖会访问 Gradle 分发站点、Google Maven 和 Maven Central；手机运行完全离线。
@@ -30,7 +34,7 @@ $env:Path = "$env:JAVA_HOME\bin;$env:ANDROID_HOME\platform-tools;$env:ANDROID_HO
 
 ## 签名正式版
 
-原版成品已经签名，可直接安装，无需密钥。重新生成签名正式版时，签名配置只读取构建进程的环境变量。私钥、密码和开发机本地配置不会进入源码 ZIP 或 APK。**要覆盖升级已安装的原交付版，需要原签名私钥和凭据。** 使用其他证书生成的同包名 APK 无法直接覆盖；建议在开发电脑之外另行备份密钥。
+原版成品已经签名，可直接安装，无需密钥。当前工程的 `assembleRelease` 会构建 1.1.0，复现 1.0.0 或 1.0.1 请使用对应历史源码归档。签名配置只读取构建进程的环境变量。私钥、密码和开发机本地配置不会进入源码 ZIP 或 APK。**要覆盖升级已安装的原交付版，需要原签名私钥和凭据。** 使用其他证书生成的同包名 APK 无法直接覆盖。建议在开发电脑之外另行备份密钥。
 
 - `CHAICIJI_KEYSTORE` 指定密钥库绝对路径。
 - `CHAICIJI_STORE_PASSWORD` 提供密钥库密码。
@@ -68,7 +72,7 @@ keytool -genkeypair -keystore my-chaiciji.p12 -storetype PKCS12 -alias chaiciji 
 .\gradlew.bat --offline connectedDebugAndroidTest
 ```
 
-`connectedDebugAndroidTest` 需要已连接的 Android 设备或模拟器。涉及真实抽卡和学习记录的测试默认跳过。在专用测试设备上保持动画开启，按[设备测试步骤](TESTS.md)传入 `motionProfile=true` 可运行全部用例。
+`connectedDebugAndroidTest` 需要已连接的 Android 设备或模拟器。涉及真实抽卡和学习记录的测试默认跳过。运行全套用例时，在专用测试设备上收完未结束的卡包，开启系统动画并关闭应用内「减少动态效果」，再按[设备测试步骤](TESTS.md)传入 `motionProfile=true`。
 
 ## 校验 APK
 
@@ -79,7 +83,7 @@ keytool -genkeypair -keystore my-chaiciji.p12 -storetype PKCS12 -alias chaiciji 
 原版证书 SHA-256 为 `c1e0abed274ba7f92bce414953ac84ec52680f6ba6063976214fc6aed391ea58`：
 
 ```powershell
-$apk = 'app\build\outputs\apk\release\app-release.apk'
+$apk = 'release\拆词记-v1.0.0.apk'
 python -B tools/verify_apk.py $apk --cert c1e0abed274ba7f92bce414953ac84ec52680f6ba6063976214fc6aed391ea58
 apksigner.bat verify --verbose --print-certs $apk
 aapt2.exe dump permissions $apk
@@ -96,7 +100,13 @@ zipalign.exe -c -P 16 4 $apk
 python -B tools/verify_apk.py app\build\outputs\apk\debug\app-debug.apk --debug
 ```
 
-本次震动反馈调试包位于 `release/震动反馈/`。交付目录的 `SHA256.txt` 可用于核对文件，设备与自动化结果见[测试记录](TESTS.md)。震动功能复用已解析的 AndroidX Core 1.13.0，沿用已有的 `android.permission.VIBRATE`，不需要新的构建参数。
+校验本次交付包时可指定调试证书的 SHA-256。自行构建使用开发机本地调试签名，证书可能不同。
+
+```powershell
+python -B tools/verify_apk.py 'release/离线发音/拆词记-v1.1.0-调试版.apk' --debug --cert cea86d148a8078a52a5ca584188f3b95ec7932990ace6114a22003cc183f2446
+```
+
+脚本对 1.0.0 和 1.0.1 使用各自的历史词库、校验文件和许可文件摘要。从 1.0.1 起还复核两份 Creative Commons 法律正文。1.1.0 比对当前词库，按 [speech_assets.txt](../tools/speech_assets.txt) 核对模型、声线、许可和 4 种 ABI 的 8 个原生库，检查 ELF 加载段对齐、模型未压缩及包内无预录音频。权限允许列表仍只有系统震动权限和 AndroidX 的应用私有权限。见[设备测试记录](TESTS.md)。
 
 上一版拆袋过渡的调试 APK 与当时两台模拟器上的安装文件摘要相同。其源码归档解压到独立目录后可离线构建，6 项 JVM 测试及 Lint 均通过。全量重建的调试包摘要与交付包不同。逐项解包后，差异仅在 `classes3.dex` 中编译器为两个合成 Lambda 记录的校验值。57 个 Java 类文件均相同，`dexdump -a -d` 输出的指令和注解也一致。
 
@@ -104,6 +114,12 @@ python -B tools/verify_apk.py app\build\outputs\apk\debug\app-debug.apk --debug
 
 ## 源码归档与词库维护
 
-使用 `python -B tools/package_source.py build/Chaiciji-source.zip` 重新归档工程。脚本按允许列表收集源码、Wrapper、内置数据库和文档，固定文件顺序及归档时间；不收集 `release/`、APK、视频、`.work/`、构建缓存、私钥或开发机配置。
+使用 `python -B tools/package_source.py build/Chaiciji-source.zip` 重新归档工程。脚本按允许列表收集源码、Wrapper、内置数据库、[发音数据及模型](SPEECH.md)和文档，固定文件顺序及归档时间。归档排除 `release/`、APK、视频、`.work/`、构建缓存、私钥和开发机配置。
 
-词库已打包。只有改词或做额外比对时才需要使用[词库工具](LEXICON.md)。同一主词行的 `id`、`page`、`row` 是稳定键，更新释义、例句和音标时应保持原卡号；若重排或删除主词行，需要同时设计收藏与复习记录的迁移。用户数据存于私有的 `learning.db`，词库是独立、按摘要命名的只读文件，更换词库不会重建学习表。
+词库已打包。只有改词或做额外比对时才需要使用[词库工具](LEXICON.md)。保留每一条原始主词行及 `id / page / row / raw / word`。调整显示顺序修改 `display_order`，下架将 `active` 改为 `0`，重新上架改回 `1`。不要删除原行、复用卡号或直接编辑已生成的 SQLite。
+
+## 学习库升级与回滚
+
+应用在私有目录安装经 SHA-256 校验的只读词库。`learning.db` 从版本 1 升到 2 时先核对原卡号，再在同一事务内创建 `library` 和 `catalog`，记录当前词库摘要、卡号、主词与在架状态。`packs`、`draws`、`collection`、`progress`、`reviews` 保持原记录，含未揭晓的卡包槽位。之后仅在词库摘要变化时重新同步。卡号重用、缺失或历史记录包含未知卡号时中止升级，保留升级前的数据和数据库版本。排除问题后可重试。
+
+回滚仅指失败的迁移事务。重新上架使用包含原编号和完整词条的兼容词库。不要用降级安装旧程序或卸载应用的方式恢复数据。调试版和正式版的应用 ID 不同，不会跨应用迁移。

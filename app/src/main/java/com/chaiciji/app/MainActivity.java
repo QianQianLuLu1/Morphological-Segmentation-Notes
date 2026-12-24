@@ -135,6 +135,7 @@ public final class MainActivity extends ComponentActivity {
                 sealed(selection);
                 if(currentSeal!=null)currentSeal.restoreFront(saved.getFloat("front",0));
             }else if(saved==null || !screens.restore(saved,previous)) selectTab(previous);
+            else pageMotion.restoreDetail(saved);
         });
     }
     @Override protected void onSaveInstanceState(Bundle out){
@@ -149,17 +150,18 @@ public final class MainActivity extends ComponentActivity {
             out.putBoolean("openHint",revealed.hint);
         }
         screens.save(out);
+        pageMotion.saveDetail(out);
         super.onSaveInstanceState(out);
     }
     @Override protected void onResume(){
-        super.onResume();visible=true;u.haptics.resume();
+        super.onResume();visible=true;u.haptics.resume();u.speech.resume();
         getContentResolver().registerContentObserver(Settings.Global.getUriFor(
                 Settings.Global.ANIMATOR_DURATION_SCALE),false,animationScale);
         motionPreferenceChanged();tick.run();
     }
     @Override protected void onPause(){
         getContentResolver().unregisterContentObserver(animationScale);
-        visible=false;u.haptics.pause();main.removeCallbacks(tick);highFps(false);
+        visible=false;u.haptics.pause();u.speech.pause();main.removeCallbacks(tick);highFps(false);
         finishMotion();
         super.onPause();
     }
@@ -187,7 +189,7 @@ public final class MainActivity extends ComponentActivity {
         navigation.settle();
     }
     @Override protected void onDestroy(){
-        u.haptics.close();
+        u.haptics.close();u.speech.close();
         if(u.modal!=null)u.modal.dismiss();
         main.removeCallbacksAndMessages(null);super.onDestroy();
     }
@@ -204,8 +206,11 @@ public final class MainActivity extends ComponentActivity {
         },e->{
             if(isDestroyed()||isFinishing())return;
             busy=false;returning=false;pageMotion.cancelBack();
+            String reason=e instanceof Store.CatalogException?
+                    "词库与已有卡号不匹配，更新已撤销。学习记录已保留，请使用兼容的词库版本重试。":
+                    "请检查设备的可用空间，再试一次。已有学习记录会保留。";
             new Popups(u,"本地读写未完成",userAction && u.haptics.current(session)?Cue.WARNING:null).message(
-                    "请检查设备的可用空间，再试一次。已有学习记录会保留。",
+                    reason,
                     "重试",()->update(work,done,true),"返回",()->{if(state==null)finish();else selectTab(0);},false);
         });
     }
@@ -275,6 +280,7 @@ public final class MainActivity extends ComponentActivity {
     }
     void page(View body,Runnable back,boolean tabs){page(body,back,tabs,null,null);}
     void page(View body,Runnable back,boolean tabs,View origin,View sheet){
+        u.speech.stop();
         main.removeCallbacks(settleDisplay);
         boolean flip="flip".equals(body.getTag()),pack="pack".equals(body.getTag());
         stageActive=(pack||flip)&&!reduced();
@@ -532,13 +538,14 @@ public final class MainActivity extends ComponentActivity {
         scene.addView(shell,box);
         if(wide)u.gap(body,16);else u.add(body,scene,MATCH,0,1);
         boolean repeated=state.copies[word.id]>1;
-        String note=state.modes.get(mode).containsKey(word.id)?"已加入"+MODES[mode]+"学习":"此模式尚未加入";
+        String note=!word.active?"已下架 · 暂停学习":
+                state.modes.get(mode).containsKey(word.id)?"已加入"+MODES[mode]+"学习":"此模式尚未加入";
         String countLabel=(repeated?"累计获得 "+state.copies[word.id]+" 次":"首次收集")+"  ·  ";
         TextView collected=u.fit(countLabel+note,10,14,TEAL,true);
         u.add(body,collected,MATCH,wide?48:u.compact()?27:34);
         LinearLayout actions=u.row();u.pad(actions,22,0);
         boolean last=pack.shown==pack.count;
-        if(!state.modes.get(mode).containsKey(word.id)){
+        if(word.active && !state.modes.get(mode).containsKey(word.id)){
             u.add(actions,u.button("加入"+MODES[mode],AQUA,INK,()->{
                 if(animating||busy || currentGlow!=glow)return;
                 int m=mode;
@@ -554,6 +561,7 @@ public final class MainActivity extends ComponentActivity {
         }
         u.add(actions,u.button(last?(pack.count==5?"本包一览":"收下卡片"):"下一张",INK,WHITE,()->{
             if(animating||busy || currentGlow!=glow)return;
+            u.speech.stop();
             int m=mode;
             if(!last && !reduced())highFps(true);
             update(db->db.advance(pack.id,pack.shown,m),action->{
@@ -587,6 +595,7 @@ public final class MainActivity extends ComponentActivity {
             glow.reveal(word.tier,null);
             shell.getChildAt(0).setVisibility(View.GONE);
             if(animate && u.haptics.current(session))u.haptics.reveal(pack.id,pack.shown,word.tier);
+            revealed.present(animate && !same);
             prepareNext(revealed,pack);
             return;
         }
@@ -645,6 +654,7 @@ public final class MainActivity extends ComponentActivity {
                     actions.setAlpha(1);collected.setAlpha(1);
                     actions.setTranslationY(0);collected.setTranslationY(0);
                     animating=false;motion=null;
+                    paper.present(visible && !same);
                     prepareNext(paper,pack);
                 }
             });

@@ -21,14 +21,12 @@ public final class Store extends Application {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private Local db;
-    private Card[] cards;
 
     interface Action { void run(Local data); }
     void update(Action action, Consumer<State> result, Consumer<Exception> failed) {
         worker.execute(()->{
             try {
-                if(cards==null) cards=readLibrary(this);
-                if(db==null) db=new Local(this,cards);
+                if(db==null) db=new Local(this,readLibrary(this),"learning.db");
                 if(action!=null) action.run(db);
                 State s=db.state();
                 ui.post(()->result.accept(s));
@@ -47,19 +45,53 @@ public final class Store extends Application {
             this.id=id; this.created=created; this.pool=pool; this.count=count; this.shown=shown; this.ids=ids;
         }
     }
+    /** Permanent, dense card numbers include archived rows. Display order never indexes history. */
+    static final class Catalog {
+        private static final int ORIGINAL_COUNT=5377;
+        // SHA-256 of "id\tword\n" in permanent number order in all five v1 packages.
+        private static final String ORIGINAL_WORDS="54d548e7ae89b24b62d2bb3efcfca1aa49e9140381bace5ddd75b94736d86665";
+        final String digest;
+        final Card[] cards,byId;
+        Catalog(List<Card> ordered,String digest){
+            this.digest=digest;
+            byId=new Card[ordered.size()+1];
+            ArrayList<Card> live=new ArrayList<>();
+            for(Card card:ordered){
+                if(card.id<=0 || card.id>=byId.length || byId[card.id]!=null)
+                    throw new CatalogException("Missing or duplicate card "+card.id);
+                byId[card.id]=card;
+                if(card.active)live.add(card);
+            }
+            cards=live.toArray(new Card[0]);
+        }
+        void verifyOriginalNumbers(){
+            if(byId.length<=ORIGINAL_COUNT)throw new CatalogException("Incomplete v1 catalog");
+            try{
+                MessageDigest md=MessageDigest.getInstance("SHA-256");
+                for(int id=1;id<=ORIGINAL_COUNT;id++)
+                    md.update((id+"\t"+byId[id].word+"\n").getBytes(StandardCharsets.UTF_8));
+                if(!ORIGINAL_WORDS.equals(hex(md.digest())))throw new CatalogException("Original card IDs changed");
+            }catch(java.security.NoSuchAlgorithmException impossible){throw new AssertionError(impossible);}
+        }
+    }
+    static final class CatalogException extends SQLiteException {
+        CatalogException(String message){super(message);}
+    }
     static final class State {
         final Card[] cards;
+        private final Card[] byId;
         final int[] copies;
         final List<Map<Integer,Progress>> modes=Arrays.asList(new LinkedHashMap<>(),new LinkedHashMap<>(),new LinkedHashMap<>());
         final List<Pack> history=new ArrayList<>();
         final int[] tiers = new int[4], totals = new int[4];
         int owned,draws,packCount;
         Pack active;
-        State(Card[] cards) {
-            this.cards=cards; copies=new int[cards.length+1];
+        State(Catalog catalog,int[] copies) {
+            cards=catalog.cards;byId=catalog.byId;this.copies=copies;
+            for(int count:copies)draws+=count;
             for (Card c:cards) totals[c.tier]++;
         }
-        Card card(int id) { return cards[id-1]; }
+        Card card(int id) { return byId[id]; }
         int[] counts(int mode,long now) {
             int[] result=new int[3];
             for(Progress p:modes.get(mode).values()){
@@ -75,7 +107,7 @@ public final class Store extends Application {
             return null;
         }
     }
-    static Card[] readLibrary(Context context) throws Exception {
+    static Catalog readLibrary(Context context) throws Exception {
         String expected;
         try(InputStream in=context.getAssets().open("cet.sha256")){
             expected=new BufferedReader(new InputStreamReader(in,StandardCharsets.US_ASCII)).readLine();
@@ -95,14 +127,27 @@ public final class Store extends Application {
         }
         ArrayList<Card> out=new ArrayList<>();
         try(SQLiteDatabase dict=SQLiteDatabase.openDatabase(file.getPath(),null,SQLiteDatabase.OPEN_READONLY|SQLiteDatabase.NO_LOCALIZED_COLLATORS);
-            Cursor c=dict.rawQuery("SELECT id,word,spell,ipa,meaning,example,level,rarity,aliases,family,sentence_id,author,license FROM words ORDER BY id",null)) {
+            Cursor speech=dict.rawQuery("SELECT card,reading,label,is_primary,uk_ipa,us_ipa,uk_tokens,us_tokens "+
+                    "FROM pronunciation ORDER BY card,reading",null);
+            Cursor c=dict.rawQuery("SELECT id,word,spell,ipa,meaning,example,level,rarity,aliases,family,"+
+                    "sentence_id,author,license,active,clue FROM words ORDER BY display_order",null)) {
+            Map<Integer,List<Reading>> readings=new HashMap<>();
+            while(speech.moveToNext()){
+                readings.computeIfAbsent(speech.getInt(0),id->new ArrayList<>(1))
+                        .add(new Reading(speech.getInt(1),speech.getString(2),speech.getInt(3)==1,
+                                speech.getString(4),speech.getString(5),speech.getBlob(6),speech.getBlob(7)));
+            }
             while(c.moveToNext()){
-                if (c.getInt(0)!=out.size()+1) throw new IOException("Invalid id");
-                out.add(new Card(c.getInt(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),c.getString(5),c.getInt(6),c.getInt(7),c.getString(8),c.getString(9),c.getString(10),c.getString(11),c.getString(12)));
+                int id=c.getInt(0);
+                List<Reading> sounds=readings.get(id);
+                if(sounds==null)throw new CatalogException("Missing pronunciation for card "+id);
+                out.add(new Card(c.getInt(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),
+                        c.getString(5),c.getInt(6),c.getInt(7),c.getString(8),c.getString(9),c.getString(10),
+                        c.getString(11),c.getString(12),c.getInt(13)==1,c.getString(14),sounds));
             }
         }
-        if(out.size()!=5377) throw new IOException("Incomplete library");
-        return out.toArray(new Card[0]);
+        if(out.size()<Catalog.ORIGINAL_COUNT)throw new CatalogException("Incomplete library");
+        return new Catalog(out,expected);
     }
     private static String checksum(File f) throws Exception {
         MessageDigest md=MessageDigest.getInstance("SHA-256");
@@ -110,18 +155,20 @@ public final class Store extends Application {
             byte[] buf=new byte[32768]; int n;
             while((n=in.read(buf))!=-1) md.update(buf,0,n);
         }
+        return hex(md.digest());
+    }
+    private static String hex(byte[] bytes){
         StringBuilder sb=new StringBuilder();
-        for(byte b:md.digest()) sb.append(String.format(Locale.ROOT,"%02x",b&255));
+        for(byte b:bytes) sb.append(String.format(Locale.ROOT,"%02x",b&255));
         return sb.toString();
     }
 
     static final class Local extends SQLiteOpenHelper {
-        final Card[] words;
+        private final Catalog catalog;
         private final Random random=new Random();
-        Local(Context context, Card[] words) { this(context,words,"learning.db"); }
-        Local(Context context, Card[] words,String file) {
-            super(context,file,null,1);
-            this.words=words;
+        Local(Context context,Catalog catalog,String file) {
+            super(context,file,null,2);
+            this.catalog=catalog;
             setWriteAheadLoggingEnabled(true);
         }
         @Override public void onConfigure(SQLiteDatabase db) { db.setForeignKeyConstraintsEnabled(true); }
@@ -133,12 +180,55 @@ public final class Store extends Application {
             db.execSQL("CREATE TABLE progress(mode INTEGER,card INTEGER REFERENCES collection(card),reviews INTEGER DEFAULT 0,streak INTEGER DEFAULT 0,due INTEGER NOT NULL,PRIMARY KEY(mode,card))");
             db.execSQL("CREATE INDEX due_index ON progress(mode,due)");
             db.execSQL("CREATE TABLE reviews(id INTEGER PRIMARY KEY,card INTEGER,mode INTEGER,at INTEGER,grade INTEGER,next_at INTEGER)");
+            installCatalog(db);
         }
         @Override public void onUpgrade(SQLiteDatabase db,int oldV,int newV) {
-            throw new IllegalStateException("Missing non-destructive migration "+oldV+" to "+newV);
+            if(oldV!=1 || newV!=2)throw new SQLiteException("Unsupported learning database version "+oldV);
+            // All v1 APKs shipped the same numbered rows. Fail before committing the version bump.
+            catalog.verifyOriginalNumbers();
+            installCatalog(db);
+        }
+        // SQLiteOpenHelper wraps onCreate and onUpgrade in a transaction.
+        private void installCatalog(SQLiteDatabase db){
+            db.execSQL("CREATE TABLE library(id INTEGER PRIMARY KEY CHECK(id=1),digest TEXT NOT NULL)");
+            db.execSQL("CREATE TABLE catalog(card INTEGER PRIMARY KEY,word TEXT NOT NULL,active INTEGER NOT NULL)");
+            syncCatalog(db);
+        }
+        @Override public void onOpen(SQLiteDatabase db){
+            super.onOpen(db);
+            if(catalog.digest.equals(android.database.DatabaseUtils.stringForQuery(db,
+                    "SELECT digest FROM library WHERE id=1",null)))return;
+            // A vocabulary release can change independently of the learning schema.
+            db.beginTransaction();
+            try {
+                syncCatalog(db);
+                db.setTransactionSuccessful();
+            } finally {db.endTransaction();}
+        }
+        private void syncCatalog(SQLiteDatabase db){
+            try(Cursor old=db.rawQuery("SELECT card,word FROM catalog",null)){
+                while(old.moveToNext()){
+                    int id=old.getInt(0);
+                    if(id<1 || id>=catalog.byId.length || !catalog.byId[id].word.equals(old.getString(1)))
+                        throw new CatalogException("Card removed or renumbered: "+id);
+                }
+            }
+            try(SQLiteStatement put=db.compileStatement("INSERT INTO catalog(card,word,active) VALUES(?,?,?) "+
+                    "ON CONFLICT(card) DO UPDATE SET active=excluded.active WHERE active!=excluded.active")){
+                for(int i=1;i<catalog.byId.length;i++){
+                    Card w=catalog.byId[i];
+                    put.bindLong(1,i);put.bindString(2,w.word);put.bindLong(3,w.active?1:0);put.execute();
+                }
+            }
+            for(String table:new String[]{"draws","collection","progress","reviews"}){
+                try(Cursor missing=db.rawQuery("SELECT card FROM "+table+" EXCEPT SELECT card FROM catalog LIMIT 1",null)){
+                    if(missing.moveToFirst())throw new CatalogException("Unknown card in "+table+": "+missing.getInt(0));
+                }
+            }
+            db.execSQL("INSERT OR REPLACE INTO library(id,digest) VALUES(1,?)",new Object[]{catalog.digest});
         }
         private int[] copies(SQLiteDatabase db) {
-            int[] out=new int[words.length+1];
+            int[] out=new int[catalog.byId.length];
             try(Cursor c=db.rawQuery("SELECT card,copies FROM collection",null)){
                 while(c.moveToNext()) out[c.getInt(0)]=c.getInt(1);
             }
@@ -151,7 +241,7 @@ public final class Store extends Application {
             db.beginTransaction();
             try {
                 if(active(db)==null){
-                    int[] ids=draw(words,copies(db),pool,count,random);
+                    int[] ids=draw(catalog.cards,copies(db),pool,count,random);
                     ContentValues v=new ContentValues();
                     v.put("pool",pool); v.put("count",count); v.put("created",System.currentTimeMillis());
                     long id=db.insertOrThrow("packs",null,v);
@@ -182,9 +272,11 @@ public final class Store extends Application {
         }
         void add(int card,int mode) {enroll(getWritableDatabase(),card,mode,System.currentTimeMillis());}
         private void enroll(SQLiteDatabase db,int card,int mode,long now) {
+            if(!catalog.byId[card].active)return;
             db.execSQL("INSERT OR IGNORE INTO progress(mode,card,due) VALUES(?,?,?)",new Object[]{mode,card,now});
         }
         void grade(int mode, Progress old,int grade,long now){
+            if(!catalog.byId[old.id].active)return;
             SQLiteDatabase db=getWritableDatabase();
             db.beginTransaction();
             try {
@@ -215,13 +307,12 @@ public final class Store extends Application {
         }
         State state() {
             SQLiteDatabase db=getReadableDatabase();
-            State s=new State(words);
-            int[] owned=copies(db);
-            for(Card c:words) {
-                int count=owned[c.id];
-                if(count>0) {s.owned++;s.tiers[c.tier]++;s.draws+=count;s.copies[c.id]=count;}
+            State s=new State(catalog,copies(db));
+            for(Card c:catalog.cards) {
+                if(s.copies[c.id]>0) {s.owned++;s.tiers[c.tier]++;}
             }
-            try(Cursor c=db.rawQuery("SELECT mode,card,reviews,streak,due FROM progress ORDER BY mode,due,card",null)) {
+            try(Cursor c=db.rawQuery("SELECT mode,card,reviews,streak,due FROM progress JOIN catalog USING(card) "+
+                    "WHERE active=1 ORDER BY mode,due,card",null)) {
                 while(c.moveToNext()) s.modes.get(c.getInt(0)).put(c.getInt(1),
                     new Progress(c.getInt(1),c.getInt(2),c.getInt(3),c.getLong(4)));
             }

@@ -1,0 +1,72 @@
+# 离线英美发音
+
+拆词记 1.1.0 在手机上用 Kokoro 合成 5,377 张卡的主词。同卡有多种读法时，每条都能分别点读英音和美音。并列词形、相关词和例句只展示文字。读法数量见[词库统计](LEXICON.md#依据及数量)，操作与截图见[听英音和美音](GUIDE.md#听英音和美音)。
+
+## 模型、声线与许可
+
+| 来源 | 在项目中的用途 | 许可 |
+| --- | --- | --- |
+| [hexgrad/Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) v1.0 和 [onnx-community 的固定版本](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/tree/1939ad2a8e416c0acfeecc08a694d14ef25f2231) | 两种口音共用 `model_quantized.onnx`。英国女声 Emma 用 `bf_emma.bin`，美国女声 Heart 用 `af_heart.bin`。音素编号取自同版 `tokenizer.json` | Apache 2.0 |
+| [Misaki 0.9.4](https://pypi.org/project/misaki/0.9.4/) | 参考英美词典选取音素，按卡号、词义、词性补订读法。手机端直接使用制库时编好的编号 | Apache 2.0 |
+| [ipa-dict en_US](https://github.com/open-dict-data/ipa-dict/tree/972cd67dd5f96bc5660e28070cde26e3928abcd7)、[cmudict-ipa](https://github.com/lingz/cmudict) 与 [CMUdict](https://github.com/cmusphinx/cmudict) | 美式音标底稿与校订参考，原始数据摘要见[词库复核](LEXICON.md#可重复验证) | 前两项为 MIT，CMUdict 按 Carnegie Mellon University 的再分发条款使用 |
+| [ONNX Runtime 1.28.0](https://github.com/microsoft/onnxruntime/tree/v1.28.0) | Android 依赖 `com.microsoft.onnxruntime:onnxruntime-android:1.28.0`，通过 CPU 推理 | MIT，另附第三方声明 |
+
+许可与变更说明随应用保存在 [speech/notices.txt](../app/src/main/assets/speech/notices.txt) 和 [credits.txt](../app/src/main/assets/credits.txt)。在「我的 → 词库来源与开源许可 → 离线发音与许可」可以离线阅读。模型、声线、许可文件和原生库的 SHA-256 见 [speech_assets.txt](../tools/speech_assets.txt)。
+
+## 如何维护读法
+
+[pronunciation.tsv](../tools/pronunciation.tsv) 是 UTF-8 制表符分隔文件。每行对应同一个词义或用法的两种口音。词形相同也要按卡号查找，例如 `lead` 的 2778 和 2779 两张卡分别读英音 /liːd/ 和 /led/。
+
+| 字段 | 约定 |
+| --- | --- |
+| `card`、`word`、`reading` | 匹配 [lexicon.tsv](../tools/lexicon.tsv) 的永久卡号 `id` 和主词 `word`。读法序号从 1 开始，依母表 `ipa` 用英文逗号和空格分隔后的顺序排列 |
+| `label`、`is_primary` | 多读音卡的标签要非空、互不重复。每卡恰有一条标为 `1`，供自动朗读使用，其余标为 `0` |
+| `uk_ipa`、`us_ipa` | 卡面显示的宽式音标，不带两侧斜线。修改美音时同步修改母表的 `ipa` |
+| `uk_phones`、`us_phones` | 分别对应上述音标的模型音素。按 Misaki 记号在元音前标重音，例如 `A` 代表 /eɪ/，英式 `Q` 代表 /əʊ/，美式 `O` 代表 /oʊ/ |
+
+例如 3914 号卡 `record` 的两条读法如下。自动朗读默认选名词，点动词所在行则读第二音节重读的形式。
+
+| 序号 | 标签 | 主读音 | 英式 IPA | 美式 IPA | 英式音素 | 美式音素 |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 名词 | 1 | ˈrekɔːd | ˈrɛkərd | `ɹˈɛkɔːd` | `ɹˈɛkəɹd` |
+| 2 | 动词 | 0 | rɪˈkɔːd | rɪˈkɔrd | `ɹɪkˈɔːd` | `ɹɪkˈɔɹd` |
+
+[pronunciation.py](../tools/pronunciation.py) 展开音素记号、统一重音位置并核对 IPA。为减少单独朗读短词时出现的额外音节，`standalone()` 可以调整主重音标记或在末尾提示停顿，保留元音和辅音序列。卡面音标不含这些提示。制库脚本将结果写入第三版只读词库的 `pronunciation` 表，主键为 `(card, reading)`，`uk_tokens` 和 `us_tokens` 保存音素编号。学习记录仍按原卡号保存。
+
+## 手机端合成与内存
+
+- [PronunciationPanel](../app/src/main/java/com/chaiciji/app/PronunciationPanel.java) 默认等待点读。开启自动朗读后，新卡首次显示读音时才请求主读音。挑战模式须先给提示或查看答案。手动选择口音优先于尚未执行的自动朗读。
+- [Kokoro](../app/src/main/java/com/chaiciji/app/Kokoro.java) 在首次请求时从 APK 只读映射未压缩的模型（92,361,116 字节）和声线（每份 522,240 字节）。每份声线有 510 行，每行 256 个浮点数。长度为 `n` 的编号序列使用从零计数的第 `n-1` 行，两端各加一个 0 后连同声线和语速送入模型。
+- [SpeechAudio](../app/src/main/java/com/chaiciji/app/SpeechAudio.java) 检查波形并裁短首尾静音，保留起音和尾音余量，转换为 24 kHz 单声道 16 位 PCM。Android 的 `AudioTrack` 直接播放内存中的样本。无需系统语音包、网络权限或预录音频。
+- [SpeechPlayer](../app/src/main/java/com/chaiciji/app/SpeechPlayer.java) 用单独的工作线程串行合成，按卡号、读法、口音和语速缓存最近的 PCM，样本总量上限为 2 MiB。模型、推理中间结果和播放器另占内存。播放结束后前台空闲约 60 秒、页面所在 Activity 暂停后约 5 秒会安排释放模型。销毁时释放模型并清空缓存。再次加载可能需要短暂等待。
+- 新点读会取消上一次请求。切换卡片、退到后台或收到耳机断开的系统通知会停止朗读。播放器在样本就绪时申请短暂音频焦点，失去焦点就结束播放。加载或播放失败时可再次点按重试。
+
+## 构建与复核
+
+源码已包含模型、两套声线和词库。按[构建说明](BUILD.md)准备 JDK、Android SDK 和 Gradle 依赖即可打包。以下命令在项目根目录运行，`--offline` 要求开发机已缓存构建依赖。Python 仅用于额外校验及维护。
+
+```powershell
+.\gradlew.bat --offline :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
+```
+
+APK 校验包括模型和声线的摘要与未压缩状态、四种 ABI 的原生库、16 KiB 对齐、权限及包内是否出现 MP3、WAV 或 OGG 文件。编辑发音表后，先用 `python -B tools/build_lexicon.py` 重建词库及摘要，再执行以下检查并重新构建 APK。只核对现有词库时可直接运行检查。
+
+```powershell
+python -B tools/build_lexicon.py --verify
+python -B tools/test_build_lexicon.py
+```
+
+如需逐条验证模型能否输出有效信号，在开发机的 Python 3.12 环境中准备 NumPy 和 ONNX Runtime CPU 版，然后运行 [check_speech.py](../tools/check_speech.py)。每档语速都遍历[词库统计](LEXICON.md#依据及数量)中的全部英美发音组合。可按机器负载调整 `--jobs`。每次运行会覆盖指定的 CSV。
+
+```powershell
+python -m pip install numpy onnxruntime==1.28.0
+foreach ($rate in '0.8', '1.0', '1.2') {
+    python -B tools/check_speech.py "build/speech/synthesis-$rate.csv" --jobs 2 --speed $rate
+    if ($LASTEXITCODE -ne 0) { throw "请检查 $rate 倍速合成结果" }
+}
+```
+
+CSV 保留卡号、读法、口音、输入编号、波形时长、有效信号跨度、峰值、波形摘要和检查结果，不保存音频。脚本检查输出是否为有限数、总时长是否为 150 至 6,000 毫秒、绝对峰值是否在 0.015 至 5 之间，以及绝对值超过 0.01 的样本是否至少有 200 个且首尾跨度达到 70 毫秒。出现 `CHECK` 或总数不符时以失败状态退出。
+
+这些检查能发现缺项、静音或异常波形。音素与 IPA 一致仍可能出现重音、音色或弱读偏差，尤其是单独朗读的短词。语速是模型输入参数，时长不一定等比例变化。实际听感需要在目标设备试听，建议对照 `tomato` 的两种口音、`record` 的重音、`bass` 的两种词义和 `a` 的强弱读。设备回归范围见[测试记录](TESTS.md)。

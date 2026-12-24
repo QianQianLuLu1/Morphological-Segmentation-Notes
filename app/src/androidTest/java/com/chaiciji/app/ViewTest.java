@@ -260,6 +260,69 @@ public final class ViewTest {
         return null;
     }
 
+    @Test public void everyIntermediateCardShowsAChineseHint() throws Exception {
+        Store.Catalog library=Store.readLibrary(context());
+        java.util.regex.Pattern chinese=java.util.regex.Pattern.compile("[一-龥]");
+        int contextClues=0;
+        for(Rules.Card word:library.cards){
+            String hint=word.intermediateHint();
+            assertTrue(word.word,chinese.matcher(hint).find());
+            assertNotEquals(word.meaning,hint);
+            if(!word.clue.isEmpty()){
+                contextClues++;
+                String answer=word.meaning.substring(word.partOfSpeech().length()).trim().split("[，；（ 　]",2)[0];
+                assertFalse(word.word,hint.contains(answer));
+            }
+        }
+        assertEquals(444,contextClues);
+    }
+
+    @Test public void largeTextOnANarrowCardKeepsTheNumberAndContextReadable() throws Exception {
+        Store.Catalog library=Store.readLibrary(context());
+        runOnMain(()->{
+            Context base=context();
+            android.content.res.Configuration config=new android.content.res.Configuration(base.getResources().getConfiguration());
+            config.fontScale=2f;config.screenWidthDp=320;config.screenHeightDp=640;
+            Ui ui=new Ui(new ContextThemeWrapper(base.createConfigurationContext(config),R.style.Theme_Chaiciji));
+            WordSheet sheet=new WordSheet(ui,library.byId[3205],1,false,null,true);
+            int width=ui.dp(280),height=ui.dp(360);
+            sheet.measure(View.MeasureSpec.makeMeasureSpec(width,View.MeasureSpec.EXACTLY),
+                    View.MeasureSpec.makeMeasureSpec(height,View.MeasureSpec.EXACTLY));
+            sheet.layout(0,0,width,height);
+            TextView number=find(sheet,"NO. 3205");
+            assertNotNull(number);
+            View head=(View)number.getParent();
+            assertTrue("Card number exceeds the paper",number.getRight()<=head.getWidth()-head.getPaddingRight());
+            assertEquals("Card number must fit",1,number.getLineCount());
+            TextView grammar=find(sheet,"n. / vi. / vt.");
+            assertNotNull(grammar);
+            assertTrue("Do not stack individual letters",grammar.getLineCount()<=2);
+            assertNotNull(find(sheet,"鸟用树枝搭建的住所"));
+            assertNull(find(sheet,"巢"));
+        });
+    }
+
+    @Test public void shortMeaningsGetAContextClueWithoutGivingAwayTheAnswer() throws Exception {
+        Store.Catalog library=Store.readLibrary(context());
+        runOnMain(()->{
+            Ui ui=new Ui(context());
+            for(boolean study:new boolean[]{true,false}){
+                WordSheet sheet=new WordSheet(ui,library.byId[169],1,false,null,study);
+                assertNotNull(find(sheet,"语境提示"));
+                assertNotNull(find(sheet,"n."));
+                assertNotNull(find(sheet,"轻金属"));
+                assertNull(find(sheet,"铝"));
+                assertNotNull(find(sheet,library.byId[169].example));
+                sheet.showAnswer();
+                assertNotNull(find(sheet,"n. 铝"));
+            }
+            WordSheet challenge=new WordSheet(ui,library.byId[169],2,false,null);
+            challenge.showHint();
+            assertNull(find(challenge,"轻金属"));
+            assertNull(find(challenge,"铝"));
+        });
+    }
+
     @Test public void maskedAnswersAreAbsentFromTheTextTreeUntilRequested() throws Exception {
         runOnMain(()-> {
             Ui ui = new Ui(context());

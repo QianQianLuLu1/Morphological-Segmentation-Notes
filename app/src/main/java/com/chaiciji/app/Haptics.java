@@ -18,6 +18,8 @@ import static com.chaiciji.app.HapticPolicy.*;
 /** One dispatcher per foreground activity, shared by the page and its dialogs. */
 final class Haptics {
     private static final long RECHECK_MS=40;
+    // A cold dialog can spend about 200 ms waiting for its first buffer.
+    private static final int FIRST_FRAME_CHECKS=6;
     interface Device {
         boolean available();
         boolean adjustable();
@@ -86,7 +88,7 @@ final class Haptics {
         catch(RuntimeException ignored){return false;}
     }
     // Prepare only for this window or page while its first frame is drawn.
-    // A cold window can take several frames. Stop at commit or after three reads.
+    // Stop at commit or at the read limit, even if the window disappears.
     void onFirstFrame(View target,Cue cue,BooleanSupplier showing){
         int session=session();
         if(cue==null || session<0)return;
@@ -95,7 +97,7 @@ final class Haptics {
             class Check implements Runnable {
                 volatile boolean done;
                 volatile long allowedAt=-1;
-                int remaining=3;
+                int remaining=FIRST_FRAME_CHECKS;
                 @Override public void run(){
                     if(done || session!=generation)return;
                     long start=SystemClock.uptimeMillis();
