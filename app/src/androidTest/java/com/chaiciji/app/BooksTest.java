@@ -25,6 +25,51 @@ public class BooksTest {
     }
     @After public void close(){store.close();}
 
+    @Test public void customBookCRUDKeepsItsTermsSeparateAndDeletesOnlyTheChosenHistory() throws Exception {
+        int a=Notebooks.create(store,"  技术英语 "),b=Notebooks.create(store,"生活");
+        assertEquals("技术英语",store.state().books.get(a).name);
+        assertThrows(IllegalArgumentException.class,()->Notebooks.create(store,"技术英语"));
+        assertThrows(IllegalArgumentException.class,()->Notebooks.delete(store,1));
+        Notebooks.rename(store,b,"日常用语");
+        assertEquals("日常用语",store.state().books.get(b).name);
+        BookImport.Entry known=BookImport.Entry.reference(catalog.byId[2779]);
+        BookImport.Entry other=new BookImport.Entry("stagehand","舞台工作人员",0);
+        assertEquals(2,Notebooks.add(store,a,Arrays.asList(known,other,known)));
+        assertEquals(1,Notebooks.add(store,b,Collections.singletonList(other)));
+        Books.Volume volume=store.state().books.get(a);
+        assertEquals(2,volume.words.size());
+        Card lead=volume.words.get(0),manual=volume.words.get(1);
+        assertTrue(lead.id<0);assertEquals("lɛd",lead.primaryReading().usIpa);
+        assertNull(manual.primaryReading());
+        Books.goal(store,a,1,null,now);Books.grade(store,a,manual.id,0,2,now);
+        Books.answer(store,a,manual.id,UUID.randomUUID().toString(),0,Books.TEXT,"stagehand",now);
+        assertTrue(store.state().learning.achieved);
+        Notebooks.edit(store,a,manual.id,"后台工作人员");
+        assertEquals("后台工作人员",store.state().books.terms.get(manual.id).meaning);
+        assertEquals(1,store.state().books.get(a).learned.size());
+        File file=File.createTempFile("custom",".ccj",context.getCacheDir());
+        try{
+            Backup.write(store,file);
+            Notebooks.remove(store,a,manual.id);
+            assertEquals(0,store.state().books.get(a).learned.size());
+            assertEquals(0,store.state().books.get(a).answered);
+            Notebooks.delete(store,a);
+            assertNull(store.state().books.get(a));
+            assertTrue(store.state().learning.achieved);
+            assertEquals(1,store.state().books.get(b).words.size());
+            Backup.Report report=Backup.inspect(store,file);
+            assertEquals(2,report.customBooks);assertEquals(3,report.terms);
+            Backup.replace(store,file,report.digest);
+            assertEquals(1,store.state().books.get(a).right);
+            assertEquals("后台工作人员",store.state().books.terms.get(manual.id).meaning);
+            assertEquals(0,store.state().owned);
+        }finally{
+            file.delete();
+            File undo=Backup.previous(store);
+            if(undo!=null)undo.delete();
+        }
+    }
+
     @Test public void independentRatingsEvenForTheSameCardAndOnlyOneCalendarDay(){
         for(int book=1;book<=2;book++){
             Books.goal(store,book,1,null,now);

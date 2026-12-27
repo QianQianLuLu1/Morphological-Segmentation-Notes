@@ -269,12 +269,21 @@ final class Backup {
                     new String[]{""+i,WordIndex.NAMES[i]})!=1)throw invalid();
         }
         reject(db,"SELECT 1 FROM books WHERE trim(name)='' OR (exam IS NULL AND reserve<>0) LIMIT 1");
+        try(Cursor c=db.rawQuery("SELECT name FROM books WHERE id>=5",null)){
+            while(c.moveToNext()){
+                try{if(!Notebooks.name(c.getString(0)).equals(c.getString(0)))throw invalid();}
+                catch(IllegalArgumentException e){throw invalid();}
+            }
+        }
         reject(db,"SELECT 1 FROM book_days JOIN achievements USING(day) LIMIT 1");
         reject(db,"SELECT 1 FROM book_terms WHERE ref<0 OR ref>2147483646 OR (ref=0 AND trim(meaning)='') LIMIT 1");
         try(Cursor c=db.rawQuery("SELECT word,norm,meaning,ref FROM book_terms",null)){
             while(c.moveToNext()){
                 String word=c.getString(0),key=c.getString(1);
-                if(key.isEmpty() || !key.equals(Lookup.normalize(word)))throw invalid();
+                try{
+                    BookImport.Entry term=new BookImport.Entry(word,c.getString(2),c.getInt(3));
+                    if(!key.equals(term.norm) || !word.trim().equals(word))throw invalid();
+                }catch(IllegalArgumentException e){throw invalid();}
                 if(c.getInt(3)!=0){
                     Rules.Card card=index.card(c.getInt(3));
                     if(card==null || !card.word.equals(word))throw invalid();
