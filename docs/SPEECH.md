@@ -1,6 +1,14 @@
 # 离线英美发音
 
-拆词记在手机上用 Kokoro 合成 5,377 张卡的主词。每条读法都能分别点读英音和美音，5,515 条读法共对应 11,030 组英美发音。并列词形、相关词和例句只展示文字。统计口径见[词库说明](LEXICON.md#依据及数量)，操作与截图见[听英音和美音](GUIDE.md#听英音和美音)。
+拆词记在手机上用 Kokoro 合成英文单词和例句。每条读法都可分别点读英音和美音。1.4.0 在每档语速下共有 **33,474 组发音**。统计口径见[词库说明](LEXICON.md#依据及数量)，操作见[听英音和美音](GUIDE.md#听英音和美音)。
+
+| 内容 | 读法或句数 | 两种口音合计 |
+| --- | ---: | ---: |
+| 5,377 张四六级词卡的主词 | 5,515 | 11,030 |
+| 四六级例句 | 5,377 | 10,754 |
+| 四本备考词书新增的词条 | 5,845 | 11,690 |
+
+多本书引用同一词条时共用读法。自建词书关联了内置词条时可用该条的读音。仅有用户自填内容的库外词、并列词形和相关词不单独合成。
 
 ## 模型、声线与许可
 
@@ -33,15 +41,17 @@
 
 [pronunciation.py](../tools/pronunciation.py) 展开音素记号、统一重音位置并核对 IPA。为减少单独朗读短词时出现的额外音节，`standalone()` 可以调整主重音标记或在末尾提示停顿，保留元音和辅音序列。卡面音标不含这些提示。
 
-[制库脚本](../tools/build_lexicon.py) 将结果写入只读词库 `cet.sqlite`（`PRAGMA user_version = 4`）的 `pronunciation` 表。主键为 `(card, reading)`，`uk_tokens` 和 `us_tokens` 保存音素编号。学习记录按永久卡号关联。
+[制库脚本](../tools/build_lexicon.py) 将结果写入只读词库 `cet.sqlite`（`PRAGMA user_version = 5`）的 `pronunciation` 表。主键为 `(card, reading)`，`uk_tokens` 和 `us_tokens` 保存音素编号。学习记录按永久卡号关联。
+
+[examples.tsv](../tools/examples.tsv) 对应 `examples` 表，例句朗读在播放器和复核工具中使用读法编号 0。单词读法从 1 开始，切换例句和单词各取对应的音频。[books.tsv](../tools/books.tsv) 的扩展词读音写入 `extra` 表，编号从 100001 开始。
 
 ## 手机端合成与内存
 
 - [PronunciationPanel](../app/src/main/java/com/chaiciji/app/PronunciationPanel.java) 默认等待点读。开启「自动朗读单词」后，词卡首次显示读音时播放主读音。挑战模式点「给我提示」或「查看答案」后才显示读音。手动点读会取消尚未执行的自动朗读。
 - [PracticePages](../app/src/main/java/com/chaiciji/app/PracticePages.java) 在听音拼写新题出现时自动播放主读音，可以点「再听一次」。这个行为独立于卡面的自动朗读开关，两者共用口音和语速设置。默认美式、1.0×，也可选英式及 0.8×、1.2×。
 - [Kokoro](../app/src/main/java/com/chaiciji/app/Kokoro.java) 在首次请求时从 APK 只读映射未压缩的模型（92,361,116 字节）和声线（每份 522,240 字节）。每份声线有 510 行，每行 256 个浮点数。长度为 `n` 的编号序列使用从零计数的第 `n-1` 行，两端各加一个 0 后连同声线和语速送入模型。
-- [SpeechAudio](../app/src/main/java/com/chaiciji/app/SpeechAudio.java) 检查波形并裁短首尾静音，保留起音和尾音余量，转换为 24 kHz 单声道 16 位 PCM。Android 的 `AudioTrack` 直接播放内存中的样本。无需系统语音包、网络权限或预录音频。
-- [SpeechPlayer](../app/src/main/java/com/chaiciji/app/SpeechPlayer.java) 用单独的工作线程串行合成，按卡号、读法、口音和语速缓存最近的 PCM，样本总量上限为 2 MiB。模型、推理中间结果和播放器另占内存。播放结束后前台空闲约 60 秒、页面所在 Activity 暂停后约 5 秒会安排释放模型。销毁时释放模型并清空缓存。再次加载可能需要短暂等待。
+- [SpeechAudio](../app/src/main/java/com/chaiciji/app/SpeechAudio.java) 检查波形并裁短首尾静音，保留起音和尾音余量，转换为 24 kHz 单声道 16 位 PCM。单词波形最长 6 秒，例句最长 18 秒。Android 的 `AudioTrack` 直接播放内存中的样本。无需系统语音包、网络权限或预录音频。
+- [SpeechPlayer](../app/src/main/java/com/chaiciji/app/SpeechPlayer.java) 用单独的工作线程串行合成，按卡号、读法、口音和语速缓存最近的 PCM。自建词条还核对音素编号，避免编辑后沿用旧读音。单词和例句分开存取，样本总量上限为 2 MiB。模型、推理中间结果和播放器另占内存。播放结束后前台空闲约 60 秒、页面所在 Activity 暂停后约 5 秒会安排释放模型。销毁时释放模型并清空缓存。再次加载可能需要短暂等待。
 - 新点读会取消上一次请求。切换卡片、退到后台或收到耳机断开的系统通知会停止朗读。播放器在样本就绪时申请短暂音频焦点，失去焦点就结束播放。加载或播放失败时可再次点按重试。
 
 ## 构建与复核
@@ -52,17 +62,18 @@
 
 [APK 校验脚本](../tools/verify_apk.py)核对模型和声线的摘要与未压缩状态、四种 ABI 的原生库、16 KiB 对齐、权限及包内是否出现 MP3、WAV 或 OGG 文件。
 
-如需逐条验证模型能否输出有效信号，在开发机的 Python 3.12 环境中准备 NumPy 和 ONNX Runtime CPU 版，然后运行 [check_speech.py](../tools/check_speech.py)。每档语速都遍历[词库统计](LEXICON.md#依据及数量)中的全部英美发音组合。可按机器负载调整 `--jobs`。每次运行会覆盖指定的 CSV。
+如需逐条验证模型能否输出有效信号，在开发机的 Python 环境中准备 NumPy 和 ONNX Runtime CPU 版，然后运行 [check_speech.py](../tools/check_speech.py)。1.4.0 的全量检查使用主机 ONNX Runtime 1.31.1 和 1.0× 语速。Android 应用依赖版本为 1.28.0。可按机器负载调整 `--jobs`。每次运行会覆盖指定的 CSV。
 
 ```powershell
-python -m pip install numpy onnxruntime==1.28.0
-foreach ($rate in '0.8', '1.0', '1.2') {
-    python -B tools/check_speech.py "build/speech/synthesis-$rate.csv" --jobs 2 --speed $rate
-    if ($LASTEXITCODE -ne 0) { throw "请检查 $rate 倍速合成结果" }
-}
+python -m pip install numpy onnxruntime==1.31.1
+python -B tools/check_speech.py build/speech/cet.csv --subset cet --jobs 2 --speed 1.0
+python -B tools/check_speech.py build/speech/extra.csv --subset extra --jobs 2 --speed 1.0
+python -B tools/verify_speech_metrics.py build/speech/cet.csv build/speech/extra.csv --apk app/build/outputs/apk/debug/app-debug.apk
 ```
 
-CSV 保留卡号、读法、口音、输入编号、波形时长、有效信号跨度、峰值、波形摘要和检查结果，不保存音频。脚本检查输出是否为有限数、总时长是否为 150 至 6,000 毫秒、绝对峰值是否在 0.015 至 5 之间，以及绝对值超过 0.01 的样本是否至少有 200 个且首尾跨度达到 70 毫秒。
+两次合成均成功后，运行[复核脚本](../tools/verify_speech_metrics.py)逐条核对卡号、读法、单词、口音和完整输入编号，检查遗漏、重复和异常波形，并比对 APK 中的词库、模型和两套声线。已有验证记录时，可以直接用其中的两份 CSV 运行最后一条命令。省略 `--subset` 可一次合成所有读音。若另测 0.8× 或 1.2×，请分别命名和核验。同一轮复核只传入同一语速的数据。
+
+CSV 保留卡号、读法、口音、输入编号、波形时长、有效信号跨度、峰值、波形摘要和检查结果，不保存音频。脚本检查输出是否为有限数、总时长是否至少 150 毫秒且不超过相应上限、绝对峰值是否在 0.015 至 5 之间，以及绝对值超过 0.01 的样本是否至少有 200 个且首尾跨度达到 70 毫秒。
 
 波形未通过检查时标为 `CHECK`，同一次运行中同一卡号的波形摘要重复时标为 `DUPLICATE`。出现任一异常或总数不符时脚本以失败状态退出。
 

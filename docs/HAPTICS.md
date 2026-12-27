@@ -67,7 +67,7 @@
 
 ## 复核方法
 
-[HapticPolicyTest](../app/src/test/java/com/chaiciji/app/HapticPolicyTest.java) 验证节流和波形。[HapticTest](../app/src/androidTest/java/com/chaiciji/app/HapticTest.java) 通过可替换的 `Haptics.Device` 记录请求与顺序。Android 12 上的拆包暂停用例曾出现偶发异常，详见[验证范围](TESTS.md#验证范围)。复测入口见[设备测试](TESTS.md#设备测试)和[帧时间采集与复算](TESTS.md#帧时间采集与复算)。
+[HapticPolicyTest](../app/src/test/java/com/chaiciji/app/HapticPolicyTest.java) 验证节流和波形。[HapticTest](../app/src/androidTest/java/com/chaiciji/app/HapticTest.java) 通过可替换的 `Haptics.Device` 记录请求与顺序。一次诊断中，系统在测试请求暂停之后、Activity 实际暂停之前已完成揭晓。1.4.0 的用例在卡牌离袋后先暂停动画，确认还没揭晓，再触发 Activity 暂停与恢复，检查是否重复播放。历史异常和复测边界见[验证范围](TESTS.md#验证范围)。复测入口见[设备测试](TESTS.md#设备测试)和[帧时间采集与复算](TESTS.md#帧时间采集与复算)。
 
 [系统服务采样示例](performance/haptics/system.csv)中的时长包含系统处理开销，不能据此推算马达通电时间。模拟器可以核对请求和系统处理结果，实际强度、延迟与厂商差异需要在目标设备上体验。
 

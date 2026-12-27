@@ -1,6 +1,6 @@
 # 词库覆盖与复核
 
-当前应用使用[只读词库](../app/src/main/assets/cet.sqlite)（SQLite 版本标记 `user_version = 4`）。每一行大纲主词对应一个永久卡号，发音、拆词提示和学习记录都据此关联。本页列出计数口径、编辑规则和[复核命令](#可重复验证)。
+当前应用使用[只读词库](../app/src/main/assets/cet.sqlite)（SQLite 版本标记 `user_version = 5`）。每一行大纲主词对应一个永久卡号，发音、拆词提示和学习记录都据此关联。本页列出计数口径、编辑规则和[复核命令](#可重复验证)。
 
 ## 依据及数量
 
@@ -28,12 +28,51 @@
 
 母表 [lexicon.tsv](../tools/lexicon.tsv) 的 `page` / `row` 为印刷页和页内行号，`raw` / `related` 为规范化 Unicode 后的源栏文字。PDF 字体里的部分连字符提取为 G，撇号也有专用码点。[words.py](../tools/words.py) 按原表记法解析后缀替换、括号、数字标记及连字符，并为少数复合词还原空格。不同拼法、缩写、并列称谓和派生词只在对应卡内展示。对大纲中 Celsius、sober 后的非常用形式，卡面提示使用主拼写。
 
+## 扩展词书
+
+四六级保留原 5,377 个卡号。高考、考研、雅思、托福各按 [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a) 的考试标签选词，用于备考参考，不能据此判断官方大纲的收录范围。不同词书有重叠，学习进度互相独立。
+
+| 词书 | 来源标签 | 不同拼写 | 应用内词条 |
+| --- | --- | ---: | ---: |
+| 高考 | `gk` | 3,677 | 3,741 |
+| 考研 | `ky` | 4,801 | 4,844 |
+| 雅思 | `ielts` | 5,040 | 5,094 |
+| 托福 | `toefl` | 6,974 | 7,027 |
+
+四本书合并去重得到 10,856 个拼写。同一拼写若已有多张四六级义项卡，按原卡号分别收录，因此四本书合计关联 20,706 次，共引用 10,936 个不同编号。新增 5,845 条扩展词，应用内置词典合计 11,222 条，图鉴分母仍为 5,377。
+
+[books.tsv](../tools/books.tsv) 用 `card` 对应编号，`books` 保存以英文逗号分隔的标签。复用原卡时沿用原释义和发音。新增词的编号为 100001 至 105845，单独保存中文释义和两套发音。制库写入 `extra` 和 `book_cards`。可用 `python -B tools/verify_books.py` 对照仓库 `docs/词库复核原件.zip` 中的 ECDICT 原始表，核验全部拼写及标签。
+
+## 考试样本词频
+
+[frequency.tsv](../tools/frequency.tsv) 的 1,483 个不同拼写来自两组独立样本。下列来源项目均列明 MIT 许可，应用内保留署名和许可。此表只包含命中词及频次，不收录题面。两个来源的年份、题型和词形统计口径不同，应用分别排序。
+
+| 范围 | 复算规则 | 命中原词卡 |
+| --- | --- | ---: |
+| [四级阅读样本](https://github.com/a1393323447/CET4-WordCloud) | 1995 至 2019 年，含题干。筛选长度至少为二的英文词项，合并大小写后出现至少 12 次 | 643 |
+| [六级考试样本](https://github.com/wangjiuyi543-ui/cet6-vocabulary) | 2020 至 2025 年，按来源提供的词元计数。总次数至少 4，至少跨两个考试月份和两个年份 | 1,314 |
+
+同形词按拼写对应，命中的各义项会共享数值。门槛下的词和样本未覆盖的词在筛选表中都不标高频。六级样本也会命中四级基础词。单独筛选级别可能减少显示数。该结果仅反映样本中的出现情况。
+
+[复算脚本](../tools/verify_frequency.py) 先核对两个 Git 文件对象编号，再逐行比对全部频次。可按以下 PowerShell 命令取得对应版本，联网仅用于开发机复核。应用和日常构建直接使用内置表。
+
+```powershell
+New-Item -ItemType Directory -Force build/lexicon-inputs | Out-Null
+$four = Invoke-RestMethod 'https://api.github.com/repos/a1393323447/CET4-WordCloud/git/blobs/0ee543704f881ee775482853f6fe2d6a9bcf470e'
+$six = Invoke-RestMethod 'https://api.github.com/repos/wangjiuyi543-ui/cet6-vocabulary/git/blobs/e6c336c990d8e0e2cc0487684f88979b61f415fa'
+$dir = (Resolve-Path build/lexicon-inputs).Path
+[IO.File]::WriteAllBytes((Join-Path $dir 'reading4.json'), [Convert]::FromBase64String($four.content))
+[IO.File]::WriteAllBytes((Join-Path $dir 'lemmas6.csv'), [Convert]::FromBase64String($six.content))
+python -B tools/verify_frequency.py build/lexicon-inputs/reading4.json build/lexicon-inputs/lemmas6.csv
+```
+
 ## 读音、汉义和例句
 
 - 每种读法均有英式和美式 IPA。音标采用宽式转写，例如美式 /i/ 与 /ɪ/ 表示不同元音。美式母表使用 [ipa-dict en_US](https://github.com/open-dict-data/ipa-dict/tree/972cd67dd5f96bc5660e28070cde26e3928abcd7) 和 [CMUdict](https://github.com/cmusphinx/cmudict)，并作归一化及补订。英式转写和合成音素参考 [Misaki](https://github.com/hexgrad/misaki) 0.9.4 的英美词典，按词性和义项选取，再补齐缺失词条。
 - [pronunciation.tsv](../tools/pronunciation.tsv) 与母表一起维护。以永久卡号 `card` 加读法序号 `reading` 对应一组英美音标及合成音素。同卡的美式音标顺序须与母表 `ipa` 一致。每卡恰有一个主读音。多读音的 `label` 标明词性、强弱读或词义，查看答案前只显示序号。具体格式和例子见[发音数据说明](SPEECH.md)。
 - 释义与频次底稿来自 [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a)。项目调整了词义顺序、同形词、旧式术语与部分词性，使进阶提示尽量符合例句。词卡给出常用义，不穷举专业义。
 - 5,377 句英文例句互不重复，每句都出现完整的卡面单词。4,534 句由项目编写，其余 843 句来自 [Tatoeba 英语公开导出](https://downloads.tatoeba.org/exports/per_language/eng/)，包括 CC0 的 511 句和 CC BY 2.0 FR 的 332 句。保留的原句均已逐字核对文本、编号和作者，另核对了 CC0 子集的成员。来源、作者、许可保存在每行及应用数据库中。在显示例句的卡片下方点来源行可查看本地署名。
+- [examples.tsv](../tools/examples.tsv) 以卡号和主词对应原句，每行保存中文译文、英式和美式朗读音素。5,377 句均有译文，按原英文例句保留来源和许可。译文由本地模型辅助完成并经过复查修订，尚未全部由独立语言专家逐句审定。
 - 许可全文和数据来源在 [credits.txt](../app/src/main/assets/credits.txt) 以及应用「我的 → 词库来源与开源许可」。应用内置 [CC0 1.0 英文法律正文](https://creativecommons.org/publicdomain/zero/1.0/legalcode.en) 和 [CC BY 2.0 FR 法文法律正文](https://creativecommons.org/licenses/by/2.0/fr/legalcode.fr)。可用顶部按钮在出处与两份正文间跳转。网址用于标明出处，手机运行无需打开网页。
 
 ### 进阶模式如何提示
@@ -53,7 +92,7 @@
 
 ## 拆词记忆
 
-只读词库的 `morphology` 表包含 600 张卡的拆词提示，其中四级 473 张、六级新增 127 张。未收录的卡照常展示释义和例句。覆盖范围可在图鉴用「有拆解」查看。
+只读词库的 `morphology` 表包含 1,244 张卡的拆词提示，其中四级 906 张、六级新增 338 张。按分类和片段拼写分组得到 73 组前缀、450 组词根、70 组后缀。同一张卡可以在多个专题中出现。未收录的卡照常展示释义和例句。覆盖范围可在图鉴用「有拆解」查看。
 
 单独维护 [morphology.tsv](../tools/morphology.tsv)，编码为 UTF-8，列之间用制表符。示例取自 `impossible`。
 
@@ -66,7 +105,7 @@
 | `meanings` | `不\|可能的` | 逐段中文释义，每段最多 16 个字符 |
 | `hint` | 否定“有可能”，就是“不可能”。 | 针对当前义项写一句 6 到 80 个字符的中文提示 |
 
-`parts`、`types`、`meanings` 用竖线分隔，三列段数相同。前缀放在首段，右侧加短横。后缀放在非首段，左侧加短横。去掉标注后依次拼接，应与主词完全一致。脚本会拒绝重复的卡号或提示、占位内容及错配的词形，并检查总量至少为 500 条且覆盖两个级别。调整覆盖范围时，同步核对图鉴筛选测试及应用内的来源说明。
+`parts`、`types`、`meanings` 用竖线分隔，三列段数相同。前缀放在首段，右侧加短横。后缀放在非首段，左侧加短横。去掉标注后依次拼接，应与主词完全一致。脚本会拒绝重复的卡号或提示、占位内容及错配的词形，并检查总量至少为 1,200 条且覆盖两个级别。调整覆盖范围时，同步核对图鉴筛选测试及应用内的来源说明。
 
 拆词提示用于辅助记忆，部分采用现代拼写和中文联想。自动检查能发现格式、关联和来源不一致的问题，无法确认每个词义、读音或构词解释都准确。目前没有独立语言教师逐条审定的记录。
 
@@ -92,7 +131,7 @@ python -B tools/build_lexicon.py --verify
 python -B tools/test_build_lexicon.py
 ```
 
-`--verify` 只读核对三份 TSV、SQLite 结构与逐字段内容、外键、例句、读音、拼写组、稀有度和 [SHA-256 摘要](../app/src/main/assets/cet.sha256)。测试脚本在临时目录模拟重排、下架和错误输入。
+`--verify` 只读核对六份 TSV、SQLite 结构与逐字段内容、外键、例句、读音、拼写组、稀有度和 [SHA-256 摘要](../app/src/main/assets/cet.sha256)。测试脚本在临时目录模拟重排、下架和错误输入。
 
 修改 TSV 后运行 `python -B tools/build_lexicon.py`，会写入 `app/src/main/assets/cet.sqlite` 和 `cet.sha256`。再运行上面的两条命令，确认新词库与母表一致。SQLite 版本差异可能改变数据库文件的二进制布局。
 
@@ -116,4 +155,4 @@ python -B tools/verify_sentences.py build/lexicon-inputs/eng.bz2 build/lexicon-i
 | `cmu.txt`（CMUdict） | `81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22` |
 | `eng.bz2`（Tatoeba 英语详细语料） | `e6e5569bfd078aed816ad7670333e4241b59373014a39783a347d232e7b4d7f3` |
 | `eng_cc0.bz2`（Tatoeba 英语 CC0 子集） | `5f618742ccf2485934b2f56573d6b4f61bc7a6ccc6e87e0c12ddb6a47f554cfa` |
-| `cet.sqlite`（1.3.0 内置词库） | `d07f5137c142a887bbd304f0bc5985034d9a2ccba7d4743f40b913fef337c454` |
+| `cet.sqlite`（1.4.0 内置词库） | `f7bf839d348d98d7ca588199956e88651f0a43d106359d8af14244f0375ab350` |
