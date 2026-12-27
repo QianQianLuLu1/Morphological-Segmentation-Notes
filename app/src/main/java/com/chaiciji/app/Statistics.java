@@ -46,8 +46,11 @@ final class Statistics {
                 s.answered+=d.answered;s.right+=d.right;
             }
         }
-        if(all)try(Cursor c=db.rawQuery("SELECT day FROM achievements",null)){
-            while(c.moveToNext())s.day(c.getLong(0)).achieved=true;
+        if(all)try(Cursor c=db.rawQuery("SELECT s.day,c.day IS NOT NULL FROM study_days s LEFT JOIN checkins c USING(day)",null)){
+            while(c.moveToNext()){
+                Day d=s.day(c.getLong(0));
+                d.studied=true;d.achieved=c.getInt(1)!=0;
+            }
         }
         long prior=Long.MIN_VALUE;
         int run=0;

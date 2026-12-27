@@ -86,6 +86,7 @@ public final class Store extends Application {
     }
     static final class State {
         final WordIndex dictionary;
+        Books books;
         final Card[] cards;
         private final Card[] byId;
         final int[] copies;
@@ -210,6 +211,7 @@ public final class Store extends Application {
             installV5(db);
         }
         private void installV5(SQLiteDatabase db){
+            Books.install(db);
             db.execSQL("CREATE TABLE early_reviews(mode INTEGER NOT NULL,card INTEGER NOT NULL,due INTEGER NOT NULL,"+
                     "quiz TEXT NOT NULL,slot INTEGER NOT NULL,PRIMARY KEY(mode,card),"+
                     "FOREIGN KEY(mode,card) REFERENCES progress(mode,card),FOREIGN KEY(quiz,slot) REFERENCES answers(quiz,slot))");
@@ -417,7 +419,9 @@ public final class Store extends Application {
                     new Progress(c.getInt(1),c.getInt(2),c.getInt(3),c.getLong(4)));
             }
             s.active=active(db);
-            s.learning=Learning.overview(db,System.currentTimeMillis());
+            long now=System.currentTimeMillis();
+            s.learning=Learning.overview(db,now);
+            s.books=Books.read(db,catalog.dictionary,now);
             s.rewards=Rewards.read(db,s.learning.date);
             s.hasUndo=Backup.previous(this)!=null;
             s.packCount=(int)android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM packs",null);

@@ -90,6 +90,7 @@ final class SpeechPlayer {
             AudioTrack track=null;
             try{
                 String key=card.id+"/"+reading.index+"/"+us+"/"+speed;
+                if(card.id<0)key+="/"+java.util.Arrays.toString(us?reading.usTokens:reading.ukTokens);
                 short[] pcm=recent.get(key);
                 if(pcm==null){
                     pcm=engine().synthesize(reading,us,speed,()->current!=job);

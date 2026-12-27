@@ -207,7 +207,7 @@ final class Learning {
     static void checkGoal(SQLiteDatabase db,long now){
         long date=day(now);
         String[] today={""+date};
-        if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM achievements WHERE day=?)",today)!=0)return;
+        if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM checkins WHERE day=?)",today)!=0)return;
         Overview o=goal(db,date);
         if(o.needed()>0 || longForQuery(db,"SELECT EXISTS(SELECT 1 FROM review_info WHERE day=?)",today)==0)return;
         if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM schedule p JOIN catalog c USING(card) "+
@@ -217,8 +217,8 @@ final class Learning {
     static Overview overview(SQLiteDatabase db,long now){
         Overview o=goal(db,day(now));
         String[] today={""+o.date};
-        o.achieved=longForQuery(db,"SELECT EXISTS(SELECT 1 FROM achievements WHERE day=?)",today)!=0;
-        try(Cursor c=db.rawQuery("SELECT DISTINCT day FROM review_info WHERE day<=? ORDER BY day DESC",today)){
+        o.achieved=longForQuery(db,"SELECT EXISTS(SELECT 1 FROM checkins WHERE day=?)",today)!=0;
+        try(Cursor c=db.rawQuery("SELECT day FROM study_days WHERE day<=CAST(? AS INTEGER) ORDER BY day DESC",today)){
             long expected=o.date;
             while(c.moveToNext()){
                 long d=c.getLong(0);

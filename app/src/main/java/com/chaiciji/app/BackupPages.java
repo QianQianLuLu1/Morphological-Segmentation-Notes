@@ -155,6 +155,12 @@ final class BackupPages {
         compare(block,"手动目标",""+l.target,""+r.target);
         compare(block,"备考计划",l.plan,r.plan);
         compare(block,"闪卡 / 金卡",l.flash+" / "+l.gold,r.flash+" / "+r.gold);
+        s.line(block);
+        compare(block,"自定义词书",""+l.customBooks,""+r.customBooks);
+        compare(block,"自定义词条",""+l.terms,""+r.terms);
+        compare(block,"词书已学",""+l.bookLearned,""+r.bookLearned);
+        compare(block,"词书自评",""+l.bookReviews,""+r.bookReviews);
+        compare(block,"词书答题",""+l.bookAnswers,""+r.bookAnswers);
         u.add(body,block,MATCH,WRAP);u.gap(body,14);
         int add=r.extraCards(l),drop=l.extraCards(r),lost=l.extraLearned(r);
         if(add+drop+lost>0){

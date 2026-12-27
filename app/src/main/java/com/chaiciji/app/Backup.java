@@ -24,7 +24,8 @@ final class Backup {
             return "INSERT INTO "+name+" VALUES("+String.join(",",Collections.nCopies(fields.length(),"?"))+")";
         }
     }
-    // i = integer, n = nullable integer, s = short UTF text. Explicit order is part of format 1.
+    // i = integer, n = nullable integer, s = short UTF text, l = word note or normalized key.
+    // Each older format is a fixed prefix of this ordered list.
     private static final Table[] TABLES={
         new Table("packs","iiiiii"),new Table("draws","iiinn"),new Table("collection","iii"),
         new Table("progress","iiiii"),new Table("reviews","iiiiii"),new Table("goals","ii"),
@@ -32,12 +33,15 @@ final class Backup {
         new Table("quizzes","siiiii"),new Table("answers","siiiiiiis"),
         new Table("exam_plan","iiii"),new Table("auto_packs","i"),new Table("finishes","iiin"),
         new Table("daily_rounds","isii"),new Table("daily_questions","iiiiis"),
-        new Table("early_reviews","iiisi")
+        new Table("early_reviews","iiisi"),new Table("books","isini"),new Table("book_terms","iislli"),
+        new Table("book_progress","iiiiini"),new Table("book_reviews","iiiiiiii"),
+        new Table("book_answers","iiisiiiiis"),new Table("book_days","iiii")
     };
     static final class Report {
         final String digest;
         final long created,owned,reviews,answers,mistakes,packs,target,achievements;
         final long flash,gold;
+        final long customBooks,terms,bookLearned,bookReviews,bookAnswers;
         final String plan;
         private final BitSet cards=new BitSet(),learned=new BitSet();
         Report(SQLiteDatabase db,long created,String digest){
@@ -54,7 +58,12 @@ final class Backup {
             mistakes=longForQuery(db,"SELECT COUNT(*) FROM word_stats WHERE active=1",null);
             packs=longForQuery(db,"SELECT COUNT(*) FROM packs",null);
             target=longForQuery(db,"SELECT target FROM goals WHERE id=1",null);
-            achievements=longForQuery(db,"SELECT COUNT(*) FROM achievements",null);
+            achievements=longForQuery(db,"SELECT COUNT(*) FROM checkins",null);
+            customBooks=longForQuery(db,"SELECT COUNT(*) FROM books WHERE id>=5",null);
+            terms=longForQuery(db,"SELECT COUNT(*) FROM book_terms",null);
+            bookLearned=longForQuery(db,"SELECT COUNT(*) FROM book_progress",null);
+            bookReviews=longForQuery(db,"SELECT COUNT(*) FROM book_reviews",null);
+            bookAnswers=longForQuery(db,"SELECT COUNT(*) FROM book_answers",null);
             flash=longForQuery(db,"SELECT COUNT(*) FROM finishes",null);
             gold=longForQuery(db,"SELECT COUNT(*) FROM finishes WHERE hits=2",null);
             ExamPlan p=Learning.savedPlan(db,Learning.day(System.currentTimeMillis()));
@@ -126,7 +135,7 @@ final class Backup {
                                 if(c.isNull(col))continue;
                             }
                             if(c.isNull(col))throw invalid();
-                            if(kind=='s')out.writeUTF(c.getString(col));else out.writeLong(c.getLong(col));
+                            if(kind=='s' || kind=='l')out.writeUTF(c.getString(col));else out.writeLong(c.getLong(col));
                         }
                     }
                 }
@@ -155,9 +164,9 @@ final class Backup {
                     for(long n=0;n<count;n++){
                         for(int col=1;col<=table.fields.length();col++){
                             char type=table.fields.charAt(col-1);
-                            if(type=='s'){
+                            if(type=='s' || type=='l'){
                                 String str=in.readUTF();
-                                if(str.length()>100 || (characters+=str.length())>50_000_000)throw invalid();
+                                if(str.length()>(type=='s'?100:500) || (characters+=str.length())>50_000_000)throw invalid();
                                 insert.bindString(col,str);
                             }else if(type=='n' && !in.readBoolean())insert.bindNull(col);
                             else insert.bindLong(col,in.readLong());
@@ -167,7 +176,9 @@ final class Backup {
                 }
             }
             if(in.read()!=-1 || created<0)throw invalid();
+            if(format<3)Books.seed(db);
             validate(db,cards);
+            validateBooks(db,catalog.dictionary);
             if(format==1)Rewards.backfill(db);
             else validateFinishes(db);
             return created;
@@ -251,6 +262,36 @@ final class Backup {
                 if(!seen.contains(c.getInt(0)))throw invalid();
             }
         }
+    }
+    private static void validateBooks(SQLiteDatabase db,WordIndex index) throws IOException {
+        for(int i=1;i<Books.FIRST_CUSTOM;i++){
+            if(longForQuery(db,"SELECT COUNT(*) FROM books WHERE id=? AND name=? COLLATE BINARY",
+                    new String[]{""+i,WordIndex.NAMES[i]})!=1)throw invalid();
+        }
+        reject(db,"SELECT 1 FROM books WHERE trim(name)='' OR (exam IS NULL AND reserve<>0) LIMIT 1");
+        reject(db,"SELECT 1 FROM book_days JOIN achievements USING(day) LIMIT 1");
+        reject(db,"SELECT 1 FROM book_terms WHERE ref<0 OR ref>2147483646 OR (ref=0 AND trim(meaning)='') LIMIT 1");
+        try(Cursor c=db.rawQuery("SELECT word,norm,meaning,ref FROM book_terms",null)){
+            while(c.moveToNext()){
+                String word=c.getString(0),key=c.getString(1);
+                if(key.isEmpty() || !key.equals(Lookup.normalize(word)))throw invalid();
+                if(c.getInt(3)!=0){
+                    Rules.Card card=index.card(c.getInt(3));
+                    if(card==null || !card.word.equals(word))throw invalid();
+                }
+            }
+        }
+        reject(db,"SELECT 1 FROM book_progress p LEFT JOIN book_terms t ON t.book=p.book AND t.id=-p.card "+
+                "WHERE p.book>=5 AND t.id IS NULL LIMIT 1");
+        try(Cursor c=db.rawQuery("SELECT book,card FROM book_progress WHERE book<5",null)){
+            while(c.moveToNext())if(!index.contains(c.getInt(0),c.getInt(1)))throw invalid();
+        }
+        reject(db,"SELECT book,card,reviews FROM book_progress EXCEPT SELECT book,card,COUNT(*) FROM book_reviews GROUP BY book,card");
+        reject(db,"SELECT 1 FROM book_reviews r WHERE first<>(id=(SELECT min(id) FROM book_reviews "+
+                "WHERE book=r.book AND card=r.card)) LIMIT 1");
+        reject(db,"SELECT 1 FROM book_progress p JOIN book_reviews r ON r.id=(SELECT max(id) FROM book_reviews "+
+                "WHERE book=p.book AND card=p.card) WHERE r.next_at<>p.due OR (p.early IS NOT NULL AND NOT EXISTS "+
+                "(SELECT 1 FROM book_answers a WHERE a.book=p.book AND a.card=p.card AND a.correct=0)) LIMIT 1");
     }
     private static void validateFinishes(SQLiteDatabase db) throws IOException {
         // The first qualifying consecutive pair is permanent, even if the learner
