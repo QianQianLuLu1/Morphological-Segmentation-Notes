@@ -25,6 +25,7 @@ final class WordSheet extends LinearLayout {
     private boolean soundShown,presented;
     private PronunciationPanel sounds;
     private LinearLayout foot;
+    private final RewardArt foil;
     boolean answered,hint;
     WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer){
         this(u,w,mode,answered,onAnswer,false);
@@ -33,7 +34,10 @@ final class WordSheet extends LinearLayout {
         super(u.ctx);
         this.u=u;this.w=w;this.mode=mode;this.answered=answered||mode==0;this.onAnswer=onAnswer;
         setOrientation(VERTICAL);
-        setBackground(u.shape(SOFT[w.tier],26,INK,2));
+        MainActivity owner=u.ctx instanceof MainActivity?(MainActivity)u.ctx:null;
+        int finish=owner==null || owner.state==null?0:owner.state.rewards.tier(w.id);
+        foil=finish==0?null:new RewardArt(u,finish);
+        setBackground(finish==0?u.shape(SOFT[w.tier],26,INK,2):RewardArt.rim(u,finish,26));
         u.pad(this,7,7);
         setElevation(u.dp(5));
         paper=u.col();
@@ -48,9 +52,13 @@ final class WordSheet extends LinearLayout {
         u.gap(head,8);
         u.add(head,u.fitStart("CET-"+w.level,9,13,SUB,true),0,MATCH,1);
         u.gap(head,6);
+        if(finish>0){
+            TextView badge=u.chip(Rewards.FINISH[finish],finish==2?SUN:AQUA,finish==2?DARK[3]:TEAL);
+            u.pad(badge,6,2);u.add(head,badge,46,26);u.gap(head,5);
+        }
         TextView sn=u.fit("NO. "+w.number(),8,12,SUB,true);
         sn.setTypeface(MONO);sn.setGravity(END|CENTER_VERTICAL);
-        u.add(head,sn,0,MATCH,1.55f);
+        u.add(head,sn,0,MATCH,finish==0?1.55f:1.32f);
         body=u.col();
         u.pad(body,compact?14:19,0);
         scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
@@ -83,9 +91,14 @@ final class WordSheet extends LinearLayout {
         }
         render();
     }
+    @Override protected void dispatchDraw(Canvas canvas){
+        super.dispatchDraw(canvas);
+        if(foil!=null && presented)foil.draw(canvas,this);
+    }
     void present(boolean fresh){
         if(presented)return;
         presented=true;
+        if(foil!=null)invalidate();
         if(sounds!=null)sounds.ready(fresh);
     }
     boolean showHint(){
@@ -163,6 +176,7 @@ final class WordSheet extends LinearLayout {
             if(isAttachedToWindow())Motion.enter(u,example,0,7,Motion.SWAP,34);
         }
         if(answered){
+            if(w.morphology!=null)showParts(w.morphology,compact);
             if(!w.aliases.isEmpty()){
                 boolean nonstandard=w.word.equals("Celsius")||w.word.equals("sober");
                 String note=nonstandard?"（建议使用卡面拼写）":
@@ -185,6 +199,39 @@ final class WordSheet extends LinearLayout {
         }
     }
     private static final Pattern PARTS=Pattern.compile("(?:^|　)((?:[a-z]+\\.)+|情态动词)");
+    private void showParts(Morphology m,boolean compact){
+        u.gap(notes,compact?12:16);
+        LinearLayout title=u.row();u.add(title,u.icon(STACK,TEAL),17,17);u.gap(title,5);
+        u.add(title,u.txt("拆词记忆",14,TEAL,true),0,WRAP,1);u.add(notes,title,MATCH,WRAP);
+        u.gap(notes,9);
+        boolean vertical=getResources().getConfiguration().fontScale>=1.45f ||
+                (m.parts.length>2 && (u.narrowSide() || u.wide()));
+        LinearLayout parts=vertical?u.col():u.row();
+        int[] colors={TEAL,0xff7046a5,0xff88530e,0xff265c95};
+        int[] fills={AQUA,SOFT[2],SOFT[3],SOFT[1]};
+        for(int i=0;i<m.parts.length;i++){
+            int color="前缀".equals(m.types[i])?1:"后缀".equals(m.types[i])?2:i>0 && !"前缀".equals(m.types[0])?3:0;
+            LinearLayout tile=vertical?u.row():u.col();
+            tile.setGravity(CENTER);u.pad(tile,6,7);tile.setBackground(u.shape(fills[color],13));
+            if(i>0){
+                if(vertical)u.gap(parts,5);
+                else u.add(parts,u.fit("+",9,15,SUB,true),16,32);
+            }
+            TextView part=u.fit(m.parts[i],9,19,colors[color],true);
+            TextView type=u.fit(m.types[i],8,11,colors[color],false);
+            TextView gloss=u.fit(m.glosses[i],8,13,INK,true);
+            if(vertical){
+                u.add(tile,part,0,36,1.25f);u.add(tile,type,0,36,.88f);
+                u.add(tile,gloss,0,36,1.5f);u.add(parts,tile,MATCH,WRAP);
+            }else{
+                u.add(tile,type,MATCH,17);u.add(tile,part,MATCH,28);
+                u.add(tile,gloss,MATCH,22);u.add(parts,tile,0,WRAP,1);
+            }
+        }
+        u.add(notes,parts,MATCH,WRAP);u.gap(notes,9);
+        TextView hint=u.txt(m.hint,14,INK,false);hint.setLineSpacing(u.dp(3),1.07f);
+        u.add(notes,hint,MATCH,WRAP);
+    }
     private void field(LinearLayout content,String name,String value){
         u.gap(content,12); u.add(content,u.txt(name+"   "+value,14,SUB,false),MATCH,WRAP);
     }

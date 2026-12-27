@@ -2,6 +2,12 @@
     <string name="app_name">拆词记</string>
     <string name="word_count">%1$d 词</string>
     <string name="remaining">本轮剩余 %1$d 词</string>
+    <string name="today_phase">%1$s · %2$s</string>
+    <string name="exam_picker">%1$s\u0020\u0020›</string>
+    <string name="exam_countdown">距考试 %1$d 天</string>
+    <string name="exam_revision">%1$s剩余 %2$d 个新词。已进入考前 %3$d 天复习期，今天只安排到期复习。</string>
+    <string name="exam_today">今天只安排到期复习，明天恢复每天 %1$d 个新词。若要开始下一轮备考，请选择新的考试日期。</string>
+    <string name="exam_preview">%1$s共 %2$d 词，剩余 %3$d 词。安排 %4$d 天学新词，预留 %5$d 天复习。\n今日目标 %6$d 词，已学 %7$d 词。次日按进度重算。%8$s</string>
     <string name="card_count">共 %1$d 张</string>
     <string name="enrolled_mode">%1$s ✓</string>
     <string name="collected_mode">%1$s已加入%2$s学习</string>

@@ -27,7 +27,16 @@ final class Learning {
     }
     static final class Overview {
         long date=LocalDate.now().toEpochDay();
-        int target=DEFAULT,required=DEFAULT,fresh,repeated,streak,mistakes;
+        int target=DEFAULT,required=DEFAULT,fresh,repeated,streak,mistakes,remaining;
+        final int[] todayNew=new int[3];
+        ExamPlan plan;
+        int pool(){return plan==null?0:plan.pool;}
+        boolean reviewing(){return plan!=null && plan.days(date)==0;}
+        int needed(){return Math.max(0,required-fresh);}
+        String goalLabel(){
+            if(reviewing())return "复习期 · 还剩 "+remaining+" 个新词";
+            return required==0?"新词已学完":"新词  "+fresh+" / "+required;
+        }
         boolean achieved;
         final Map<Integer,Word> words=new HashMap<>();
         boolean wrong(int card){Word word=words.get(card);return word!=null && word.active;}
@@ -100,7 +109,9 @@ final class Learning {
     static void record(SQLiteDatabase db,long review,int card,int mode,long now,int grade,boolean firstMode){
         Word old=word(db,card);
         db.execSQL("INSERT INTO review_info VALUES(?,?,?,?)",new Object[]{review,day(now),old==null?1:0,firstMode?1:0});
-        put(db,card,rating(old,mode,grade,now));
+        Word changed=rating(old,mode,grade,now);
+        put(db,card,changed);
+        if(changed.remembered==2)Rewards.flash(db,card,day(now));
     }
     static void remove(SQLiteDatabase db,int card){
         db.execSQL("UPDATE word_stats SET active=0,correct=0,forgotten=0 WHERE card=? AND active=1",new Object[]{card});
@@ -122,6 +133,7 @@ final class Learning {
                     round.kind,round.scope,round.questions.size(),round.wrongOnly?1:0});
             db.execSQL("INSERT INTO answers VALUES(?,?,?,?,?,?,?,?,?)",new Object[]{round.id,slot,card,mode,
                     q.kind,now,day(now),right?1:0,response});
+            Rewards.answer(db,card,right,day(now));
             if(!right){
                 put(db,card,new Word(w.mode,w.remembered,w.forgotten,w.errors+1,now,true,0));
             }else if(w.active){
@@ -137,31 +149,63 @@ final class Learning {
         db.beginTransaction();
         try{
             db.execSQL("UPDATE goals SET target=? WHERE id=1",new Object[]{count});
+            db.delete("exam_plan",null,null);
+            checkGoal(db,now);
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+    static void plan(SQLiteDatabase db,ExamPlan plan,long now){
+        db.beginTransaction();
+        try{
+            long date=day(now);
+            ExamPlan p=ExamPlan.revise(savedPlan(db,date),plan.pool,plan.exam,plan.reserve,date);
+            db.execSQL("INSERT OR REPLACE INTO exam_plan VALUES(1,?,?,?)",new Object[]{p.pool,p.exam,p.reserve});
             checkGoal(db,now);
             db.setTransactionSuccessful();
         }finally{db.endTransaction();}
     }
     private static int target(SQLiteDatabase db){return (int)longForQuery(db,"SELECT target FROM goals WHERE id=1",null);}
+    static ExamPlan savedPlan(SQLiteDatabase db,long date){
+        try(Cursor c=db.rawQuery("SELECT pool,exam,reserve FROM exam_plan WHERE id=1",null)){
+            if(!c.moveToFirst())return null;
+            ExamPlan p=new ExamPlan(c.getInt(0),c.getLong(1),c.getInt(2));
+            return p.active(date)?p:null;
+        }
+    }
+    private static Overview goal(SQLiteDatabase db,long date){
+        Overview o=new Overview();
+        o.date=date;o.target=target(db);
+        String[] today={""+date};
+        o.plan=savedPlan(db,date);
+        String filter=o.pool()==0?"":" AND c.level="+LEVELS[o.pool()];
+        o.remaining=(int)longForQuery(db,"SELECT COUNT(*) FROM catalog c WHERE c.active=1"+filter+
+                " AND NOT EXISTS(SELECT 1 FROM word_stats w WHERE w.card=c.card)",null);
+        try(Cursor c=db.rawQuery("SELECT SUM(CASE WHEN c.active=1 AND c.level=4 THEN i.first_global ELSE 0 END),"+
+                "SUM(CASE WHEN c.active=1 AND c.level=6 THEN i.first_global ELSE 0 END),"+
+                "SUM(1-i.first_mode) FROM review_info i JOIN reviews r ON r.id=i.review "+
+                "JOIN catalog c ON c.card=r.card WHERE i.day=?",today)){
+            if(c.moveToFirst()){
+                o.todayNew[1]=c.getInt(0);o.todayNew[2]=c.getInt(1);
+                o.todayNew[0]=o.todayNew[1]+o.todayNew[2];
+                o.fresh=o.todayNew[o.pool()];o.repeated=c.getInt(2);
+            }
+        }
+        o.required=o.plan==null?Math.min(o.target,o.fresh+o.remaining):o.plan.target(date,o.remaining,o.fresh);
+        return o;
+    }
     static void checkGoal(SQLiteDatabase db,long now){
         long date=day(now);
         String[] today={""+date};
         if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM achievements WHERE day=?)",today)!=0)return;
-        int n=(int)longForQuery(db,"SELECT COALESCE(SUM(first_global),0) FROM review_info WHERE day=?",today);
-        int goal=target(db);
-        if(n<goal && (longForQuery(db,"SELECT EXISTS(SELECT 1 FROM catalog c WHERE c.active=1 AND "+
-                "NOT EXISTS(SELECT 1 FROM word_stats w WHERE w.card=c.card))",null)!=0 ||
-                longForQuery(db,"SELECT EXISTS(SELECT 1 FROM review_info WHERE day=?)",today)==0))return;
+        Overview o=goal(db,date);
+        if(o.needed()>0 || longForQuery(db,"SELECT EXISTS(SELECT 1 FROM review_info WHERE day=?)",today)==0)return;
         if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM progress p JOIN catalog c USING(card) "+
                 "WHERE c.active=1 AND p.reviews>0 AND p.due<=?)",new String[]{""+now})!=0)return;
-        db.execSQL("INSERT OR IGNORE INTO achievements VALUES(?,?,?)",new Object[]{date,Math.min(n,goal),now});
+        db.execSQL("INSERT OR IGNORE INTO achievements VALUES(?,?,?)",new Object[]{date,o.required,now});
     }
     static Overview overview(SQLiteDatabase db,long now){
-        Overview o=new Overview();
-        o.date=day(now);o.target=target(db);
+        Overview o=goal(db,day(now));
         String[] today={""+o.date};
-        try(Cursor c=db.rawQuery("SELECT SUM(first_global),SUM(1-first_mode) FROM review_info WHERE day=?",today)){
-            if(c.moveToFirst()){o.fresh=c.getInt(0);o.repeated=c.getInt(1);}
-        }
         o.achieved=longForQuery(db,"SELECT EXISTS(SELECT 1 FROM achievements WHERE day=?)",today)!=0;
         try(Cursor c=db.rawQuery("SELECT DISTINCT day FROM review_info WHERE day<=? ORDER BY day DESC",today)){
             long expected=o.date;
@@ -179,8 +223,6 @@ final class Learning {
                 if(word.active)o.mistakes++;
             }
         }
-        int total=(int)longForQuery(db,"SELECT COUNT(*) FROM catalog WHERE active=1",null);
-        o.required=Math.min(o.target,o.fresh+total-o.words.size());
         return o;
     }
 }

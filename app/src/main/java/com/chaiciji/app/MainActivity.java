@@ -211,7 +211,15 @@ public final class MainActivity extends ComponentActivity {
         busy=true;
         app.update(work,s->{
             if(isDestroyed()||isFinishing())return;
+            State before=state;
             busy=false;state=s;done.accept(session);
+            if(before!=null && userAction && visible){
+                Rewards previous=before.rewards,now=s.rewards;
+                int medals=now.badges()-previous.badges();
+                String reward=now.gold>previous.gold?"解锁金卡":now.flash>previous.flash?"解锁闪卡":"";
+                if(medals>0)reward+=(reward.isEmpty()?"":"  ·  ")+"获得 "+medals+" 枚勋章";
+                if(!reward.isEmpty())toast(reward);
+            }
         },e->{
             if(isDestroyed()||isFinishing())return;
             busy=false;returning=false;pageMotion.cancelBack();
@@ -402,7 +410,7 @@ public final class MainActivity extends ComponentActivity {
     private int poolAccent(){return pool==1?BLUE:pool==2?LILAC:MINT;}
     private String progressLabel(){
         Learning.Overview o=state.learning;
-        String task=o.achieved?"今日已达标":o.required==0?"新词已学完":"今日新词 "+o.fresh+" / "+o.required;
+        String task=o.achieved?"今日已达标":o.reviewing()?"考前复习中":o.required==0?"新词已学完":"今日新词 "+o.fresh+" / "+o.required;
         return "已收集 "+state.owned+" / "+state.cards.length+"    ·    "+task;
     }
     private void sealed(int selected){

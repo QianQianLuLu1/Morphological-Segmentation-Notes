@@ -1,6 +1,6 @@
 # 离线英美发音
 
-拆词记 1.1.0 在手机上用 Kokoro 合成 5,377 张卡的主词。同卡有多种读法时，每条都能分别点读英音和美音。并列词形、相关词和例句只展示文字。读法数量见[词库统计](LEXICON.md#依据及数量)，操作与截图见[听英音和美音](GUIDE.md#听英音和美音)。
+拆词记在手机上用 Kokoro 合成 5,377 张卡的主词。每条读法都能分别点读英音和美音，5,515 条读法共对应 11,030 组英美发音。并列词形、相关词和例句只展示文字。统计口径见[词库说明](LEXICON.md#依据及数量)，操作与截图见[听英音和美音](GUIDE.md#听英音和美音)。
 
 ## 模型、声线与许可
 
@@ -20,7 +20,7 @@
 | 字段 | 约定 |
 | --- | --- |
 | `card`、`word`、`reading` | 匹配 [lexicon.tsv](../tools/lexicon.tsv) 的永久卡号 `id` 和主词 `word`。读法序号从 1 开始，依母表 `ipa` 用英文逗号和空格分隔后的顺序排列 |
-| `label`、`is_primary` | 多读音卡的标签要非空、互不重复。每卡恰有一条标为 `1`，供自动朗读使用，其余标为 `0` |
+| `label`、`is_primary` | 多读音卡的标签非空、互不重复。每卡恰有一条标为 `1`，供自动朗读和听音拼写使用，其余标为 `0` |
 | `uk_ipa`、`us_ipa` | 卡面显示的宽式音标，不带两侧斜线。修改美音时同步修改母表的 `ipa` |
 | `uk_phones`、`us_phones` | 分别对应上述音标的模型音素。按 Misaki 记号在元音前标重音，例如 `A` 代表 /eɪ/，英式 `Q` 代表 /əʊ/，美式 `O` 代表 /oʊ/ |
 
@@ -31,11 +31,14 @@
 | 1 | 名词 | 1 | ˈrekɔːd | ˈrɛkərd | `ɹˈɛkɔːd` | `ɹˈɛkəɹd` |
 | 2 | 动词 | 0 | rɪˈkɔːd | rɪˈkɔrd | `ɹɪkˈɔːd` | `ɹɪkˈɔɹd` |
 
-[pronunciation.py](../tools/pronunciation.py) 展开音素记号、统一重音位置并核对 IPA。为减少单独朗读短词时出现的额外音节，`standalone()` 可以调整主重音标记或在末尾提示停顿，保留元音和辅音序列。卡面音标不含这些提示。制库脚本将结果写入第三版只读词库的 `pronunciation` 表，主键为 `(card, reading)`，`uk_tokens` 和 `us_tokens` 保存音素编号。学习记录仍按原卡号保存。
+[pronunciation.py](../tools/pronunciation.py) 展开音素记号、统一重音位置并核对 IPA。为减少单独朗读短词时出现的额外音节，`standalone()` 可以调整主重音标记或在末尾提示停顿，保留元音和辅音序列。卡面音标不含这些提示。
+
+[制库脚本](../tools/build_lexicon.py) 将结果写入只读词库 `cet.sqlite`（`PRAGMA user_version = 4`）的 `pronunciation` 表。主键为 `(card, reading)`，`uk_tokens` 和 `us_tokens` 保存音素编号。学习记录按永久卡号关联。
 
 ## 手机端合成与内存
 
-- [PronunciationPanel](../app/src/main/java/com/chaiciji/app/PronunciationPanel.java) 默认等待点读。开启自动朗读后，新卡首次显示读音时才请求主读音。挑战模式须先给提示或查看答案。手动选择口音优先于尚未执行的自动朗读。
+- [PronunciationPanel](../app/src/main/java/com/chaiciji/app/PronunciationPanel.java) 默认等待点读。开启「自动朗读单词」后，词卡首次显示读音时播放主读音。挑战模式点「给我提示」或「查看答案」后才显示读音。手动点读会取消尚未执行的自动朗读。
+- [PracticePages](../app/src/main/java/com/chaiciji/app/PracticePages.java) 在听音拼写新题出现时自动播放主读音，可以点「再听一次」。这个行为独立于卡面的自动朗读开关，两者共用口音和语速设置。默认美式、1.0×，也可选英式及 0.8×、1.2×。
 - [Kokoro](../app/src/main/java/com/chaiciji/app/Kokoro.java) 在首次请求时从 APK 只读映射未压缩的模型（92,361,116 字节）和声线（每份 522,240 字节）。每份声线有 510 行，每行 256 个浮点数。长度为 `n` 的编号序列使用从零计数的第 `n-1` 行，两端各加一个 0 后连同声线和语速送入模型。
 - [SpeechAudio](../app/src/main/java/com/chaiciji/app/SpeechAudio.java) 检查波形并裁短首尾静音，保留起音和尾音余量，转换为 24 kHz 单声道 16 位 PCM。Android 的 `AudioTrack` 直接播放内存中的样本。无需系统语音包、网络权限或预录音频。
 - [SpeechPlayer](../app/src/main/java/com/chaiciji/app/SpeechPlayer.java) 用单独的工作线程串行合成，按卡号、读法、口音和语速缓存最近的 PCM，样本总量上限为 2 MiB。模型、推理中间结果和播放器另占内存。播放结束后前台空闲约 60 秒、页面所在 Activity 暂停后约 5 秒会安排释放模型。销毁时释放模型并清空缓存。再次加载可能需要短暂等待。
@@ -43,19 +46,11 @@
 
 ## 构建与复核
 
-源码已包含模型、两套声线和词库。按[构建说明](BUILD.md)准备 JDK、Android SDK 和 Gradle 依赖即可打包。以下命令在项目根目录运行，`--offline` 要求开发机已缓存构建依赖。Python 仅用于额外校验及维护。
+源码已包含模型、两套声线和词库。按[构建说明](BUILD.md)准备 JDK、Android SDK 和 Gradle 依赖即可打包。Python 用于数据维护和额外校验。
 
-```powershell
-.\gradlew.bat --offline :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
-python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
-```
+编辑发音表后，在项目根目录运行 `python -B tools/build_lexicon.py` 重建词库及摘要，再按[本地检查](TESTS.md#本地检查)验证词库、构建并校验调试 APK。只核对现有词库时可直接运行 `python -B tools/build_lexicon.py --verify`。
 
-APK 校验包括模型和声线的摘要与未压缩状态、四种 ABI 的原生库、16 KiB 对齐、权限及包内是否出现 MP3、WAV 或 OGG 文件。编辑发音表后，先用 `python -B tools/build_lexicon.py` 重建词库及摘要，再执行以下检查并重新构建 APK。只核对现有词库时可直接运行检查。
-
-```powershell
-python -B tools/build_lexicon.py --verify
-python -B tools/test_build_lexicon.py
-```
+[APK 校验脚本](../tools/verify_apk.py)核对模型和声线的摘要与未压缩状态、四种 ABI 的原生库、16 KiB 对齐、权限及包内是否出现 MP3、WAV 或 OGG 文件。
 
 如需逐条验证模型能否输出有效信号，在开发机的 Python 3.12 环境中准备 NumPy 和 ONNX Runtime CPU 版，然后运行 [check_speech.py](../tools/check_speech.py)。每档语速都遍历[词库统计](LEXICON.md#依据及数量)中的全部英美发音组合。可按机器负载调整 `--jobs`。每次运行会覆盖指定的 CSV。
 
@@ -67,6 +62,8 @@ foreach ($rate in '0.8', '1.0', '1.2') {
 }
 ```
 
-CSV 保留卡号、读法、口音、输入编号、波形时长、有效信号跨度、峰值、波形摘要和检查结果，不保存音频。脚本检查输出是否为有限数、总时长是否为 150 至 6,000 毫秒、绝对峰值是否在 0.015 至 5 之间，以及绝对值超过 0.01 的样本是否至少有 200 个且首尾跨度达到 70 毫秒。出现 `CHECK` 或总数不符时以失败状态退出。
+CSV 保留卡号、读法、口音、输入编号、波形时长、有效信号跨度、峰值、波形摘要和检查结果，不保存音频。脚本检查输出是否为有限数、总时长是否为 150 至 6,000 毫秒、绝对峰值是否在 0.015 至 5 之间，以及绝对值超过 0.01 的样本是否至少有 200 个且首尾跨度达到 70 毫秒。
 
-这些检查能发现缺项、静音或异常波形。音素与 IPA 一致仍可能出现重音、音色或弱读偏差，尤其是单独朗读的短词。语速是模型输入参数，时长不一定等比例变化。实际听感需要在目标设备试听，建议对照 `tomato` 的两种口音、`record` 的重音、`bass` 的两种词义和 `a` 的强弱读。设备回归范围见[测试记录](TESTS.md)。
+波形未通过检查时标为 `CHECK`，同一次运行中同一卡号的波形摘要重复时标为 `DUPLICATE`。出现任一异常或总数不符时脚本以失败状态退出。
+
+这些检查能发现缺项、静音或异常波形。音素与 IPA 一致仍可能出现重音、音色或弱读偏差，尤其是单独朗读的短词。语速是模型输入参数，时长不一定等比例变化。实际听感需要在目标设备试听，建议对照 `tomato` 的两种口音、`record` 的重音、`bass` 的两种词义和 `a` 的强弱读。设备回归范围见[验证范围](TESTS.md#验证范围)。

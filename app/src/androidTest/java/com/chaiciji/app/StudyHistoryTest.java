@@ -15,6 +15,62 @@ import static com.chaiciji.app.Store.*;
 public class StudyHistoryTest {
     private final Context ctx=InstrumentationRegistry.getInstrumentation().getTargetContext();
     private long morning(LocalDate date){return date.atTime(8,0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli();}
+    @Test public void collectionAndRecallMedalsCountEachCardOnceAcrossModes() throws Exception {
+        String name="medals-"+UUID.randomUUID()+".db";
+        LocalDate today=LocalDate.now();
+        try(Local local=new Local(ctx,readLibrary(ctx),name)){
+            SQLiteDatabase db=local.getWritableDatabase();
+            List<Card> words=new ArrayList<>();
+            for(Card c:local.catalog.cards)
+                if(c.id>=2492 && c.morphology!=null && words.size()<105)words.add(c);
+            long start=morning(today.minusDays(10));
+            db.beginTransaction();
+            try{
+                for(int i=0;i<words.size();i++){
+                    int id=words.get(i).id;
+                    db.execSQL("INSERT INTO packs VALUES(?,?,0,1,1,1)",new Object[]{i+1,start+i});
+                    db.execSQL("INSERT INTO draws VALUES(?,0,?,?,?)",new Object[]{i+1,id,i%3,start+i});
+                    db.execSQL("INSERT INTO collection VALUES(?,1,?)",new Object[]{id,start+i});
+                    db.execSQL("INSERT INTO progress VALUES(?,?,0,0,?)",new Object[]{i%3,id,start+i});
+                }
+                db.setTransactionSuccessful();
+            }finally{db.endTransaction();}
+            State initial=local.state();
+            for(int i=0;i<100;i++){
+                int id=words.get(i).id;
+                local.grade(i%3,initial.modes.get(i%3).get(id),2,morning(today.minusDays(9-i/20))+i);
+            }
+            State learned=local.state();
+            for(int i=0;i<60;i++){
+                int id=words.get(i).id;
+                local.grade(i%3,learned.modes.get(i%3).get(id),2,morning(today.minusDays(4-i/15))+i);
+            }
+            long now=morning(today);
+            Learning.plan(db,ExamPlan.start(1,today.toEpochDay()+90,7,today.toEpochDay()),now);
+            for(int i=100;i<105;i++){
+                int id=words.get(i).id;
+                local.grade(i%3,initial.modes.get(i%3).get(id),2,now+i);
+            }
+            List<Quiz.Question> questions=new ArrayList<>();
+            for(int i=0;i<10;i++)questions.add(new Quiz.Question(words.get(i),Quiz.SPELL,List.of(),false));
+            for(int run=0;run<2;run++){
+                Quiz.Round round=new Quiz.Round(UUID.randomUUID().toString(),now+run*1000,Quiz.SPELL,-1,false,questions);
+                for(int i=0;i<10;i++)Learning.answer(db,round,i,words.get(i).word,now+run*1000+i);
+            }
+            State result=local.state();
+            assertEquals(10,result.rewards.gold);
+            assertEquals(60,result.rewards.flash);
+            assertEquals(10,result.rewards.longest);
+            assertEquals(105,result.rewards.owned);
+            assertEquals(8,result.rewards.badges());
+            assertEquals(10,result.rewards.todayGold);
+            assertTrue(result.rewards.earnedToday().contains("金卡收藏家"));
+            assertEquals(2,result.rewards.tier(words.get(0).id));
+            assertEquals(1,result.rewards.tier(words.get(10).id));
+            if("true".equals(InstrumentationRegistry.getArguments().getString("guideFixture")))
+                Backup.write(local,new File(ctx.getCacheDir(),"medals.ccj"));
+        }finally{ctx.deleteDatabase(name);}
+    }
     @Test public void eightStudyDaysWithUnequalTargetsAndReviewQueuesRoundTrip() throws Exception {
         String name="calendar-"+UUID.randomUUID()+".db";
         File file=File.createTempFile("history-",".ccj",ctx.getCacheDir());

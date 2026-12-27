@@ -21,10 +21,19 @@ final class Rules {
             this.ukIpa=ukIpa;this.usIpa=usIpa;this.ukTokens=ukTokens;this.usTokens=usTokens;
         }
     }
+    static final class Morphology {
+        final String[] parts,types,glosses;
+        final String hint;
+        Morphology(String parts,String types,String glosses,String hint){
+            this.parts=parts.split("[|]");this.types=types.split("[|]");
+            this.glosses=glosses.split("[|]");this.hint=hint;
+        }
+    }
     static final class Card {
         final int id, level, tier;
         final boolean active;
         final List<Reading> readings;
+        final Morphology morphology;
         final String word, spell, ipa, meaning, example, aliases, family, source, author, license,clue;
         Card(int id, String word, String spell, String ipa, String meaning, String example,
              int level, int tier, String aliases, String family, String source, String author, String license) {
@@ -38,6 +47,12 @@ final class Rules {
         Card(int id, String word, String spell, String ipa, String meaning, String example,
              int level, int tier, String aliases, String family, String source, String author, String license,
              boolean active,String clue,List<Reading> readings) {
+            this(id,word,spell,ipa,meaning,example,level,tier,aliases,family,source,author,license,active,clue,readings,null);
+        }
+        Card(int id, String word, String spell, String ipa, String meaning, String example,
+             int level, int tier, String aliases, String family, String source, String author, String license,
+             boolean active,String clue,List<Reading> readings,Morphology morphology) {
+            this.morphology=morphology;
             this.readings=Collections.unmodifiableList(readings);
             this.active=active;this.clue=clue;
             this.id=id; this.word=word; this.spell=spell; this.ipa=ipa; this.meaning=meaning;

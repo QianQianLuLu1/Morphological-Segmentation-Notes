@@ -9,6 +9,7 @@ else:
     import pronunciation
 BASE=Path(__file__).resolve().parents[1]
 SRC=BASE/'tools/lexicon.tsv'
+MORPHOLOGY=BASE/'tools/morphology.tsv'
 OUT=BASE/'app/src/main/assets/cet.sqlite'
 # v1 identified a syllabus sense by its numbered source row, even for homographs.
 V1_KEYS='c60f80d80c8a023356a07bb7394d6e3b25c70dfe4c0bdc5201363271a693f03e'
@@ -151,16 +152,46 @@ def payload(pdf=None):
     return [(int(r['id']),r['word'],groups[r['id']],r['ipa'],r['meaning'],r['example'],int(r['level']),
              rarity[r['id']],r['aliases'],r['family'],r['sentence_id'],r['author'],r['license'],score(r),
              int(r['display_order']),int(r['active']),r['clue']) for r in entries]
+def morphology(rows):
+    with MORPHOLOGY.open(encoding='utf8',newline='') as stream:
+        data=list(csv.DictReader(stream,delimiter='\t'))
+    meanings=set()
+    ids=set()
+    result=[]
+    for r in data:
+        card=int(r['card'])
+        word=r['word']
+        require(card not in ids and 1<=card<=len(rows) and rows[card-1][1]==word,
+                f'morphology identity mismatch: {card} {word}')
+        ids.add(card)
+        parts,types,glosses=(r[k].split('|') for k in ('parts','types','meanings'))
+        require(2<=len(parts)<=4 and len(parts)==len(types)==len(glosses)
+                and ''.join(x.strip('-') for x in parts)==word,word+' morphology segments')
+        for i,(part,kind,gloss) in enumerate(zip(parts,types,glosses)):
+            require(kind in ('基础词','词干','词根','前缀','后缀','构词成分')
+                    and re.fullmatch(r'-?[a-zA-Z]+-?',part) and (part.startswith('-')==(kind=='后缀'))
+                    and (part.endswith('-')==(kind=='前缀')) and (kind!='前缀' or i==0)
+                    and (kind!='后缀' or i>0),word+' morphology role')
+            require(re.search('[一-龥]',gloss) and gloss==gloss.strip() and len(gloss)<=16,word+' morphology gloss')
+        hint=r['hint']
+        require(hint not in meanings and hint==hint.strip() and re.search('[一-龥]',hint)
+                and 6<=len(hint)<=80 and not re.search('TODO|待补|暂无',hint),word+' morphology hint')
+        meanings.add(hint)
+        result.append((card,r['parts'],r['types'],r['meanings'],hint))
+    require(len(result)>=500 and {rows[i-1][6] for i in ids}=={4,6},'insufficient morphology coverage')
+    return sorted(result)
+
 def run(verify=False,pdf=None):
     rows=payload(pdf)
     speech=pronunciation.readings(rows)
+    notes=morphology(rows)
     if not verify:
         OUT.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:
             tmp=Path(temp)/'new.db'
             c=sqlite3.connect(tmp)
             c.executescript("""PRAGMA page_size=4096;
-              PRAGMA user_version=3;
+              PRAGMA user_version=4;
               CREATE TABLE words(id INTEGER PRIMARY KEY,word TEXT NOT NULL,spell TEXT NOT NULL,
               ipa TEXT NOT NULL,meaning TEXT NOT NULL,example TEXT NOT NULL,level INTEGER NOT NULL,
               rarity INTEGER NOT NULL,aliases TEXT NOT NULL,family TEXT NOT NULL,sentence_id TEXT NOT NULL,
@@ -171,15 +202,20 @@ def run(verify=False,pdf=None):
                 label TEXT NOT NULL, is_primary INTEGER NOT NULL CHECK(is_primary IN (0,1)),
                 uk_ipa TEXT NOT NULL, us_ipa TEXT NOT NULL, uk_tokens BLOB NOT NULL, us_tokens BLOB NOT NULL,
                 PRIMARY KEY(card,reading)) WITHOUT ROWID;
+              CREATE TABLE morphology(card INTEGER PRIMARY KEY REFERENCES words(id),
+                parts TEXT NOT NULL,types TEXT NOT NULL,meanings TEXT NOT NULL,hint TEXT NOT NULL);
             """)
             c.executemany("INSERT INTO words VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",rows)
             c.executemany("INSERT INTO pronunciation VALUES(?,?,?,?,?,?,?,?)",speech)
+            c.executemany("INSERT INTO morphology VALUES(?,?,?,?,?)",notes)
             c.commit()
             c.close()
             os.replace(tmp,OUT)
     db=sqlite3.connect(OUT.resolve().as_uri()+'?mode=ro',uri=True)
     require(db.execute('PRAGMA integrity_check').fetchone()[0]=='ok','broken database')
-    require(db.execute('PRAGMA user_version').fetchone()[0]==3,'Expected v3 lexicon')
+    require(db.execute('PRAGMA user_version').fetchone()[0]==4,'Expected v4 lexicon')
+    require(db.execute('SELECT * FROM morphology ORDER BY card').fetchall()==notes,'morphology data differs')
+    require(not db.execute('PRAGMA foreign_key_check').fetchall(),'dangling library references')
     require(db.execute('SELECT * FROM pronunciation ORDER BY card,reading').fetchall()==speech,'pronunciation data differs')
     require(db.execute('SELECT * FROM words ORDER BY id').fetchall()==rows,'assets and sources differ')
     stats=db.execute('select rarity,count(*),sum(level=4),sum(level=6),round(avg(difficulty),2) from words group by rarity order by rarity').fetchall()
@@ -192,6 +228,8 @@ def run(verify=False,pdf=None):
     print('Validated all rows and %s unique sentences. SHA-256 %s'%(len(rows),digest))
     print('Active cards:',sum(r[-2] for r in rows),'Context clues:',sum(bool(r[-1]) for r in rows))
     print('Readings:',len(speech),'UK and US pronunciations:',len(speech)*2)
+    print('Morphology cards:',len(notes),'CET-4:',sum(rows[n[0]-1][6]==4 for n in notes),
+          'CET-6:',sum(rows[n[0]-1][6]==6 for n in notes))
     print('Rarity, count, CET4, CET6, mean score:',stats)
 if __name__=='__main__':
     args=argparse.ArgumentParser()

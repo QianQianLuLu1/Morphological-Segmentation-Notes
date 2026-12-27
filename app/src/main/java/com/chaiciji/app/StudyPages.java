@@ -28,21 +28,36 @@ final class StudyPages {
     void restore(Bundle b){byCount=b.getBoolean("byErrorCount");}
     private void home(){a.selectTab(a.tab);}
 
-    void daily(LinearLayout body){
+    void daily(LinearLayout body,boolean compact){
         Learning.Overview o=a.state.learning;
-        LinearLayout block=s.panel(AQUA),top=u.row(),caption=u.row();
-        u.pad(block,15,12);
-        u.add(top,u.icon(o.achieved?CHECK:TARGET,TEAL),21,21);u.gap(top,7);
-        u.add(top,u.fitStart("每日目标",9,16,INK,true),0,MATCH,1);
+        LinearLayout block=s.panel(INK),header=u.col(),top=u.row(),caption=u.row(),actions=u.row();
+        u.pad(block,compact?13:17,compact?10:15);
+        u.add(top,u.icon(o.achieved?CHECK:TARGET,MINT),22,22);u.gap(top,7);
+        u.add(top,u.fitStart("每日目标",10,17,WHITE,true),0,MATCH,1);
         String streak="连续 "+o.streak+" 天";
-        u.add(top,u.fit((o.achieved?"已达标  ·  ":"")+streak,8,13,TEAL,true),0,MATCH,1.4f);
-        u.add(top,u.icon(RIGHT,TEAL),16,16);u.add(block,top,MATCH,25);
-        u.gap(block,9);
-        u.add(block,u.track(o.fresh,o.required,TEAL,0xaaffffff),MATCH,7);u.gap(block,6);
-        u.add(caption,u.fitStart(o.required==0?"新词已学完":"新词  "+o.fresh+" / "+o.required,9,14,INK,true),0,MATCH,1);
-        due=u.fit("",8,13,TEAL,false);due.setGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
-        u.add(caption,due,0,MATCH,1.25f);u.add(block,caption,MATCH,22);
-        u.click(block,21,()->goals(null));u.add(body,block,MATCH,WRAP);u.gap(body,13);
+        u.add(top,u.fit((o.achieved?"已达标  ·  ":"")+streak,9,13,MINT,true),0,MATCH,1.3f);
+        u.add(top,u.icon(RIGHT,MINT),16,16);u.add(header,top,MATCH,26);
+        if(o.plan!=null)u.add(header,u.fitStart(ExamPlan.POOLS[o.pool()]+"  ·  "+
+                (o.date==o.plan.exam?"今天考试":"距考试 "+(o.plan.exam-o.date)+" 天")+
+                (o.reviewing()?"":"  ·  剩余 "+o.remaining+" 词"),9,14,SUN,true),MATCH,26);
+        u.gap(header,compact?5:10);
+        u.add(header,u.track(o.fresh,o.required,MINT,0x44ffffff),MATCH,7);u.gap(header,5);
+        u.add(caption,u.fitStart(o.goalLabel(),8,14,WHITE,true),0,MATCH,1.2f);
+        due=u.fit("",8,13,0xffc9e9df,false);due.setGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
+        u.add(caption,due,0,MATCH,1.2f);u.add(header,caption,MATCH,22);
+        u.click(header,13,()->goals(null));u.add(block,header,MATCH,WRAP);
+        u.gap(block,compact?7:12);
+        u.add(actions,u.button("开始今日学习",MINT,INK,s::startToday),0,compact?45:51,1.6f);u.gap(actions,10);
+        u.add(actions,u.button("自己拆包",0xff3a5a52,WHITE,this::manualPack),0,compact?45:51,1);
+        u.add(block,actions,MATCH,WRAP);
+        u.add(body,block,MATCH,WRAP);u.gap(body,compact?9:16);
+    }
+    private void manualPack(){
+        Learning.Overview o=a.state.learning;
+        if(o.plan!=null && a.state.active==null){
+            a.pool=o.pool();a.prefs.edit().putInt("pool",a.pool).apply();
+        }
+        a.openTab(0);
     }
     void refreshDaily(long now){
         if(due==null)return;
@@ -73,7 +88,15 @@ final class StudyPages {
     void goals(String draft){
         Learning.Overview o=a.state.learning;
         LinearLayout body=u.col(),box=s.panel(WHITE),row=u.row();
-        u.add(box,u.txt("每天学几个新词？",18,INK,true),MATCH,WRAP);
+        LinearLayout plan=s.panel(AQUA);
+        u.pad(plan,16,9);
+        s.entry(plan,TARGET,"备考计划",o.plan==null?"设置考试日期":ExamPlan.POOLS[o.pool()]+" · "+
+                (o.plan.exam==o.date?"今天考试":(o.plan.exam-o.date)+" 天"),
+                ()->{u.dismissKeyboard(goal);s.exam.open(null);});
+        u.add(plan,u.txt(o.plan==null?"按剩余词量自动安排进度，考前留出复习时间。":
+                o.goalLabel()+"，考试日期 "+java.time.LocalDate.ofEpochDay(o.plan.exam)+"。",14,TEAL,false),MATCH,WRAP);
+        u.gap(plan,6);u.add(body,plan,MATCH,WRAP);u.gap(body,14);
+        u.add(box,u.txt(o.plan==null?"每天学几个新词？":"手动目标",18,INK,true),MATCH,WRAP);
         u.gap(box,6);u.add(box,u.txt("三种模式共享目标，同一张词卡首次学习只计一次。",14,SUB,false),MATCH,WRAP);
         u.gap(box,16);
         goal=u.field("1 至 999",InputType.TYPE_CLASS_NUMBER,3);
@@ -94,7 +117,7 @@ final class StudyPages {
             u.add(choices,preset,0,46,1);
         }
         u.add(box,choices,MATCH,WRAP);u.gap(box,14);
-        u.add(box,u.button("保存目标",INK,WHITE,this::saveGoal),MATCH,51);
+        u.add(box,u.button(o.plan==null?"保存目标":"结束备考并保存手动目标",INK,WHITE,this::saveGoal),MATCH,51);
         u.add(body,box,MATCH,WRAP);
         s.label(body,"今天的复习");
         LinearLayout queue=s.panel(WHITE);u.pad(queue,15,5);
@@ -109,18 +132,18 @@ final class StudyPages {
         u.gap(body,13);
         u.add(body,u.txt("复习量随到期任务变化，各模式独立完成。新词达到目标并清空当前到期任务后自动打卡。之后有词到期，仍会保留当天的达标记录。",14,SUB,false),MATCH,WRAP);
         BitSet available=new BitSet();
-        for(Map<Integer,Progress> mode:a.state.modes)for(Progress p:mode.values())
-            if(!o.words.containsKey(p.id))available.set(p.id);
+        for(Card c:a.state.cards)if(a.state.copies[c.id]>0 && !o.words.containsKey(c.id) &&
+                matches(c,o.pool(),0,0,a.state.copies[c.id]))available.set(c.id);
         if(o.fresh+available.cardinality()<o.required){
             u.gap(body,14);
-            u.add(body,u.txt("待学新词不足，可以抽卡补充，也可以从图鉴添加尚未学习的卡片。",14,INK,true),MATCH,WRAP);
+            u.add(body,u.txt("开始今日学习时会自动补齐新词。也可以自己拆包，或从图鉴添加尚未学习的卡片。",14,INK,true),MATCH,WRAP);
             u.gap(body,10);
             LinearLayout links=u.row();
-            u.add(links,u.button("去抽卡",SUN,INK,()->{u.dismissKeyboard(goal);a.openTab(0);}),0,48,1);
+            u.add(links,u.button("去抽卡",SUN,INK,()->{u.dismissKeyboard(goal);manualPack();}),0,48,1);
             u.gap(links,10);
             u.add(links,u.button("去图鉴",AQUA,TEAL,()->{u.dismissKeyboard(goal);a.openTab(2);}),0,48,1);
             u.add(body,links,MATCH,WRAP);
-        }else if(o.required<o.target){
+        }else if(o.plan==null && o.required<o.target){
             u.gap(body,10);u.add(body,u.txt("已接近词库末尾。学完剩余新词后，只需完成到期复习。",14,SUB,false),MATCH,WRAP);
         }
         s.subpage("goals","每日目标",body,null,()->{u.dismissKeyboard(goal);home();});

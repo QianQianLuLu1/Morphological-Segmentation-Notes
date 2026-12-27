@@ -28,6 +28,8 @@ V110_ASSETS = {
     "cet.sha256": "12cd22283fa3a09b027e32737e543395aa130d70b656e6e8966f11ee4eb3eccd",
     "credits.txt": "e8f2ed05add996c8a863cf0d7b8667cac3a35d9cadc66ff4c24e6fc21a377775",
 }
+V120_ASSETS = V110_ASSETS.copy()
+V120_ASSETS["credits.txt"] = "e3d899b156ca363a61969c8e5935188eca9ef2504b542ecfdd4055ee0779ccd5"
 LEGAL_TEXTS = {
     "Creative Commons Legal Code\n\nCC0 1.0 Universal": "6d489af6292662d9e36d34ce49423784984a5f6e41d7b58f49b01264df59fa03",
     "Paternité - 2.0": "4d4b1942075e20c8d74ea44916a1b0edf065be02a206a2d232679297222fda8b",
@@ -90,10 +92,10 @@ def verify(apk, sdk, expected, debug=False):
                    "targetSdkVersion:'35'", "launchable-activity: name='" + PACKAGE + ".MainActivity'"]:
         require(marker in badging, "Missing " + marker)
     require(("application-debuggable" in badging) == debug, "Debuggable flag does not match the requested build")
-    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0"), 1)
+    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0", "1.3.0"), 1)
                     if f"versionCode='{i}' versionName='{v}'" in badging), None)
     require(version, "Unexpected app version")
-    historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS, "1.1.0": V110_ASSETS}.get(version)
+    historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS, "1.1.0": V110_ASSETS, "1.2.0": V120_ASSETS}.get(version)
     with zipfile.ZipFile(apk) as z:
         require(len(set(z.namelist())) == len(z.namelist()), "Duplicate APK entry")
         require(z.testzip() is None, "APK ZIP CRC failure")

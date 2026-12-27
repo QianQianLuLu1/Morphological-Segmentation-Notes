@@ -10,6 +10,96 @@ import static org.junit.Assert.*;
 import static com.chaiciji.app.InteractionTest.*;
 
 public class StudyFlowTest {
+    @Test public void wordPartsFilterCombinesWithCourseAndSurvivesRotation(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"图鉴");click(scene,"清除筛选");
+            click(scene,"有拆解");await(scene,"共 600 张");
+            click(scene,"六级");await(scene,"共 127 张");
+            scene.recreate();await(scene,"共 127 张");
+            click(scene,"清除筛选");await(scene,"共 5377 张");
+        }
+    }
+    @Test public void medalsExplainTheFourIndependentCollections(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"我的");click(scene,"成就中心");await(scene,"金卡收藏家");
+            scene.recreate();await(scene,"记忆大师");
+            readable(scene,"收集达人","坚持学习","记忆大师","金卡收藏家");
+        }
+    }
+    @Test public void dailyActionsRemainVisibleAndIndependentFromMode(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");await(scene,"开始今日学习");
+            readable(scene,"开始今日学习","自己拆包","每日目标");
+            click(scene,"挑战");
+            scene.recreate();await(scene,"开始今日学习");
+            click(scene,"自己拆包");await(scene,"单抽");
+            click(scene,"学习");click(scene,"入门");
+        }
+    }
+    @Test public void todaysSessionSurvivesRecreationButDoesNotStartTomorrowAutomatically(){
+        requireTestProfile();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");await(scene,"开始今日学习");
+            int[] prior={0};
+            scene.onActivity(a->{
+                Learning.Overview o=a.state.learning;
+                if(o.needed()==0 && o.plan==null){
+                    prior[0]=o.target;
+                    a.update(store->Learning.target(store.getWritableDatabase(),o.fresh+1,System.currentTimeMillis()),ignored->{});
+                }
+            });
+            committed(scene);
+            click(scene,"开始今日学习");await(scene,"今日学习");
+            scene.recreate();await(scene,"今日学习");
+            // Simulate an Activity saved before midnight then restored on the next day.
+            scene.onActivity(a->a.state.learning.date--);
+            scene.recreate();await(scene,"开始今日学习");
+            scene.onActivity(a->assertEquals(Learning.day(System.currentTimeMillis()),a.state.learning.date));
+            if(prior[0]>0){
+                scene.onActivity(a->a.update(store->Learning.target(store.getWritableDatabase(),prior[0],System.currentTimeMillis()),ignored->{}));
+                committed(scene);
+            }
+        }
+    }
+    @Test public void examDayExplainsRevisionAndTomorrowInsteadOfReportingAnInvalidPlan(){
+        requireTestProfile();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");await(scene,"开始今日学习");
+            long now=System.currentTimeMillis(),today=Learning.day(now);
+            scene.onActivity(a->a.update(store->Learning.plan(store.getWritableDatabase(),
+                    ExamPlan.start(1,today,1,today-3),now-3*Rules.DAY),ignored->a.selectTab(1)));
+            committed(scene);
+            try{
+                click(scene,"每日目标");click(scene,"备考计划");await(scene,"今天考试");
+                scene.onActivity(a->{
+                    assertFalse(control(a,"保存计划").isEnabled());
+                    assertNull(find(a.u.currentPage,"计划待调整"));
+                    assertNotNull(textStartingWith(a.u.currentPage,"今天只安排到期复习"));
+                });
+            }finally{
+                scene.onActivity(a->{
+                    int target=a.state.learning.target;
+                    a.update(store->Learning.target(store.getWritableDatabase(),target,now),ignored->{});
+                });
+                committed(scene);
+            }
+        }
+    }
+    @Test public void prepDraftSurvivesRotationAndCanBeCancelled(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");click(scene,"每日目标");click(scene,"备考计划");
+            click(scene,"六级新增");
+            scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"预留复习天数")).setText("9"));
+            scene.recreate();await(scene,"保存计划");
+            scene.onActivity(a->{
+                checkOrientation(a);
+                assertTrue(control(a,"六级新增").isSelected());
+                assertNotNull(find(a.u.currentPage,"9"));
+                a.getOnBackPressedDispatcher().onBackPressed();
+            });
+            await(scene,"保存目标");
+        }
+    }
     @Test public void shortcutArtworkDoesNotClipAtCanvasEdges(){
         for(int icon:new int[]{Ui.GRAPH,Ui.QUIZ,Ui.ARCHIVE,Ui.MISTAKES,Ui.TARGET,Ui.AUDIO}){
             Ui.Icon view=new Ui.Icon(InstrumentationRegistry.getInstrumentation().getTargetContext(),icon,Ui.INK);
@@ -40,8 +130,13 @@ public class StudyFlowTest {
     private void readable(ActivityScenario<MainActivity> scene,String... labels){
         settle();
         scene.onActivity(a->{
+            checkOrientation(a);
             for(String label:labels)assertReadable((TextView)find(a.u.currentPage,label));
         });
+    }
+    private static void checkOrientation(MainActivity a){
+        if("true".equals(InstrumentationRegistry.getArguments().getString("requireLandscape")))
+            assertTrue("Expected the landscape layout",a.u.wide());
     }
     @Test public void reportAndGoalTextFitsSmallScreensAtLargeFontSizes(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
@@ -86,6 +181,7 @@ public class StudyFlowTest {
             click(scene,"单词测试");click(scene,"听音拼写");click(scene,"开始测试");await(scene,"提交答案");
             scene.onActivity(a->{
                 EditText input=(EditText)findDescription(a.u.currentPage,"拼写答案");
+                checkOrientation(a);
                 assertNotNull(input);
                 if(a.u.wide() && a.getResources().getConfiguration().screenHeightDp>=320){
                     View send=control(a,"提交答案");android.graphics.Rect visible=new android.graphics.Rect();

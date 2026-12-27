@@ -302,6 +302,27 @@ public final class ViewTest {
         });
     }
 
+    @Test public void wordPartsAreVisibleOnlyWithTheFullAnswer() throws Exception {
+        Store.Catalog library=Store.readLibrary(context());
+        runOnMain(()->{
+            Ui ui=new Ui(context());
+            for(int mode=0;mode<3;mode++){
+                WordSheet sheet=new WordSheet(ui,library.byId[2492],mode,false,null);
+                if(mode!=0){
+                    assertNull(find(sheet,"拆词记忆"));
+                    if(mode==2)sheet.showHint();
+                    assertNull(find(sheet,"拆词记忆"));
+                    assertNull(find(sheet,"否定“有可能”"));
+                    sheet.showAnswer();
+                }
+                assertNotNull(find(sheet,"拆词记忆"));
+                assertNotNull(find(sheet,"im-"));
+                assertNotNull(find(sheet,"possible"));
+            }
+            assertNull(find(new WordSheet(ui,library.byId[3205],0,true,null),"拆词记忆"));
+        });
+    }
+
     @Test public void shortMeaningsGetAContextClueWithoutGivingAwayTheAnswer() throws Exception {
         Store.Catalog library=Store.readLibrary(context());
         runOnMain(()->{

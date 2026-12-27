@@ -1,12 +1,12 @@
 # 词库覆盖与复核
 
-词库人工审校状态为 **已确认（用户验收）**。1.0.1 对照冻结的大纲和语料复核了全部主词行及外部例句，补写了 444 条中文语境提示。复核范围不含独立英语教师对每张卡的读音和词义审定。
+当前应用使用[只读词库](../app/src/main/assets/cet.sqlite)（SQLite 版本标记 `user_version = 4`）。每一行大纲主词对应一个永久卡号，发音、拆词提示和学习记录都据此关联。本页列出计数口径、编辑规则和[复核命令](#可重复验证)。
 
 ## 依据及数量
 
 本应用采用教育部考试中心发布的[《全国大学英语四、六级考试大纲》2016 年修订版](https://cet.neea.edu.cn/html1/folder/16113/1588-1.htm)中的词表。[PDF 原件](https://cet.neea.edu.cn/res/Home/1704/55b02330ac17274664f06d9d3db8249d.pdf)的印刷页 15 说明了星号、同形词、不同拼法和派生词的编排方式。大纲只提供词形，读音、释义、例句、稀有度由项目补充。
 
-**计数有一处差异。** 大纲说明及表尾标有 5,418 个词目、2,551 个派生词。按同一份 PDF 逐页定位，印刷页 16 至 143 各有 42 行，144 页有最后 1 行 zoom，128 × 42 + 1 = **5,377 个主词行**，其右侧有 2,519 个非空相关词单元格。当前无法从正文确定表尾数字采用的其他合并或拆分规则。这里报告可逐行核对的正文覆盖，不能把 5,418 当作已验证的独立卡数。
+大纲说明及表尾标有 5,418 个词目、2,551 个派生词。按同一份 PDF 逐页定位，印刷页 16 至 143 各有 42 行，144 页有最后 1 行 zoom，128 × 42 + 1 = **5,377 个主词行**，其右侧有 2,519 个非空相关词单元格。项目按正文逐行制卡，表尾统计与正文行数的差异原因尚未确定。
 
 | 统计口径 | 数量 |
 | --- | ---: |
@@ -24,36 +24,55 @@
 | 相关词展开拼写后的关联数 | 2,615 |
 | 单包内判重用的拼写组 | 5,288 |
 
-「全部」是两个级别的并集。「六级」仅限大纲中用 ★ 标记的新增词，从基础到六级一起练请选「全部」。每一行都保留自己的卡号，收藏、学习和历史按卡号区分。minute、lead、wind 等分列的同形词分别给出读音、释义和情境句。同一五连抽还会合并大小写、重音符号和大纲明示的并列形式来排除重复，例如 résumé 和 resume、tyre 和 tire。
+「全部」是两个级别的并集。抽卡页的「六级」和备考计划的「六级新增」都只包含带 ★ 的新增词。每一行都保留自己的卡号，收藏、学习和历史按卡号区分。minute、lead、wind 等分列的同形词分别给出读音、释义和情境句。五连抽按拼写组去重，归组时忽略大小写和重音符号，并合并大纲明示的并列形式，例如 résumé 和 resume、tyre 和 tire。
 
 母表 [lexicon.tsv](../tools/lexicon.tsv) 的 `page` / `row` 为印刷页和页内行号，`raw` / `related` 为规范化 Unicode 后的源栏文字。PDF 字体里的部分连字符提取为 G，撇号也有专用码点。[words.py](../tools/words.py) 按原表记法解析后缀替换、括号、数字标记及连字符，并为少数复合词还原空格。不同拼法、缩写、并列称谓和派生词只在对应卡内展示。对大纲中 Celsius、sober 后的非常用形式，卡面提示使用主拼写。
 
 ## 读音、汉义和例句
 
-- 1.1.0 的每种读法均有英式和美式 IPA。音标采用宽式转写，例如美式 /i/ 与 /ɪ/ 表示不同元音。美式母表使用 [ipa-dict en_US](https://github.com/open-dict-data/ipa-dict/tree/972cd67dd5f96bc5660e28070cde26e3928abcd7) 和 [CMUdict](https://github.com/cmusphinx/cmudict)，并作归一化及补订。英式转写和合成音素参考 [Misaki](https://github.com/hexgrad/misaki) 0.9.4 的英美词典，按词性和义项选取，再补齐缺失词条。
+- 每种读法均有英式和美式 IPA。音标采用宽式转写，例如美式 /i/ 与 /ɪ/ 表示不同元音。美式母表使用 [ipa-dict en_US](https://github.com/open-dict-data/ipa-dict/tree/972cd67dd5f96bc5660e28070cde26e3928abcd7) 和 [CMUdict](https://github.com/cmusphinx/cmudict)，并作归一化及补订。英式转写和合成音素参考 [Misaki](https://github.com/hexgrad/misaki) 0.9.4 的英美词典，按词性和义项选取，再补齐缺失词条。
 - [pronunciation.tsv](../tools/pronunciation.tsv) 与母表一起维护。以永久卡号 `card` 加读法序号 `reading` 对应一组英美音标及合成音素。同卡的美式音标顺序须与母表 `ipa` 一致。每卡恰有一个主读音。多读音的 `label` 标明词性、强弱读或词义，查看答案前只显示序号。具体格式和例子见[发音数据说明](SPEECH.md)。
-- 释义与频次底稿来自 [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a)。项目调整了词义顺序、同形词、旧式术语与部分词性，使进阶提示尽量符合例句。词卡给出常用义，不穷举专业义。未经过独立英语教师逐卡审定。
+- 释义与频次底稿来自 [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a)。项目调整了词义顺序、同形词、旧式术语与部分词性，使进阶提示尽量符合例句。词卡给出常用义，不穷举专业义。
 - 5,377 句英文例句互不重复，每句都出现完整的卡面单词。4,534 句由项目编写，其余 843 句来自 [Tatoeba 英语公开导出](https://downloads.tatoeba.org/exports/per_language/eng/)，包括 CC0 的 511 句和 CC BY 2.0 FR 的 332 句。保留的原句均已逐字核对文本、编号和作者，另核对了 CC0 子集的成员。来源、作者、许可保存在每行及应用数据库中。在显示例句的卡片下方点来源行可查看本地署名。
-- 许可全文和数据来源在 [credits.txt](../app/src/main/assets/credits.txt) 以及应用「我的 → 词库来源与开源许可」。1.0.1 内置 [CC0 1.0 英文法律正文](https://creativecommons.org/publicdomain/zero/1.0/legalcode.en) 和 [CC BY 2.0 FR 法文法律正文](https://creativecommons.org/licenses/by/2.0/fr/legalcode.fr)。可用顶部按钮在出处与两份正文间跳转。网址用于标明出处，手机运行无需打开网页。
+- 许可全文和数据来源在 [credits.txt](../app/src/main/assets/credits.txt) 以及应用「我的 → 词库来源与开源许可」。应用内置 [CC0 1.0 英文法律正文](https://creativecommons.org/publicdomain/zero/1.0/legalcode.en) 和 [CC BY 2.0 FR 法文法律正文](https://creativecommons.org/licenses/by/2.0/fr/legalcode.fr)。可用顶部按钮在出处与两份正文间跳转。网址用于标明出处，手机运行无需打开网页。
 
 ### 进阶模式如何提示
 
-4,933 张卡沿用首义开头的 1 至 2 个字。另 444 张卡在 `clue` 中提供符合例句的中文语境，其中 440 张的首义原本没有可显示片段，另外 4 张的片段只有数字、字母或省略号。例如 `aluminum` 提示「常用于易拉罐的轻金属」，`medicine` 的例句讲大学专业，提示为「研究疾病与治疗方法的学科」。完整释义在点「查看答案」后出现。入门与挑战的揭晓规则保持原样。
+[提示逻辑](../app/src/main/java/com/chaiciji/app/Rules.java)优先使用 `clue` 中的中文语境。当前有 444 张卡填写了该字段，其余 4,933 张卡显示首义片段的前 1 至 2 个字。例如 `aluminum` 提示「常用于易拉罐的轻金属」，`medicine` 的例句讲大学专业，提示为「研究疾病与治疗方法的学科」。完整释义在点「查看答案」后出现。
 
 ### 永久卡号和上下架
 
 | 母表字段 | 维护约定 |
 | --- | --- |
-| `id`、`page`、`row`、`raw`、`word` | 与原版逐行身份一致。即使主词拼写相同也保留不同编号，例如两张 `lead` 分别为 2778 和 2779。 |
+| `id`、`page`、`row`、`raw`、`word` | 制库脚本按卡号排序，以这五列的联合摘要核对主词身份。即使主词拼写相同也保留不同编号，例如两张 `lead` 分别为 2778 和 2779。 |
 | `display_order` | 唯一正整数。按此字段调整显示顺序，无须重编号。母表物理行序不影响结果。图鉴先显示已得组，组内按显示顺序排列。 |
 | `active` | `1` 在架，`0` 下架。下架时保留整行，原包、历史、收藏和学习进度仍可按永久卡号定位。恢复为 `1` 后继续原来的进度。 |
-| `clue` | 首义不能提供有效中文片段时填写 3 至 24 个字符的中文语境线索。避免直接引用任何完整义项，尤其是例句实际使用的义项。 |
+| `clue` | 默认片段缺少汉字时，填写 3 至 24 个字符、含中文的语境提示。脚本会拒绝包含完整义项或直接摘录自释义的提示。 |
 
 当前 5,377 张全部在架。制库时以全量词表计算难度和稀有度，临时下架不会改变其他词的分档。四级和六级各需保留至少 5 组可抽拼写。应用按在架集合统计图鉴和学习队列，累计抽取及历史保留全部已揭晓卡。已有卡包的预留结果不变，暂停期间揭晓的下架卡可收藏，不新增学习进度。具体迁移和回滚见[构建说明](BUILD.md#学习库升级与回滚)。
 
+## 拆词记忆
+
+只读词库的 `morphology` 表包含 600 张卡的拆词提示，其中四级 473 张、六级新增 127 张。未收录的卡照常展示释义和例句。覆盖范围可在图鉴用「有拆解」查看。
+
+单独维护 [morphology.tsv](../tools/morphology.tsv)，编码为 UTF-8，列之间用制表符。示例取自 `impossible`。
+
+| 列 | 示例 | 用途 |
+| --- | --- | --- |
+| `card` | `2492` | 永久卡号，每张卡至多一条 |
+| `word` | `impossible` | 与该卡的主词逐字核对 |
+| `parts` | `im-\|possible` | 按拼写顺序的 2 到 4 个片段 |
+| `types` | `前缀\|基础词` | 可标为基础词、词干、词根、前缀、后缀、构词成分 |
+| `meanings` | `不\|可能的` | 逐段中文释义，每段最多 16 个字符 |
+| `hint` | 否定“有可能”，就是“不可能”。 | 针对当前义项写一句 6 到 80 个字符的中文提示 |
+
+`parts`、`types`、`meanings` 用竖线分隔，三列段数相同。前缀放在首段，右侧加短横。后缀放在非首段，左侧加短横。去掉标注后依次拼接，应与主词完全一致。脚本会拒绝重复的卡号或提示、占位内容及错配的词形，并检查总量至少为 500 条且覆盖两个级别。调整覆盖范围时，同步核对图鉴筛选测试及应用内的来源说明。
+
+拆词提示用于辅助记忆，部分采用现代拼写和中文联想。自动检查能发现格式、关联和来源不一致的问题，无法确认每个词义、读音或构词解释都准确。目前没有独立语言教师逐条审定的记录。
+
 ## 稀有度
 
-按[制库脚本](../tools/build_lexicon.py)的确定性分数排序，以卡号处理同分，分位点为 60%、87%、97%。每个范围内先从未获得卡随机不放回抽取，剩余卡不足才回填已获得卡。**稀有度描述整套词库的分布**，指定级别或收集一部分后，单次抽到各档的概率会变化。
+按[制库脚本](../tools/build_lexicon.py)的确定性分数排序，以卡号处理同分，分位点为 60%、87%、97%。手动抽卡时先在所选范围内随机抽取未获得卡，同包可选的不同拼写组不足时再补入已获得卡。**稀有度描述整套词库的分布**，指定级别或收集一部分后，单次抽到各档的概率会变化。
 
 | 档位 | 全部 | 四级 | 六级新增 | 六级占本档 | 综合分均值 |
 | --- | ---: | ---: | ---: | ---: | ---: |
@@ -62,35 +81,39 @@
 | 史诗 | 538 | 105 | 433 | 80.5% | 54.36 |
 | 传说 | 161 | 13 | 148 | 91.9% | 57.80 |
 
-使用 BNC 和 FRQ 的词频排名。两者都有数据时取几何均值，上限为较小排名的两倍，降低异常值影响。单一来源设上限，缺失按级别回退。对常用短语、单位等有显式校正表。频率排名取对数后最高计 55 分，六级加 3 分，拼写长度最多 11 分，学习价值参考 Oxford 标记、Collins 星级和词族数量。它是应用内的学习排序，不能当作官方难度分。
+使用 BNC 和 FRQ 的词频排名。两者都有数据时取几何均值，上限为较小排名的两倍，降低异常值影响。单一来源设上限，缺失按级别回退。对常用短语、单位等有显式校正表。频率排名取对数后最高计 55 分，六级加 3 分，拼写长度最多 11 分，学习价值参考 Oxford 标记、Collins 星级和词族数量。这些分数仅用于应用内分档。
 
 ## 可重复验证
 
-构建 APK 直接使用工程内的 SQLite。以下步骤仅在核对来源或改词时需要。使用 Python 3.12.10、SQLite 3.49.1。在工程根目录执行下列命令即可验证母表与成品。
+构建应用直接使用已有的 SQLite 文件。核对词库时，在工程根目录执行以下命令。已验证的开发环境为 Python 3.12.10 和 SQLite 3.49.1。
 
 ```text
 python -B tools/build_lexicon.py --verify
 python -B tools/test_build_lexicon.py
 ```
 
-脚本检查永久卡号、页行序列、显示顺序、上下架标记、中文线索、例句唯一性与整词命中、双口音 IPA 和模型音素的一致性、主读音、分列释义、署名、拼写组、稀有度分布、SQLite 完整性、逐字段一致性和摘要。测试在临时目录模拟合法重排、下架和错误输入。编辑母表或发音表后去掉 `--verify` 重建数据库及校验文件，再执行一次校验。更换 SQLite 版本可能改变二进制文件布局。
+`--verify` 只读核对三份 TSV、SQLite 结构与逐字段内容、外键、例句、读音、拼写组、稀有度和 [SHA-256 摘要](../app/src/main/assets/cet.sha256)。测试脚本在临时目录模拟重排、下架和错误输入。
 
-若有本版 PDF，可在开发机另备 PyMuPDF 2.0 并逐行核对。检查 Tatoeba 语料则另备下表所列两个原始压缩包。它们仅用于可选对照，源码和 APK 均不需要这些原件。
+修改 TSV 后运行 `python -B tools/build_lexicon.py`，会写入 `app/src/main/assets/cet.sqlite` 和 `cet.sha256`。再运行上面的两条命令，确认新词库与母表一致。SQLite 版本差异可能改变数据库文件的二进制布局。
 
-```text
-python -B tools/build_lexicon.py --verify --pdf cet.pdf
-python -B tools/verify_sentences.py eng_sentences_detailed.tsv.bz2 eng_sentences_CC0.tsv.bz2
+### 对照大纲和例句原件
+
+Git 仓库中的 `docs/词库复核原件.zip` 含下表前六项。源码 ZIP 与 APK 均不包含这份压缩包。若持有原件，可用 PowerShell 解压到空目录后复核。PDF 对照需要 PyMuPDF，已验证的版本为 2.0，可用 `python -m pip install PyMuPDF==2.0` 安装。例句对照只用 Python 标准库。
+
+```powershell
+Expand-Archive -LiteralPath 'docs/词库复核原件.zip' -DestinationPath 'build/lexicon-inputs'
+python -B tools/build_lexicon.py --verify --pdf build/lexicon-inputs/cet.pdf
+python -B tools/verify_sentences.py build/lexicon-inputs/eng.bz2 build/lexicon-inputs/eng_cc0.bz2
 ```
 
-来源网站会更新数据，优先使用与下表相同的快照。工程中的母表已冻结本次成品需要的所有条目。
+[大纲解析脚本](../tools/read_syllabus.py)按 PDF 摘要识别版本，再逐行对照卡号、词形、相关词、级别和页内位置。[例句校验脚本](../tools/verify_sentences.py)按编号检查 843 条外部例句的文本、作者及 CC0 归属。ECDICT 和两份发音底稿用于追溯来源，这两条命令不会重新导入它们。
 
 | 复核输入 | SHA-256 |
 | --- | --- |
-| 大纲 PDF | `9166d3c03b7bc43abd9d9df91bd2ef8085b4419286f1e5ca100dea68f3cfd1f1` |
-| ECDICT CSV | `d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc` |
-| IPA en_US | `2af6f154a5c363275f052d1f85acedef38ed185ca9745aa4314be77f6b70de67` |
-| CMUdict | `81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22` |
-| Tatoeba English detailed | `e6e5569bfd078aed816ad7670333e4241b59373014a39783a347d232e7b4d7f3` |
-| Tatoeba English CC0 | `5f618742ccf2485934b2f56573d6b4f61bc7a6ccc6e87e0c12ddb6a47f554cfa` |
-| 1.0.1 调试版 cet.sqlite | `53c2aef87a8b67fa72b63a3847644c94dd1ca6b9db4809baa1a89b08ba807474` |
-| 历史 1.0.0 版 cet.sqlite | `89fee2686b909555a265d2b773ae0dd656ec54f5b1bc9befb4f106c3705c31eb` |
+| `cet.pdf`（大纲） | `9166d3c03b7bc43abd9d9df91bd2ef8085b4419286f1e5ca100dea68f3cfd1f1` |
+| `ecdict_full.csv`（ECDICT） | `d1ecbdf9ee2b920afb6f430ca6b6bb9f559588cf0dff86e04bd255f9390843cc` |
+| `ipa.txt`（IPA en_US） | `2af6f154a5c363275f052d1f85acedef38ed185ca9745aa4314be77f6b70de67` |
+| `cmu.txt`（CMUdict） | `81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22` |
+| `eng.bz2`（Tatoeba 英语详细语料） | `e6e5569bfd078aed816ad7670333e4241b59373014a39783a347d232e7b4d7f3` |
+| `eng_cc0.bz2`（Tatoeba 英语 CC0 子集） | `5f618742ccf2485934b2f56573d6b4f61bc7a6ccc6e87e0c12ddb6a47f554cfa` |
+| `cet.sqlite`（1.3.0 内置词库） | `d07f5137c142a887bbd304f0bc5985034d9a2ccba7d4743f40b913fef337c454` |

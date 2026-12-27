@@ -92,6 +92,18 @@ public class BackupTest {
         Backup.write(store,file);
         assertThrows(IOException.class,()->Backup.inspect(store,file));
     }
+    @Test public void aValidDigestCannotCreateFlashOrGoldWithoutTheCorrespondingHistory() throws Exception {
+        SQLiteDatabase db=store.getWritableDatabase();
+        long now=System.currentTimeMillis(),day=Learning.day(now);
+        Rewards.flash(db,card,day);
+        Backup.write(store,file);
+        assertThrows(IOException.class,()->Backup.inspect(store,file));
+        for(int i=0;i<2;i++)store.grade(1,store.state().modes.get(1).get(card),2,now+i);
+        Rewards.answer(db,card,true,day);Rewards.answer(db,card,true,day);
+        Backup.write(store,file);
+        assertThrows(IOException.class,()->Backup.inspect(store,file));
+        assertNull(Backup.previous(store));
+    }
     @Test public void lastStudyModeMustReferToAnActualRatingEvenWithValidDigest() throws Exception {
         store.getWritableDatabase().execSQL("UPDATE word_stats SET last_mode=2");
         Backup.write(store,file);

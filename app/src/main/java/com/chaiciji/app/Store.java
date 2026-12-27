@@ -42,6 +42,7 @@ public final class Store extends Application {
         final long id,created;
         final int pool,count,shown;
         final int[] ids;
+        boolean automatic;
         Pack(long id,long created,int pool,int count,int shown,int[] ids) {
             this.id=id; this.created=created; this.pool=pool; this.count=count; this.shown=shown; this.ids=ids;
         }
@@ -88,6 +89,7 @@ public final class Store extends Application {
         int owned,draws,packCount;
         boolean hasUndo;
         Learning.Overview learning=new Learning.Overview();
+        Rewards rewards=new Rewards();
         Pack active;
         State(Catalog catalog,int[] copies) {
             cards=catalog.cards;byId=catalog.byId;this.copies=copies;
@@ -138,7 +140,8 @@ public final class Store extends Application {
             Cursor speech=dict.rawQuery("SELECT card,reading,label,is_primary,uk_ipa,us_ipa,uk_tokens,us_tokens "+
                     "FROM pronunciation ORDER BY card,reading",null);
             Cursor c=dict.rawQuery("SELECT id,word,spell,ipa,meaning,example,level,rarity,aliases,family,"+
-                    "sentence_id,author,license,active,clue FROM words ORDER BY display_order",null)) {
+                    "sentence_id,author,license,active,clue,m.parts,m.types,m.meanings,m.hint "+
+                    "FROM words LEFT JOIN morphology m ON m.card=words.id ORDER BY display_order",null)) {
             Map<Integer,List<Reading>> readings=new HashMap<>();
             while(speech.moveToNext()){
                 readings.computeIfAbsent(speech.getInt(0),id->new ArrayList<>(1))
@@ -151,7 +154,8 @@ public final class Store extends Application {
                 if(sounds==null)throw new CatalogException("Missing pronunciation for card "+id);
                 out.add(new Card(c.getInt(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),
                         c.getString(5),c.getInt(6),c.getInt(7),c.getString(8),c.getString(9),c.getString(10),
-                        c.getString(11),c.getString(12),c.getInt(13)==1,c.getString(14),sounds));
+                        c.getString(11),c.getString(12),c.getInt(13)==1,c.getString(14),sounds,
+                        c.isNull(15)?null:new Morphology(c.getString(15),c.getString(16),c.getString(17),c.getString(18))));
             }
         }
         if(out.size()<Catalog.ORIGINAL_COUNT)throw new CatalogException("Incomplete library");
@@ -176,7 +180,7 @@ public final class Store extends Application {
         final Context context;
         private final Random random=new Random();
         Local(Context context,Catalog catalog,String file) {
-            super(context,file,null,3);
+            super(context,file,null,4);
             this.catalog=catalog;
             this.context=context.getApplicationContext();
             setWriteAheadLoggingEnabled(true);
@@ -192,20 +196,32 @@ public final class Store extends Application {
             db.execSQL("CREATE TABLE reviews(id INTEGER PRIMARY KEY,card INTEGER,mode INTEGER,at INTEGER,grade INTEGER,next_at INTEGER)");
             installCatalog(db);
             Learning.install(db);
+            installStudyUpgrade(db);
+        }
+        private void installStudyUpgrade(SQLiteDatabase db){
+            Rewards.install(db);
+            DailyQuiz.install(db);
+            db.execSQL("CREATE TABLE auto_packs(pack INTEGER PRIMARY KEY REFERENCES packs(id))");
+            db.execSQL("CREATE TABLE exam_plan(id INTEGER PRIMARY KEY CHECK(id=1),pool INTEGER NOT NULL CHECK(pool BETWEEN 0 AND 2),"+
+                    "exam INTEGER NOT NULL,reserve INTEGER NOT NULL CHECK(reserve>=0))");
         }
         @Override public void onUpgrade(SQLiteDatabase db,int oldV,int newV) {
-            if(oldV<1 || oldV>2 || newV!=3)throw new SQLiteException("Unsupported learning database version "+oldV);
-            // Verify the catalog within the version change, including direct 1 -> 3 upgrades.
+            if(oldV<1 || oldV>3 || newV!=4)throw new SQLiteException("Unsupported learning database version "+oldV);
+            // Verify card identities before using the new pool metadata for a plan.
             if(oldV==1){
                 catalog.verifyOriginalNumbers();
                 installCatalog(db);
-            }else syncCatalog(db);
-            Learning.install(db);
+            }else{
+                db.execSQL("ALTER TABLE catalog ADD COLUMN level INTEGER NOT NULL DEFAULT 4");
+                syncCatalog(db);
+            }
+            if(oldV<3)Learning.install(db);
+            installStudyUpgrade(db);
         }
         // SQLiteOpenHelper wraps onCreate and onUpgrade in a transaction.
         private void installCatalog(SQLiteDatabase db){
             db.execSQL("CREATE TABLE library(id INTEGER PRIMARY KEY CHECK(id=1),digest TEXT NOT NULL)");
-            db.execSQL("CREATE TABLE catalog(card INTEGER PRIMARY KEY,word TEXT NOT NULL,active INTEGER NOT NULL)");
+            db.execSQL("CREATE TABLE catalog(card INTEGER PRIMARY KEY,word TEXT NOT NULL,active INTEGER NOT NULL,level INTEGER NOT NULL)");
             syncCatalog(db);
         }
         @Override public void onOpen(SQLiteDatabase db){
@@ -229,11 +245,12 @@ public final class Store extends Application {
                         throw new CatalogException("Card removed or renumbered: "+id);
                 }
             }
-            try(SQLiteStatement put=db.compileStatement("INSERT INTO catalog(card,word,active) VALUES(?,?,?) "+
-                    "ON CONFLICT(card) DO UPDATE SET active=excluded.active WHERE active!=excluded.active")){
+            try(SQLiteStatement put=db.compileStatement("INSERT INTO catalog(card,word,active,level) VALUES(?,?,?,?) "+
+                    "ON CONFLICT(card) DO UPDATE SET active=excluded.active,level=excluded.level "+
+                    "WHERE active!=excluded.active OR level!=excluded.level")){
                 for(int i=1;i<catalog.byId.length;i++){
                     Card w=catalog.byId[i];
-                    put.bindLong(1,i);put.bindString(2,w.word);put.bindLong(3,w.active?1:0);put.execute();
+                    put.bindLong(1,i);put.bindString(2,w.word);put.bindLong(3,w.active?1:0);put.bindLong(4,w.level);put.execute();
                 }
             }
             for(String table:new String[]{"draws","collection","progress","reviews"}){
@@ -287,6 +304,43 @@ public final class Store extends Application {
             enroll(db,card,mode,now);
         }
         void add(int card,int mode) {enroll(getWritableDatabase(),card,mode,System.currentTimeMillis());}
+        /** Preserve the only open pack and its hidden slots. All automatic draws are
+         * closed packs and share the reveal/collection transaction with manual draws. */
+        void fillToday(int mode,long now){
+            SQLiteDatabase db=getWritableDatabase();
+            db.beginTransaction();
+            try{
+                Learning.Overview o=Learning.overview(db,now);
+                int need=o.needed();
+                int[] owned=copies(db);
+                Pack open=active(db);
+                BitSet reserved=new BitSet(),enrolled=new BitSet();
+                if(open!=null)for(int i=open.shown;i<open.count;i++)reserved.set(open.ids[i]);
+                try(Cursor c=db.rawQuery("SELECT DISTINCT card FROM progress",null)){
+                    while(c.moveToNext())enrolled.set(c.getInt(0));
+                }
+                List<Card> available=new ArrayList<>();
+                for(Card c:catalog.cards){
+                    if(need<=0)break;
+                    if(!matches(c,o.pool(),0,0,owned[c.id]) || o.words.containsKey(c.id))continue;
+                    if(owned[c.id]>0){
+                        if(!enrolled.get(c.id))enroll(db,c.id,mode,now);
+                        need--;
+                    }else if(!reserved.get(c.id))available.add(c);
+                }
+                for(int[] ids:Today.packs(available,need,random)){
+                    ContentValues v=new ContentValues();
+                    v.put("pool",o.pool());v.put("count",ids.length);v.put("created",now);v.put("closed",1);
+                    long id=db.insertOrThrow("packs",null,v);
+                    db.execSQL("INSERT INTO auto_packs VALUES(?)",new Object[]{id});
+                    for(int i=0;i<ids.length;i++){
+                        db.execSQL("INSERT INTO draws(pack,slot,card) VALUES(?,?,?)",new Object[]{id,i,ids[i]});
+                        reveal(db,id,i,ids[i],mode);
+                    }
+                }
+                db.setTransactionSuccessful();
+            }finally{db.endTransaction();}
+        }
         private void enroll(SQLiteDatabase db,int card,int mode,long now) {
             if(!catalog.byId[card].active)return;
             db.execSQL("INSERT OR IGNORE INTO progress(mode,card,due) VALUES(?,?,?)",new Object[]{mode,card,now});
@@ -312,11 +366,13 @@ public final class Store extends Application {
         }
         private List<Pack> packs(SQLiteDatabase db, String where) {
             ArrayList<Pack> out=new ArrayList<>();
-            try(Cursor c=db.rawQuery("SELECT p.id,p.created,p.pool,p.count,p.shown,d.slot,d.card FROM packs p JOIN draws d ON p.id=d.pack "+where+" ORDER BY p.id DESC,d.slot",null)) {
+            try(Cursor c=db.rawQuery("SELECT p.id,p.created,p.pool,p.count,p.shown,d.slot,d.card,ap.pack FROM packs p "+
+                    "JOIN draws d ON p.id=d.pack LEFT JOIN auto_packs ap ON ap.pack=p.id "+where+" ORDER BY p.id DESC,d.slot",null)) {
                 Pack last=null;
                 while(c.moveToNext()){
                     if(last==null || last.id!=c.getLong(0)){
                         last=new Pack(c.getLong(0),c.getLong(1),c.getInt(2),c.getInt(3),c.getInt(4),new int[c.getInt(3)]);
+                        last.automatic=!c.isNull(7);
                         out.add(last);
                     }
                     last.ids[c.getInt(5)]=c.getInt(6);
@@ -341,6 +397,7 @@ public final class Store extends Application {
             }
             s.active=active(db);
             s.learning=Learning.overview(db,System.currentTimeMillis());
+            s.rewards=Rewards.read(db,s.learning.date);
             s.hasUndo=Backup.previous(this)!=null;
             s.packCount=(int)android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM packs",null);
             return s;

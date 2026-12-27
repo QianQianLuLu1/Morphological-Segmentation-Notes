@@ -1,383 +1,107 @@
-# 验收与测试记录
+# 测试与复核
 
-## 1.2.0 学习升级调试版
+## 验证范围
 
-2026 年 12 月 27 日构建，版本号 4，包名 `com.chaiciji.app.debug`。交付目录为 `release/学习升级/`。[图文指南](GUIDE.md)中的学习记录为模拟器样本。没有在实体手机上操作个人数据，也没有生成新的签名正式版。
+下表对应 2026 年 12 月 27 日的 **1.3.0 调试包**（`com.chaiciji.app.debug`，versionCode 5）。数据来自该次交付的验证记录。后续修改的测试结果以各次运行输出为准。
 
-| 检查项 | 结果 |
+| 项目 | 交付时的结果 |
 | --- | --- |
-| 调试 APK | 151,668,788 字节，SHA-256 为 `52ad853f299c9c2ca472cbdb0e28df82d0a2a12e6a93d080e95880cf0c2ce0bb` |
-| 调试签名 | 与 1.1.0 一致，证书 SHA-256 为 `cea86d148a8078a52a5ca584188f3b95ec7932990ace6114a22003cc183f2446` |
-| 完整离线构建 | 执行 73 个 Gradle 任务，21 项 JVM 测试通过，Android Lint 未发现问题。保留项目路径检查设置和 Gradle 弃用提示 |
-| 词库与离线发音 | 9 项 Python 测试通过。5,377 张词卡、5,515 种读法、11,030 组英美读音。词库 SHA-256 与 1.1.0 相同 |
-| APK 校验 | 新旧两版签名、版本、依赖资产和对齐检查通过。系统权限只有震动，另有 AndroidX 的同签名内部权限 |
+| 构建与数据 | 6 组共 23 项 JVM 测试、11 项 Python 词库测试通过，Android Lint 未发现问题 |
+| 词库和发音 | 与 1.2.0 逐行比对，5,377 张词卡、5,515 条读音记录一致，语音资产摘要一致。新增 600 条拆词，其中四级 473 条、六级新增 127 条 |
+| 离线升级 | Android 12（API 31）和 Android 15（API 35）的 x86_64 模拟器均从 1.2.0 直接升级。学习库从版本 3 升到 4，样本中原有 11 张业务表内容保持一致，未完成的卡包可按原顺序继续 |
+| 设备回归 | 两台模拟器最终完整运行各 96 项通过，均无失败、无跳过。小屏大字号各复测 9 项、横屏各复测 4 项，均包含在这 96 项内 |
 
-### 离线升级与完整回归
+设备用例覆盖抽卡与评分、每日目标和备考计划、自动补包、跨模式复习、小测续答、错词、闪卡与金卡补发、拆词展示、语音、无障碍操作和焦点恢复。升级样本中的打卡与答题表为空。另用 1.2.0 导出的模拟学习记录验证旧备份恢复、奖励补发和恢复撤销，格式 2 的用例还覆盖未完成的小测和备考计划。
 
-两台专用 x86_64 模拟器均开启飞行模式，检查时无默认网络。安装同签名的 1.1.0 调试版，完成一包五连抽与 5 次自评，第二包揭到第 2 张。直接覆盖安装 1.2.0 后，两台设备的 `base.apk` 摘要都与交付包一致。最终运行均为 0 失败、0 跳过。
+**Android 12 触感存在偶发异常。** 拆包中途暂停的用例曾在恢复后读到 `REVEAL 0`，完整回归通过后单独复测仍出现过。另有提示或确认反馈缺失的记录。[触感策略](HAPTICS.md)会舍弃迟到超过 64 毫秒的请求，原记录缺少实际暂停与揭晓的先后时间，无法确认原因。独立诊断测试记录了 17 次暂停和恢复，均未观察到恢复后重播。该结果不能排除原问题。
 
-| 设备 | 第二包原顺序 | 恢复到的主词 | 完整设备测试 |
-| --- | --- | --- | --- |
-| Android 12 · API 31 · 720 × 1520 | 2083、4505、5257、2690、4555 | spring | 78 / 78，142.372 秒 |
-| Android 15 · API 35 · 810 × 1800 | 1959、1602、3494、0947、1940 | dump | 78 / 78，151.866 秒 |
+本轮未评测实体手机的触感、持续高刷、功耗、实际听感或真人使用 TalkBack 的体验。拆词提示经过结构检查，未由独立语言教师逐条审定。1.3.0 交付的是调试包。
 
-两台设备在升级前和升级后首次冷启动时，卡包、抽卡、收藏、学习进度、评分五张表逐行一致，分别有 2、10、7、7、5 条记录。学习库版本从 2 升为 3，旧评分对应的 5 条学习日记录已补齐。再次冷启动后收完卡包，收藏和学习进度各增至 10 条。原卡序、评分及到期时间保持不变。每个阶段均通过数据库完整性与外键检查。
+### 复核原交付文件
 
-两台设备另各通过 5 项小屏大字号检查和 1 项横屏听写检查。小屏测试采用 640 × 1280、320 dpi、200% 字号。横屏测试检查输入草稿、提交、旋转、已答题反馈和错词专项入口。上述用例属于额外复测，未重复计入 78 项。
+若持有 `release/备考与成就升级/`，可用同目录的 `SHA256.txt` 分别核对原 APK、源码 ZIP 和验证记录 ZIP。原 APK 的 SHA-256 为 `6208995d8cb0fecb1acb52571f8da952e003592e6c3e71435e31fc062c205de6`。验签见[校验 APK](BUILD.md#校验-apk)。
 
-### 功能验证
+从验证记录 ZIP 解压后的 `Chaiciji-verify/` 目录运行 `python -B check_records.py`，可复核记录清单、升级前后的数据、测试结果和触感专项日志。命令末尾可选传入原 APK 路径以比对摘要。原源码包在当时的工具链和同一调试证书下复建，所得 APK 摘要与交付包一致。其他构建环境和签名可能得到不同结果。
 
-- [每日学习与测试](../app/src/androidTest/java/com/chaiciji/app/LearningTest.java)覆盖跨模式重复收录、评分防重、到期阻止打卡、当天再次到期、跨日、词库末尾调整目标、手动移出后重新收录、连续答对自动移出。测试前后的复习到期时间、评分数和自评连续次数保持一致。
-- [八天学习样本](../app/src/androidTest/java/com/chaiciji/app/StudyHistoryTest.java)使用独立数据库，包含 90 张收藏、84 张已学、6 张待学、5 个达标日、10 次答题和 3 张错词。按模式核对统计，切换天数范围、查看单日和历史成绩。样本只用于验证和截图。
-- [出题](../app/src/test/java/com/chaiciji/app/QuizTest.java)验证同拼写去重、常见拼写变体、同音提示、中文限定词和选项词义重合。扫描在架词库的每个题干并校验主词拼写。实操一轮 5 道选词，答对 2 道，结果页显示 40%，可重练 3 道错题。
-- [学习页面](../app/src/androidTest/java/com/chaiciji/app/StudyFlowTest.java)验证旋转后保留目标草稿、测试题目、已提交结果及图表范围。横屏改用左右两栏，检查提交按钮完整可见。额外检查 640 × 1280、320 dpi、200% 字号，修复快捷目标单位及统计标签截断。
-- [备份](../app/src/androidTest/java/com/chaiciji/app/BackupTest.java)验证预览不写入、同数量不同卡号、备份内容被修改、截短、数据关联错误、插入中断回滚、重新打开应用后仍能撤销。用 Android 15 系统文件选择器导出并导入 `.ccj`，在预览中旋转屏幕，再两次确认替换。样本从 93 张收藏、87 张已学变为 37 张收藏、15 张已学，撤销后回到 93 张收藏、87 张已学。备份文件未加密。
-- [迁移](../app/src/androidTest/java/com/chaiciji/app/MigrationTest.java)检查旧版本 1、2 迁移到版本 3、无效评分与未知卡号回滚、重试、上下架及顺序变化。Android 12 首轮测试发现达标时的成功反馈和原先只预期普通评分的用例冲突。更新用例后，点击前独立判断这次是否会达标，并校验连续点击仍只触发一次对应反馈。
+## 本地检查
 
-### 复测方式
-
-在专用模拟器或测试设备上运行。完整测试会真实抽卡、打分和播放读音。先收下未完成的卡包，打开系统动画，关闭应用内「减少动态效果」。以下命令假定只有一台设备在线。使用多台设备时，请先明确指定测试设备的 `ANDROID_SERIAL`。
+按[构建说明](BUILD.md)准备 JDK 17 和 Android SDK。以下 PowerShell 命令在工程根目录运行，Python 检查以 3.12 为例。依赖已缓存时可给 Gradle 添加 `--offline`。
 
 ```powershell
-.\gradlew.bat --offline :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
-python -B -X utf8 tools/test_build_lexicon.py
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -e motionProfile true com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner
-```
-
-在验证记录 ZIP 解压目录运行 `python -B check_records.py` 可核对记录文件摘要、测试结果和升级前后数据。也可以在命令末尾提供调试 APK 路径来比对安装包摘要。签名及内置资源的独立校验见[构建文档](BUILD.md)。
-
-## 历史验收状态
-
-| 项目 | 状态 | 已记录的事实与范围 |
-| --- | --- | --- |
-| 实体手机震动体验 | **已确认（用户验收）** | 验证了波形、调用时机、系统设置和开关。模拟器无法感受马达强弱。 |
-| 高刷新率性能 | **已确认（用户验收）** | [帧时间记录](PERFORMANCE.md)来自 90 Hz、120 Hz 模拟器，未测实体机热降频。 |
-| TalkBack 无障碍体验 | **已确认（用户验收）** | 设备用例覆盖无障碍点击、隐藏字段、方向键、取消和焦点恢复。未进行使用 TalkBack 的真人跟读测试。 |
-| 词库人工审校 | **已确认（用户验收）** | 逐行比对大纲和外部语料，补写中文线索。没有独立英语教师逐卡审定记录。 |
-| 正式版 APK 交付情况 | **已确认（用户验收）** | 原 1.0.0 签名正式版已保留。1.0.1 和 1.1.0 交付调试版。 |
-
-状态按用户验收登记。下文按版本分别列出测试证据，历史版本的测量值只适用于对应安装包。
-
-## 1.1.0 离线发音调试版
-
-2026 年 12 月 23 日验证 `com.chaiciji.app.debug` 版本号 3。交付目录为 `release/离线发音/`。调试 APK 共 151,543,464 字节。两台模拟器上的 `base.apk` 摘要均与交付文件一致。
-
-| 文件或证书 | SHA-256 |
-| --- | --- |
-| 1.1.0 调试 APK | `9581fb50ea9c30674482a0d1c9d144e6a1835c2e2f7d19f983608780fe8f3ad3` |
-| 调试证书 | `cea86d148a8078a52a5ca584188f3b95ec7932990ace6114a22003cc183f2446` |
-| 词库 `cet.sqlite` | `132c934e1d1fdc8005049847946994ae3966a6cf6a36c3d5d871243b23b7b2f0` |
-
-### 离线构建与升级
-
-Gradle 离线重新执行 73 项任务，包括调试 APK、设备测试包、JVM 测试和 Lint。17 项 JVM 测试通过，含 3 项音素编号、PCM 处理和异常信号测试。9 项 Python 词库测试通过。Lint 未发现问题。仍保留项目原有的路径设置和 Gradle 弃用提示。
-
-[APK 校验](../tools/verify_apk.py)通过。检查了单一签名、包名、系统版本、权限、词库、模型、两套声线、许可和四种 ABI 的原生库。模型与声线均可直接映射，原生库 ELF 加载段满足 16 KiB 对齐。未发现 MP3、WAV 或 OGG。权限仅有震动与 AndroidX 的应用私有权限。
-
-在两台专用 x86_64 模拟器上打开飞行模式，关闭 Wi-Fi 和移动数据，确认无默认网络。先安装同签名 1.0.1 调试版，单抽并评分，再五连抽到第 2 张。覆盖安装 1.1.0 后和再次冷启动后，两次均恢复到原卡，出现英音、美音点读入口。卡包、抽卡、收藏、进度和评分五张表与原记录逐行相同，各有 2、6、3、3、1 行。继续收下该包后变为 2、6、6、6、1 行。卡号、抽取顺序和已评分卡的到期时间保留。
-
-| 模拟器 | 原五连抽卡号 | 恢复到的主词 |
-| --- | --- | --- |
-| Android 12 · API 31 · 720 × 1520 | 3389、5093、4686、2646、2808 | urban |
-| Android 15 · API 35 · 810 × 1800 | 0862、0950、3346、4036、4936 | cocktail |
-
-### 播放与交互
-
-[SpeechTest](../app/src/androidTest/java/com/chaiciji/app/SpeechTest.java) 的 11 项用例覆盖实际模型、口音和重音差异、切换语速、缓存重播、连续点读、退到后台、耳机断开通知、加载失败重试、默认偏好、挑战提示、自动播放、手动优先、大字号与许可入口。另有 49 项原有流程和数据测试，包含评分提交期间再次点读旧卡的回归用例。完整运行时使用 `motionProfile=true`。
-
-| 设备 | 完整设备测试 | 单独创建模型 | 首次点读英音 | 重听英音 | 切换美音 | 再听英音 |
-| --- | --- | ---: | ---: | ---: | ---: | ---: |
-| Android 12，启用虚拟音频输出 | 60 / 60，110.383 秒 | 618 ms | 1,720 ms | 12 ms | 1,270 ms | 20 ms |
-| Android 15 | 60 / 60，135.548 秒 | 744 ms | 2,521 ms | 24 ms | 1,760 ms | 14 ms |
-
-表中后四列是同一张 `tomato` 卡从发出请求到 `AudioTrack.play()` 返回的单次实测。首次点读含加载，缓存命中时不再合成。单独创建模型一列来自另一项测试。模拟器与开发机的批量推理同时运行，数值仅用于检查路径，不代表实体手机延迟。
-
-Android 12 首次在关闭模拟器音频硬件的环境中运行，系统 `audioserver` 等待 `IAudioFlinger` 超时重启，创建音轨失败，连续点读用例未通过。原包复跑 60 项和该用例单测 3 次均通过，但复测时音频服务又出现一次超时。随后开启虚拟音频输出，保持媒体音量为零，冷启动同一模拟器，用相同 APK、测试包和断言完成上表的完整回归及 3 次单项复测。音频服务进程号保持不变，未再记录系统崩溃。验证包的 `api31/` 保留首次运行、复测和启用音频输出后的记录。没有据此推断实体设备上的故障率。
-
-### 全库复核
-
-5,377 张卡按永久卡号关联读法，其中 138 张有两条读法。共计 5,515 条读法，每条分别使用英式 Emma 和美式 Heart。制作词库时逐项比对英美 IPA 和模型音素，见[读法维护与逐条合成命令](SPEECH.md)。模型在开发机上输出信号，模拟器验证 Android 播放路径。未做实体手机试听或逐词人工听校。
-
-ONNX Runtime 1.28.0 CPU 共检查 33,090 组输出。各档均通过有效信号、时长、峰值和同卡不同读法的波形区分检查。每个输入在三档下的波形摘要均不同，原始总时长随语速提高而缩短。下表的有效跨度按绝对值超过 0.01 的首尾采样点计算，不含模型输出的首尾静音。
-
-| 语速 | 通过数 | 有效跨度中位数 |
-| --- | ---: | ---: |
-| 0.8× | 11,030 / 11,030 | 697 ms |
-| 1.0× | 11,030 / 11,030 | 528 ms |
-| 1.2× | 11,030 / 11,030 | 448 ms |
-
-正常语速检查开始后补充了部分读法。对照最终词库，保留引擎、模型、声线和输入完全相同的 10,895 项结果，重新合成新增或变更的 135 项。慢速和快速均从最终词库直接验证。三份 CSV 的卡号、读法序号、主词、口音及音素序列均已逐项比对交付 APK。
-
-在开发机上解压同目录验证记录 ZIP 后，进入「验证记录」目录，用 Python 3.12 执行 `python -B check_records.py`。可以在命令末尾追加交付 APK 的路径，核对包摘要、模型和声线、原生库及打包词库中的实际音素编号。该步骤只使用 Python 标准库。复测 Android 请在专用测试设备上执行，准备方法和命令见下方 1.0.1 的设备回归步骤。
-
-## 1.0.1 调试版
-
-2026 年 12 月 21 至 22 日，应用 ID `com.chaiciji.app.debug`，版本号 2。交付包位于 `release/功能补全/`。同目录的验证记录 ZIP 包含安装信息、截图、升级前后数据库快照、构建与设备测试日志、帧时间轨迹和可离线运行的 `check_records.py`。
-
-| 文件或证书 | SHA-256 |
-| --- | --- |
-| 1.0.1 调试 APK | `74eba5982c652f6a8f0555c7aea09d0801a33d6d04278544c1383a100e32aee6` |
-| 调试证书 | `cea86d148a8078a52a5ca584188f3b95ec7932990ace6114a22003cc183f2446` |
-| 词库 `cet.sqlite` | `53c2aef87a8b67fa72b63a3847644c94dd1ca6b9db4809baa1a89b08ba807474` |
-
-### 最终构建和设备回归
-
-离线运行 Gradle 的 `assembleDebug`、`assembleDebugAndroidTest`、`testDebugUnitTest` 和 `lintDebug`，加 `--rerun-tasks` 执行 71 项构建任务。Lint 未发现问题。保留项目原有的实验性路径配置和 Gradle 弃用提醒。APK 签名、ZIP 完整性、16 KiB 对齐、版本号、离线资产和权限允许列表均通过。
-
-| 检查 | 结果 | 覆盖内容 |
-| --- | --- | --- |
-| JVM 规则、动画与震动策略 | 14 / 14 | `RulesTest` 4 项、`CardTurnTest` 2 项、`HapticPolicyTest` 8 项 |
-| Python 词库变更 | 6 / 6 | 临时目录构建、有效数据和拒绝错误输入 |
-| [HapticTest](../app/src/androidTest/java/com/chaiciji/app/HapticTest.java) | 每台 13 / 13 | 震动策略、系统状态、慢首帧、延迟筛选、揭晓和操作反馈 |
-| [InteractionTest](../app/src/androidTest/java/com/chaiciji/app/InteractionTest.java) | 每台 18 / 18 | 抽卡、评分与大字号、图鉴定位、详情四个入口、离线许可、无障碍操作 |
-| [MigrationTest](../app/src/androidTest/java/com/chaiciji/app/MigrationTest.java) | 每台 4 / 4 | 旧库迁移、顺序和上下架、保留预抽、冲突及回滚 |
-| [StoreTest](../app/src/androidTest/java/com/chaiciji/app/StoreTest.java) | 每台 2 / 2 | 实际词库、收集、抽取和进度持久化 |
-| [ViewTest](../app/src/androidTest/java/com/chaiciji/app/ViewTest.java) | 每台 11 / 11 | 进阶提示、答案隐藏、窄屏可读性、撕口、出袋、取消与布局 |
-
-两台专用 x86_64 模拟器均为 320 dpi，飞行模式开启，无默认网络。分别从「震动反馈」1.0.0 调试 APK 开始，单抽并完成一次评分，再五连抽到第 2 张。覆盖安装交付 APK 后，已安装 `base.apk` 的摘要与上表相同。升级时和再次冷启动后，`packs`、`draws`、`collection`、`progress`、`reviews` 五表与升级前逐行一致，均为 2、6、3、3、1 行。按原顺序收下后变为 2、6、6、6、1 行，已评分卡的到期时间未变。
-
-| 模拟器 | 升级时保留的五连抽卡号 | 传入 `motionProfile=true` 的完整设备回归 |
-| --- | --- | --- |
-| Android 12 · API 31 · 720 × 1520 · 90 Hz | 4903、2495、2104、0940、0672 | 48 / 48，73.973 秒，0 跳过 |
-| Android 15 · API 35 · 810 × 1800 · 120 Hz | 3022、3157、1599、0181、0416 | 48 / 48，78.317 秒，0 跳过 |
-
-Android 12 在 12 月 21 日完成覆盖升级后，首次回归中途停止。22 日重启同一台专用模拟器，核对应用与测试 APK 摘要，保留原有数据。从第 14 包的第 3 张 `person` 继续，依次揭晓已预留的 `wind` 和 `abolish`。收下后重新核对顺序及数据库完整性。该次续抽与表中的升级样本分别记录在 `api31/resumed-test-pack.txt` 和 `api31/upgrade.txt`。
-
-恢复后的首轮有 5 项失败。应用内「减少动态效果」仍开启，两个动画用例未观察到翻面过程。第 25 包未收下，随后三个用例未找到首页控件。通过应用界面收下卡片、关闭「减少动态效果」，再次冷启动并检查测试条件。使用相同安装包和原断言重跑全套测试。过程日志见 `investigation/interrupted-profile-api31.txt`、`investigation/restore-motion-api31.txt`，复测环境见 `api31/recheck.txt`。
-
-### 窄屏、图鉴位置与反馈时序
-
-在 Android 12 和 15 上把屏幕调为 640 × 1280、320 dpi，分别使用 100%、130%、160% 和 200% 字号。两台设备在四档字号下各通过 4 项显示专项，共 32 次。用例覆盖学习页和评分间隔、卡号和词性、揭晓前的语境提示、两种许可全文和跳转按钮。学习页用例另以 1,000 个待学词检查长数字。验证记录包含 Android 15 在 130% 和 200% 下的截图，以及 200% 下滚动到词卡底部的例句。
-
-在图鉴索引 2,610 处以 −37 像素偏移筛选，保留原卡和偏移，重建后仍一致。另从索引 3,210 处进入空结果再清除筛选，恢复 −25 像素偏移，排除原卡时选择最近一张。图鉴、学习列表、历史和本包一览均验证详情重建后恢复焦点。
-
-为对照相同词卡，另在旧版调试应用中重放一次早先保存的 v1 测试快照。覆盖安装交付 APK，续抽揭晓第 3 张 `nest`（3205），从图鉴把它加入进阶学习，检查提示和答案。打开详情后实际切换至横屏，返回后原卡仍可见。该样本保存在 `api35/nest-sample/`，独立于上表的两次随机抽取。
-
-Android 15 的早期构建在选择「未获得」时偶尔漏掉 `SELECT`。筛选刷新曾使反馈等待 41–61 ms，模拟布局延迟 104 ms 可稳定复现。改为在新结果画面提交后请求反馈。后续一轮震动测试有 2 项失败，另一次 46 项回归中有 1 项失败。测试期间多进程出现跳帧、超时，未确定每次失败与系统负载的因果关系。
-
-进一步记录弹窗和页面的首帧耗时，观察到系统设置检查已过期，重新排队后又等了 65 ms 和 113 ms，两次都超过反馈时限。模拟 180 ms 的慢首帧，原设置检查距绘制已有 100 ms。现在首帧等待期间每隔约 40 ms 检查，含首次至多 6 次，提交画面后即停止。原 64 ms 有效期和超时丢弃策略保留。修改后在同一台尚未重启的模拟器上，慢首帧和延迟筛选两项测试连续 6 轮全部通过。之后补拍截图时模拟器系统和控制台均超时，重启后继续测试。验证包 `investigation/` 保留排查记录。
-
-在未接入测试输出端的 Android 15 模拟器上，使用交付 APK 连续操作 3 轮，并按应用包名和事件时间核对 `dumpsys vibrator_manager` 记录。每轮打开「全部状态」、选择「未获得」、清除筛选、再次清除，分别新增 1、1、1、0 条触感记录。9 条均为 `finished`，原始条目保存在 `api35/filter-feedback.json`。这只能说明系统服务收到了请求。
-
-复测使用[构建说明](BUILD.md)的工具链。使用专用测试设备，先收完未结束的卡包，将系统动画设为 1 倍，并关闭「我的 → 偏好设置 → 减少动态效果」。若上次测试意外中断，请重新检查这三项。多设备时先设置 `ANDROID_SERIAL`。完整设备用例会写入抽卡和评分记录。
-
-```powershell
-.\gradlew.bat --offline :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug --rerun-tasks
+.\gradlew.bat :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
 python -B tools/test_build_lexicon.py
 python -B tools/build_lexicon.py --verify
 python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -e motionProfile true com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-### 词库、提示与离线许可
+`--verify` 对照母表校验已有词库。需要重建词库或核对外部原件时，参见[词库复核](LEXICON.md)。逐条合成检查见[离线发音](SPEECH.md)。
 
-- 全部 5 个历史 APK 的原始词库及卡号映射一致。新版 5,377 张全部在架，包含四级 4,114 张和六级新增 1,263 张。对照原件压缩包中 6 份输入的 SHA-256 核验通过，其中逐行核对大纲和 843 条外部例句的文本、作者、编号及许可。英文例句共 5,377 句，去重后数量相同。
-- 444 张补写语境线索，其余 4,933 张显示首义片段。设备测试遍历全部卡确认中文提示，另检查抽卡和学习界面在请求答案之前不暴露完整释义。[制库测试](../tools/test_build_lexicon.py)覆盖错误编号、重排和下架、重复顺序、线索缺失、引用完整义项及在架拼写不足。
-- 从 APK 提取 `credits.txt`，对照 CC0 1.0 英文原件和 CC BY 2.0 FR 官方页面 `legal-code-body`。英文统一换行，法文展开网页有序列表并规范标签间空白和末尾网址标点，正文核对通过。设备测试验证三个跳转按钮、可选中文本和滚动到底。[使用说明](GUIDE.md)含截图。
+## 设备测试
 
-### 词库变更与故障恢复
+`.\gradlew.bat :app:connectedDebugAndroidTest` 在已连接的设备上运行调试测试。默认跳过由 `motionProfile` 控制的 13 项用例。运行完整套件时，可在该命令中加上 `"-Pandroid.testInstrumentationRunnerArguments.motionProfile=true"`，或按下方步骤用 `adb` 指定一台测试设备。
 
-使用仅用于验证的临时词库，把显示顺序倒排，停用 0381、3760 和 4219。在 Android 12 的 1.0.1 开发构建中，已有评分的 `backward`、当前的 `professor` 和尚未揭晓的 `send` 均保留历史。五连抽依次为 2444、3760、4219、1197、3910。`send` 可以揭晓并收藏，未自动加入学习。完成后累计 35 张收藏，图鉴计入 32 / 5,374。测试包强制将 0381 改绑其他单词后，出现卡号冲突提示。点击重试，已保存的数据和上次成功的词库摘要仍一致。
+完整测试会向调试应用写入抽卡、评分、答题和目标记录。请使用专用测试设备或模拟器。为复现完整动效，使用默认字号和 1 倍系统动画，关闭应用内「减少动态效果」。运行前收完进行中的卡包，确保启动后能回到抽卡首页。测试异常中断后也要检查卡包状态。
 
-重新安装完整词库后，图鉴恢复为 35 / 5,377。原有评分、连续次数和到期时间保留，`send` 可手动加入。该组记录在验证包 `variant/`，其中的临时词库和故障包均未交付。自动化测试另覆盖 `lead` 两个义项、旧记录引用未知卡号时撤销整次迁移、修复后重试及防止重复揭晓。
-
----
-
-## 震动反馈（历史）
-
-2026 年 12 月 20 至 21 日验证独立调试包 `com.chaiciji.app.debug`，SHA-256 为 `438c77484879ae02e9ad73e8f7770475a849107e993a4041f1aba933a7ebfb42`。两台专用 x86_64 模拟器使用同一包。见[完整场景、时长和实机复核步骤](HAPTICS.md)、[系统服务统计](performance/haptics/system.csv)及[帧时间对比](PERFORMANCE.md)。
-
-| 自动化检查 | 结果 | 验证边界 |
-| --- | --- | --- |
-| [HapticPolicyTest](../app/src/test/java/com/chaiciji/app/HapticPolicyTest.java) | JVM 8 / 8 | 逐拍时间与振幅、低能力节奏、占用期、优先级、过期、快速关开、同包同序号去重及系统状态组合 |
-| [RulesTest](../app/src/test/java/com/chaiciji/app/RulesTest.java)、[CardTurnTest](../app/src/test/java/com/chaiciji/app/CardTurnTest.java) | JVM 6 / 6 | 原抽卡、复习、筛选及轨迹 |
-| [HapticTest](../app/src/androidTest/java/com/chaiciji/app/HapticTest.java) | Android 12、15 各 11 / 11 | 真实控件加可记录的输出端。单抽与五连抽、关包和续抽、答案与三档评分、加入、筛选、弹窗与错误、按键及取消、长按、减少动态效果、暂停、旧回调、开关和设备能力 |
-| [ViewTest](../app/src/androidTest/java/com/chaiciji/app/ViewTest.java)、[InteractionTest](../app/src/androidTest/java/com/chaiciji/app/InteractionTest.java)、[StoreTest](../app/src/androidTest/java/com/chaiciji/app/StoreTest.java) | Android 12、15 各 22 / 22（8 + 12 + 2） | 封条刻度与无障碍直开、页面重建、焦点、预测式返回、出袋像素、图鉴和存储。复用测试辅助方法，原断言保留 |
-| Android Lint 和 [APK 校验](../tools/verify_apk.py) | 通过 | 无 Lint 问题。包名、最低 API、签名、对齐、离线资产及权限允许列表通过。保留项目已有的路径选项与 Gradle 9 兼容提示 |
-
-共 14 项 JVM 测试、每台 33 项设备测试，完整通过的运行中 Android 12 用时 54.714 秒、Android 15 用时 70.808 秒，包含需要 `motionProfile` 的真实抽卡与学习流程。设备测试通过 `Haptics.Device` 注入无马达、无调幅、禁用、查询抛异常和波形中途停用。两台系统都调用真实 Android 波形构造函数创建四种可调幅和四种无调幅效果。实际是否能感到每一拍，需用相应实体马达验证。
-
-### 独立调试包的系统复核
-
-使用 Android 12 API 31（720 × 1520、90 Hz）和 Android 15 API 35（810 × 1800、120 Hz），均为 320 dpi。通过 ADB 操作屏幕，分别在动作前和结果出现后读取 `dumpsys vibrator_manager`，按包名和请求时间去掉历史记录。每组只统计对应操作，不计进入准备页的点击。核对 `USAGE_TOUCH`、请求数、波形及系统结束状态。未附加测试记录器，也未修改抽取结果。
-
-- 系统触感关闭、静音、勿扰的「优先」「仅闹钟」「完全静音」、应用开关关闭均为 0 次。系统触感关闭、完全勿扰和应用关闭分别做了整次撕开。仅震动模式、恢复正常以及重新打开应用开关均可反馈。Android 12 的静音与仅震动通过系统音量面板切换，并确认还原原音量。
-- 两段各 650 ms 半撕续划共 8 次请求，依次为 5 次刻度、撕开确认、离袋和正面波形。120 ms 快划合并为 4 次。系统动画倍率设为零后，740 ms 拖动为 4 次刻度和 1 组揭晓。五连抽 840 ms 划开首张为 7 次，之后每张各 2 次。数量针对本次输入和设备，跳过刻度或合并更快操作是预期行为。
-- 选项重复点击无反馈，弹窗打开及外部点击关闭各 1 次。长按许可页文字，开关开启时 1 次，关闭时 0 次。人工核对两种状态的模拟器截图，均出现选区、手柄与操作菜单。没有触觉硬件可供体验。
-
-两台模拟器各检查 69 组操作，含 62 组常规界面检查、2 组边缘手势和 5 组开关与减少动态效果复核。每台得到 114 条记录，其中 104 条原生反馈、10 条正面波形。228 条均标为触摸用途并正常结束。同一操作内未观察到相邻请求时间重叠或前一条被替换。四档独立测试和性能采样时的系统历史另行统计。
-
-| 操作 | Android 12 | Android 15 |
-| --- | --- | --- |
-| 分别冷启动后进入单抽、切至「我的」、打开学习模式弹窗 | 各 10 / 10 | 各 10 / 10 |
-| 无等待连续切换 12 次词池 | 3 次反馈，开始间隔最短 113 ms | 3 次反馈，开始间隔最短 132 ms |
-| 120 ms 划开后，撕开确认 → 首张离袋 → 正面的请求间隔 | 299 ms、277 ms | 294 ms、283 ms |
-| 实际新卡波形，按普通、稀有、史诗、传说计 | 7、2、1、0 | 8、0、2、0 |
-| 挑战模式给提示、查看答案、最后一词「记住了」 | 每步 1 次，最后为 `CLICK` | 每步 1 次，最后为 `CONFIRM` |
-| 未获得卡、暂无待学新词 | 各 1 次 `DOUBLE_CLICK` | 各 1 次 `REJECT` |
-| 清除筛选、重复清除、系统按键返回首页 | 1、0、0 次 | 1、0、0 次 |
-| 拖动关闭「点触光感」再点击恢复 | `TEXTURE_TICK`、`TICK` 各 1 次 | `TOGGLE_OFF`、`TOGGLE_ON` 各 1 次 |
-| 系统动画 1 倍，打开「减少动态效果」后 740 ms 拖动单抽 | 4 次刻度和 1 组史诗揭晓 | 4 次刻度和 1 组普通揭晓 |
-| 打开、关闭「减少动态效果」 | 每次 1 条 | 每次 1 条 |
-| 从屏幕左边缘返回封条页的上级、关闭模式弹窗 | 0、1 次 | 0、1 次 |
-
-所有冷启动样本均核对目标控件已出现，并且每次只新增一条记录。Android 12 的系统历史主要展示最终效果，Android 15 还展示请求常量。三种评分的保存与防双击由设备用例核对。独立调试包这组挑战练习在「记住了」之后已无待学新词，随后的练习入口同时验证空队列警告。
-
-### 揭晓与翻面的时间对照
-
-从五连抽的系统记录取每张最后两次输出的开始时间之差。首张比较卡底离袋到正面，后续比较起翻到正面。对照 [CardTurn](../app/src/main/java/com/chaiciji/app/CardTurn.java) 原来的曲线，稀有度编号 `r` 为 0 至 3，首张设计间隔为 `(896 + 28 × r) × (0.56 − 0.25)` ms，后续为 `(716 + 26 × r) × 0.528` ms。
-
-| 顺序 | Android 12 实抽 | 设计 / 服务记录 ms | Android 15 实抽 | 设计 / 服务记录 ms |
-| --- | --- | ---: | --- | ---: |
-| 第 1 张 | 普通 | 277.76 / 279 | 普通 | 277.76 / 285 |
-| 第 2 张 | 稀有 | 391.78 / 404 | 史诗 | 405.50 / 421 |
-| 第 3 张 | 普通 | 378.05 / 397 | 普通 | 378.05 / 400 |
-| 第 4 张 | 稀有 | 391.78 / 408 | 普通 | 378.05 / 398 |
-| 第 5 张 | 普通 | 378.05 / 400 | 普通 | 378.05 / 399 |
-
-后续四张的轻触请求在启动动画时发出，正面按动画实际跨过阈值的帧触发。两次输出间隔还受起帧、逐帧取样与系统调度影响。这组记录用于复核顺序与大致间隔，无法量出屏幕像素变亮到马达起振之间的延迟。
-
-### 四档专项与返回手势
-
-为覆盖实际抽卡没有遇到的等级，独立测试包 `HapticSystemProbe` 在前台调用相同调试 APK 的 `Haptics.reveal`。每档使用不同卡位，500 ms 后重发同包同卡位，再等待 140 ms 进入下一档。未替换震动输出端，未改词库或抽取结果。两台系统都只接收 4 次，依次为下表的四组波形。逐拍时间、停顿和振幅与设计一致，振幅按系统显示精度比对。关闭系统触感后再做一遍，两台均为 0 次。
-
-| 档位 | 设计总时长 | Android 12 服务起止间隔 | Android 15 服务起止间隔 |
-| --- | ---: | ---: | ---: |
-| 普通 | 18 ms | 20 ms | 21 ms |
-| 稀有 | 87 ms | 90 ms | 90 ms |
-| 史诗 | 173 ms | 174 ms | 177 ms |
-| 传说 | 333 ms | 336 ms | 336 ms |
-
-服务起止间隔含系统处理开销，无法据此推算马达启动延迟或手感。专项测试源码、分系统的 `v5-tiers.json` 和临时安装步骤随验证记录提供。该测试包不打入应用。
-
-两台专用模拟器均临时启用系统手势导航，进入单抽封条页后从左边缘向右划动，再打开模式弹窗并做相同操作。两次都回到同时有单抽和五连抽入口的首页。前者没有应用震动，后者为一次关闭反馈。已恢复两台模拟器原来的导航方式。这里只看调试应用发起的请求，系统自身的返回手势触感由系统决定。
-
-### 复测与限制
-
-在项目根目录使用已备好离线依赖的开发环境。通过 `adb devices` 确认专用测试设备，若连接多台设备，先将 `$env:ANDROID_SERIAL` 设成目标序列号。运行前确认没有待收下的卡包、系统动画为 1 倍。曾把系统时长设为零再删除设置，模拟器仍保持无动画，复测时应显式选回 1 倍。震动测试会在用例结束后恢复其修改的偏好，真实抽取和评分会写入测试库。
+使用 SDK Platform Tools 的 `adb` 指定一台设备。将示例序列号替换成 `adb devices` 中的目标设备。若尚未配置 `adb` 的搜索路径，可先执行第一行。
 
 ```powershell
-.\gradlew.bat --offline :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug --rerun-tasks
-python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -e motionProfile true com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner
-adb shell settings get system haptic_feedback_enabled
-adb shell settings get global animator_duration_scale
-adb shell settings get global zen_mode
-adb shell dumpsys audio | Select-String 'mode \(external\)'
-adb shell dumpsys vibrator_manager | Select-String 'com\.chaiciji\.app\.debug'
+$env:Path = "$env:ANDROID_HOME\platform-tools;$env:Path"
+adb devices
+$serial = 'emulator-5554'
+.\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest
+adb -s $serial install -r app/build/outputs/apk/debug/app-debug.apk
+adb -s $serial install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s $serial shell am instrument -w -e motionProfile true com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-中间版本的 Android 12 冷启动测试中，曾有 1 次模式弹窗打开后没有触感。诊断构建复现了等待主线程 65–68 ms 后超过时限。当前版本在绘制时并行检查系统设置，页面替换和打开弹窗都在首帧提交时核对目标、会话和结果时效。动画到达正面后，由工作线程完成检查并直接提交波形。
-
-Android 15 首次完整运行时，一次筛选未收到预期的 `SELECT`，随后模拟慢查询的用例在 5 秒内没有等到恢复，测试进程退出。同一时段出现 6 秒以上的图形绘制停顿。重启专用模拟器后，用同一份 APK 和测试包完整复跑，33 项全部通过，用时 70.808 秒。随后单独选取上述两项连续复测三轮，6 次均通过，未放宽断言或超时时间。首次输出和复测结果均保留在验证记录中。无法从这次运行单独确定根因。调度器会舍弃超过计划时间 64 ms 的事件，卡顿时可能漏掉一次提示。实机检查项目见[震动反馈](HAPTICS.md)。
-
----
-
-## 首张卡出袋过渡（历史）
-
-2026 年 12 月 20 日复测调试包 `com.chaiciji.app.debug`。APK SHA-256 为 `6e76f764a471deefe148ee55c230e3ab7d6cd5f9fec15e67d540eabe2fb1bd3a`。参见[动效实现](MOTION.md)、[实录截图](GUIDE.md#拆开第一包)和[帧时间对比](PERFORMANCE.md)。
-
-### 自动化测试
-
-| 项目 | 本次结果 | 覆盖内容 |
-| --- | --- | --- |
-| [RulesTest](../app/src/test/java/com/chaiciji/app/RulesTest.java) | JVM 4 / 4 | 抽卡、筛选、复习间隔与刷新率选择 |
-| [CardTurnTest](../app/src/test/java/com/chaiciji/app/CardTurnTest.java) | JVM 2 / 2 | 四档首张卡在袋内保持不透明、等比例且不翻转，正背面只切换一次，首张与后续卡面停稳 |
-| [StoreTest](../app/src/androidTest/java/com/chaiciji/app/StoreTest.java) | Android 12、15 各 2 / 2 | 真实词库抽取、持久化、满图鉴、历史与进度 |
-| [ViewTest](../app/src/androidTest/java/com/chaiciji/app/ViewTest.java) | Android 12、15 各 8 / 8 | 首次布局前无障碍拆卡、延迟 760 ms 返回结果、稀有度光晕、超宽屏卡底离袋、撕口恢复、隐藏答案与触摸取消 |
-| [InteractionTest](../app/src/androidTest/java/com/chaiciji/app/InteractionTest.java) | Android 12、15 各 12 / 12 | 真实视图的出袋顺序、侧边遮挡、标题和底部裁剪、重建后的进度和卡号，以及导航、焦点、学习与筛选 |
-| Android Lint | 通过 | `lintDebug` 报告 `No issues found.` |
-
-出袋测试在单抽页面给实际卡背临时加上颜色标记，采样缩小后的视图绘制结果。卡背上提前应完全隐藏，随后先露一条边再露出大面积，袋身能滑过竖屏操作区，封条不遮住标题。特别长的竖屏上，袋身开始淡出后才到达操作区，因此底栏检查会延续到翻面初段。超宽屏测试从进度 25% 到 48% 逐点核对卡底，防止放大时重新进入袋内。像素采样只在测试包中执行。设备帧时间另用未附加测试程序的应用采集。
-
-### 模拟器手势复测
-
-Android 12 使用 720 × 1520、90 Hz，Android 15 使用 810 × 1800、120 Hz，两台均为 320 dpi。默认选「全部 · 入门」，每台连续做三轮单抽和五连抽。另用 `adb shell input` 滑动真实卡包，并用卡面编号和调试应用私有库的只读查询交叉检查。下表为 Android 15 的实测。
-
-| 操作 | 实测结果 |
-| --- | --- |
-| 竖屏五连抽，半撕松手后继续 | 只撕一次。首卡 3864 从袋口露出，接着依次为 2940、0818、1589 和 1160。每张的序号、卡号与本包一览一致。 |
-| 横屏单抽 | 首卡 4104 在左栏从袋内露出，离袋后再铺开，右栏按钮可用。 |
-| 撕一半，竖屏转横屏再转回 | 两次都保留撕痕和续撕提示，记录未增加。续划后得到 3590。 |
-| 刚撕完转横屏，或翻面中从横屏转竖屏 | 分别恢复 0397 和 5252。转回后仍是同一包、同一张，已显示数量为 1，没有重播或重复记账。 |
-| 揭晓时切后台、系统动画改为 0、强制停止并重开 | 分别保留 4357、1737、4844，恢复为可读状态，包数与抽取次数每次各增加 1。 |
-| 应用内减少动态效果、系统动画时长设为 0 | 分开测试，撕完即显示 1609、3104 的可读正面，均可收下。 |
-| 窄屏、超宽屏与倍率 | 640 × 1280、130% 字号下竖屏 220 ms 快划、0.5 倍时长，横屏 1160 ms 慢划、2 倍时长。2240 × 672 横屏按 1 倍时长验证。实录中均未见中间空帧、卡背从侧边溢出或袋口再次遮住已离袋的卡底。 |
-| 长屏竖向与横向 | 672 × 2240 竖屏 740 ms 划开得到 0834，袋身自然滑入空白底栏。另在 672 × 2240、2240 × 672、810 × 1800、1800 × 810 分别运行出袋像素检查，均通过。 |
-
-Android 12 也完成了半撕转屏、续撕、刚撕开转屏和翻面中转屏。续撕得到 2844，后两次转屏分别恢复 1448 和 1165，记录数与卡号一致。另在横屏运行卡背像素检查，通过。竖屏单抽 0822 的实录中，袋口随下滑逐渐露出卡背，离袋后再放大翻面。
-
-两台设备的 `base.apk` 摘要与交付包一致。[APK 校验脚本](../tools/verify_apk.py)已核对调试标记、包名、签名、对齐、权限及内置离线资产。调试证书与二期一致。Gradle 仍有项目原有的实验性路径选项和 Gradle 9 兼容性提示。
-
-### 复测命令
-
-使用[构建说明](BUILD.md)中的工具链。真实拆卡与评分用例会向调试应用写入学习记录，在专用测试设备上使用默认字号、1 倍动画并关闭「减少动态效果」。将示例设备号换为 `adb devices` 列出的目标。复用测试设备时，先打开调试应用并收下尚未完成的卡包，确认回到有「单抽」「五连抽」的首页。否则启动时会恢复上次的卡片，从首页开始的用例会找不到导航。
+- 复测**覆盖升级**时，先在离线测试设备安装与待测包签名相同的 1.2.0 调试版，完成一包五连抽和 5 次自评。第二包停在第 2 张，记录卡号、收藏、学习进度和到期时间。用上面的 `install -r` 覆盖安装，打开应用核对数据并收完该包，再执行完整测试。迁移规则见[学习库升级与回滚](BUILD.md#学习库升级与回滚)。
+- 检查**小屏和横屏布局**时，可以复用交付时的小屏设置（640 × 1280、320 dpi、200% 字号）。横屏专项先固定设备横屏，再运行下方示例。`requireLandscape` 让[布局用例](../app/src/androidTest/java/com/chaiciji/app/StudyFlowTest.java)检查横屏状态，屏幕方向仍由设备控制。复测后还原设备设置。
 
 ```powershell
-.\gradlew.bat --offline :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
-$env:ANDROID_SERIAL = 'emulator-5574'
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -e motionProfile true com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner
+adb -s $serial shell am instrument -w -e requireLandscape true -e class 'com.chaiciji.app.StudyFlowTest#prepDraftSurvivesRotationAndCanBeCancelled' com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-默认运行会跳过需要 `motionProfile` 的用例。复测含首次布局前的无障碍点击、方向键撕包和 Activity 重建。真实方向变化另用系统旋转锁定指令切换，并检查界面和数据。未连接实体手机，厂商系统的调度、热机与马达手感仍需实机确认。
+## 帧时间采集与复算
 
----
+下面的命令复用前文的 `$serial`，在支持 Perfetto FrameTimeline 的测试设备上操作调试应用。每次采集使用新的 `--out` 前缀，脚本会在同一目录生成 `.trace` 和同名 `.json`。两者配套使用。建议记录设备、刷新率、动画设置和应用版本，测量时避免同时录屏。
 
-## 原 1.0.0 签名正式版验收记录（历史）
+[抽卡与滚动采集脚本](../tools/record_frames.py)通过 `--debug` 选择调试包，省略时操作正式包。按场景分别准备界面。
 
-下文只记录原签名正式版 1.0.0 的验收情况，测试日期为 2026 年 12 月 16 日。交付版为 Android 原生单 APK，应用 ID `com.chaiciji.app`，版本号 1，最低 API 31，目标 API 35。
+1. 采集**拆卡动画**前，收完进行中的卡包，回到竖屏抽卡首页。一次单抽和一次五连抽会实际增加 6 条抽卡记录。
 
-| 项目 | 校验结果 |
+   ```powershell
+   python -B tools/record_frames.py --debug --serial $serial --out build/measure/draw1
+   ```
+
+2. 采集**图鉴滚动**前，先打开有足够结果可滚动的图鉴，回到列表顶部。`--album-swipe` 依次接收横坐标、起点和终点的纵坐标，单位为像素。下例用于 720 × 1520 竖屏，其他屏幕按列表位置调整。
+
+   ```powershell
+   python -B tools/record_frames.py --debug --serial $serial --out build/measure/album1 --album-swipe 364 1220 756
+   ```
+
+3. 采集**页面交互**时，[交互脚本](../tools/record_interactions.py)固定使用调试应用。在竖屏抽卡首页选中「入门」，确认该模式至少有两个待学新词。脚本清除图鉴筛选、打开详情、切换标签并将一个新词评为「记住了」。
+
+   ```powershell
+   python -B tools/record_interactions.py --serial $serial --out build/measure/actions1
+   ```
+
+[分析脚本](../tools/analyze_frames.py)在开发机上运行，向标准输出写入 CSV，可同时接收多条轨迹。首次运行可能下载 Trace Processor，离线时可让 `CHAICIJI_TRACE_PROCESSOR` 指向本机可执行文件。以下命令分别分析已采集的场景，也可单独复算[已有轨迹](performance/final/)。
+
+```powershell
+python -m pip install perfetto==0.59.1
+python -B tools/analyze_frames.py build/measure/draw1.trace
+python -B tools/analyze_frames.py --reveal build/measure/draw1.trace
+python -B tools/analyze_frames.py build/measure/album1.trace build/measure/actions1.trace
+python -B tools/analyze_frames.py docs/performance/final/api31-1.trace
+```
+
+| 场景 | 统计窗口 |
 | --- | --- |
-| 签名 APK SHA-256 | `4368d6325b0687d23ea766be63f56de821c40ed84145f922f15b1d72a4a742e8` |
-| 签名证书 SHA-256 | `c1e0abed274ba7f92bce414953ac84ec52680f6ba6063976214fc6aed391ea58` |
-| 内置 SQLite SHA-256 | `89fee2686b909555a265d2b773ae0dd656ec54f5b1bc9befb4f106c3705c31eb` |
-| 签名及对齐 | apksigner 通过，单一签名者，RSA 3072 位，v3 有效；zipalign 通过 |
-| 正式配置 | 无调试标记，无额外 ABI 动态库，无需分包 |
-| 实际申请权限 | `android.permission.VIBRATE` 和 AndroidX 定义的同签名权限 `com.chaiciji.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`。无 INTERNET、网络状态或存储权限 |
+| 拆卡 | 单抽与五连抽首张各 2 秒，后续四张各 1 秒，每轮共 8 秒 |
+| `--reveal` | 相对撕包标记，单抽取 [640, 1440) 毫秒，五连抽取 [710, 1510) 毫秒。区间包含在拆卡窗口内，适用于带 `tear1` 或 `tear5` 标记的轨迹 |
+| 图鉴 | 连续滑动 3 次，每次 1.6 秒，取操作后 0.3 至 1.3 秒 |
+| 页面交互 | 按 JSON 中各段的实际时长统计，包含主动停顿，FPS 列留空 |
 
-[校验脚本](../tools/verify_apk.py)检查打包后的清单、签名和对齐，验证 ZIP 完整性，从 APK 解出词库、摘要和许可逐字节比对工程中的资产。通过[词库校验](LEXICON.md)，5,377 行均与大纲相应行一致，英文例句均唯一且包含目标词形。843 条外部例句已与源数据核对。词义与读音仍可继续接受人工校勘。
+脚本选取与应用主界面图层关联的 SurfaceFlinger 显示帧，按显示帧标识去重，排除时长无效或被丢弃的帧。固定窗口的平均帧率用呈现帧数除以采样秒数，多窗口汇总时用总帧数除以总秒数。`p95_ms` 和 `max_ms` 分别表示窗口内相邻呈现间隔的第 95 百分位和最大值。`dropped` 仅统计系统标为 `Dropped Frame` 的应用图层帧，迟到的帧仍可能呈现。
 
-### 断网全新安装
-
-对两个 Android 模拟器使用没有应用数据的系统镜像。开启飞行模式，关闭 Wi-Fi 和移动数据，核对 `airplane_mode_on = 1`、`Active default network: none`。在此状态下安装签名成品、首次启动、抽卡、查看学习与图鉴。两个设备均可从零收藏进入首页，安装后设备上 `base.apk` 的 SHA-256 均与上表一致。操作过程中没有账号、网络或资源下载提示。
-
-| 测试设备 | 实测操作与结果 |
-| --- | --- |
-| Android 12，API 31，SE1A.220826.006.A1 / 10064458 | 选择六级五连抽。撕开一部分后松手，续划完成。第 2 张 fury（卡号 2107）处强制停止应用，重开仍是同一张。继续至本包一览，五张为 detergent、fury、flush、complexion、blaze，均为六级，无重复，无强制评分。 |
-| Android 15，API 35，AE3A.240806.019 / 12368160 | 默认范围完成 3 轮单抽和五连抽，共 18 张。再选四级挑战模式五连抽，首张 age 查看提示后旋转，仍隐藏释义。第 2 张 hold 切换至进阶并手动加入。第 3 张 mainstream（卡号 2926）时重启整个模拟器，开机标识已变化。应用仍恢复到进阶第 3 / 5 张。查看答案、转横屏、继续至 van 和 imperial，挑战队列 2 张、进阶 4 张，hold 在两档中独立保存。 |
-
-Android 12 另以 640 × 1280 像素、320 dpi、字体 130% 验证窄屏和横屏布局，包括图鉴、返回导航、滚动和首页操作区。更多画面见[界面截图与使用方法](GUIDE.md)，所有原版截图均来自当时版本的 Android 模拟器。
-
-![320 dp 短边、130% 字体下的横屏图鉴](screens/15-small-grid.png)
-
-### 学习、筛选与升级
-
-在同签名的前序候选版上，将 credential 分别加入三个模式。入门选择「忘了」得到 5 分钟，进阶「模糊」得到 6 小时，挑战「记住了」得到 7 天。重启 Android 12 模拟器后逐一核对，三个到期时间均保留。图鉴「六级 × 史诗 × 已获得」仍有两张，独立于抽卡选择。另观察到 bruise 的待复习数从 0 自动增加到 1，并可再次评分。覆盖安装同签名版本保留了原收藏和记录。原版最终包重新进行了断网安装、进程恢复、整机重启与模式切换测试。
-
-### 原版自动化测试
-
-| 测试 | 原版通过项 | 覆盖内容 |
-| --- | ---: | --- |
-| [RulesTest](../app/src/test/java/com/chaiciji/app/RulesTest.java) | 4 / 4 | 15,000 次模拟五连抽，优先未收集、余量不足回填、同拼写排重、交叉筛选、三档间隔、连续记住翻倍与 60 天上限，以及 7 组屏幕刷新率 |
-| [StoreTest](../app/src/androidTest/java/com/chaiciji/app/StoreTest.java) | 两台各 2 / 2 | 设备读入正式词库，在内存中抽取 10,000 包并验证范围与五连排重。临时数据库验证未完成包、重复操作、关闭重开、各模式独立、到期边界和历史 |
-| [ViewTest](../app/src/androidTest/java/com/chaiciji/app/ViewTest.java) | 两台各 2 / 2 | 单抽及五连抽的偏离虚线、反向、从中间开始、断点续撕、尺寸变化，及进阶和挑战卡面揭晓前隐藏字段不出现在文字控件中 |
-| Android Lint | 通过 | 原版 `lintDebug` 无问题；Gradle 仍提示路径检查的实验性设置和将来升级到 Gradle 9 的兼容性提醒 |
-
-满图鉴测试在独立临时库中预置 5,374 张已得卡，每张在三档都有已安排的复习时间。最后一包先补齐 zoo、zoology 和 zoom，再回填两张旧卡。揭开第 4 张时关闭并重开数据库，从第 5 张继续。然后再抽一包全是旧卡，重开数据库核对全部 5,377 张收藏、5,376 包历史、三档原有的 16,122 条进度及到期时间。只有当前模式新增 3 张待学卡，重复抽取未重置复习记录。
-
-原版设备自动化使用独立调试包；手动流程、签名和正式版帧率使用原交付包。参见[构建与复测](BUILD.md)、[原版帧率报告及原始数据](PERFORMANCE.md)、[依赖许可](LIBRARIES.txt)。
-
-### 原版复现边界
-
-原交付机在依赖就绪后，以独立目录解压源码，离线执行 [Windows 签名构建脚本](../tools/build_release.ps1)，复用相同工具链和签名，结果与交付 APK 逐字节一致。开发机首次获取依赖可联网，私钥单独保管。
-
-原版测试基于 Android 12 和 15 的 x86_64 模拟器，未接入实体手机。实际马达强度、系统对高刷请求的响应、热机后的帧率和个别厂商系统的安装策略仍需要在目标设备上复核。卸载应用或清除应用数据会丢失本地记录。
+若采集中断、界面定位失败或缺少时间标记，检查设备状态后换新前缀重采。固定窗口边界可能相差一帧。保留的轨迹只描述各次采样时的版本和设备，无法据此推断 1.3.0 在实体手机上的持续帧率。

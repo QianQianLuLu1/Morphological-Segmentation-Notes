@@ -12,7 +12,8 @@ import static com.chaiciji.app.Store.*;
 
 /** Logical, versioned archive. A document provides values only, never SQL, paths or a database. */
 final class Backup {
-    private static final int FORMAT=1;
+    private static final int FORMAT=2;
+    private static final int LEGACY_TABLES=11;
     static final long MAX_BYTES=128L*1024*1024;
     private static final long MAX_ROWS=5_000_000;
     private static final String MAGIC="CHAICIJI-STUDY";
@@ -28,11 +29,15 @@ final class Backup {
         new Table("packs","iiiiii"),new Table("draws","iiinn"),new Table("collection","iii"),
         new Table("progress","iiiii"),new Table("reviews","iiiiii"),new Table("goals","ii"),
         new Table("achievements","iii"),new Table("review_info","iiii"),new Table("word_stats","iiiiiiii"),
-        new Table("quizzes","siiiii"),new Table("answers","siiiiiiis")
+        new Table("quizzes","siiiii"),new Table("answers","siiiiiiis"),
+        new Table("exam_plan","iiii"),new Table("auto_packs","i"),new Table("finishes","iiin"),
+        new Table("daily_rounds","isii"),new Table("daily_questions","iiiiis")
     };
     static final class Report {
         final String digest;
         final long created,owned,reviews,answers,mistakes,packs,target,achievements;
+        final long flash,gold;
+        final String plan;
         private final BitSet cards=new BitSet(),learned=new BitSet();
         Report(SQLiteDatabase db,long created,String digest){
             this.created=created;this.digest=digest;
@@ -49,6 +54,10 @@ final class Backup {
             packs=longForQuery(db,"SELECT COUNT(*) FROM packs",null);
             target=longForQuery(db,"SELECT target FROM goals WHERE id=1",null);
             achievements=longForQuery(db,"SELECT COUNT(*) FROM achievements",null);
+            flash=longForQuery(db,"SELECT COUNT(*) FROM finishes",null);
+            gold=longForQuery(db,"SELECT COUNT(*) FROM finishes WHERE hits=2",null);
+            ExamPlan p=Learning.savedPlan(db,Learning.day(System.currentTimeMillis()));
+            plan=p==null?"未启用":ExamPlan.POOLS[p.pool]+" "+java.time.LocalDate.ofEpochDay(p.exam);
         }
         int learned(){return learned.cardinality();}
         int extraCards(Report other){return difference(cards,other.cards);}
@@ -130,12 +139,14 @@ final class Backup {
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(
                 new GZIPInputStream(new BufferedInputStream(new FileInputStream(file)))))){
             if(!MAGIC.equals(in.readUTF()))throw invalid();
-            if(in.readInt()!=FORMAT)throw new IOException("不支持此备份版本，请使用兼容版本恢复");
+            int format=in.readInt();
+            if(format!=1 && format!=FORMAT)throw new IOException("不支持此备份版本，请使用兼容版本恢复");
             long created=in.readLong();
             int cards=in.readInt();byte[] expected=new byte[32];in.readFully(expected);
             if(!MessageDigest.isEqual(identity(catalog,cards),expected))throw new IOException("备份中的词卡编号与当前词库不一致");
             for(int i=TABLES.length-1;i>=0;i--)db.delete(TABLES[i].name,null,null);
-            for(Table table:TABLES){
+            for(int i=0;i<(format==1?LEGACY_TABLES:TABLES.length);i++){
+                Table table=TABLES[i];
                 if(!table.name.equals(in.readUTF()))throw invalid();
                 long count=in.readLong();
                 if(count<0 || (budget-=count)<0)throw invalid();
@@ -156,6 +167,8 @@ final class Backup {
             }
             if(in.read()!=-1 || created<0)throw invalid();
             validate(db,cards);
+            if(format==1)Rewards.backfill(db);
+            else validateFinishes(db);
             return created;
         }
     }
@@ -197,7 +210,7 @@ final class Backup {
         reject(db,"SELECT 1 FROM word_stats WHERE last_mode NOT BETWEEN 0 AND 2 OR remembered NOT BETWEEN 0 AND 5000000 "+
                 "OR forgotten NOT BETWEEN 0 AND 5000000 OR errors NOT BETWEEN 0 AND 5000000 OR last_error<0 "+
                 "OR active NOT IN (0,1) OR correct NOT BETWEEN 0 AND active LIMIT 1");
-        reject(db,"SELECT 1 FROM achievements WHERE target NOT BETWEEN 0 AND 999 OR day NOT IN (SELECT day FROM review_info) LIMIT 1");
+        reject(db,"SELECT 1 FROM achievements WHERE target NOT BETWEEN 0 AND "+Math.max(999,cards)+" OR day NOT IN (SELECT day FROM review_info) LIMIT 1");
         reject(db,"SELECT 1 FROM quizzes WHERE length(id)<>36 OR started<0 OR kind NOT BETWEEN 0 AND 2 OR "+
                 "scope NOT BETWEEN -1 AND 2 OR total NOT BETWEEN 1 AND 20 OR wrong_only NOT IN (0,1) LIMIT 1");
         reject(db,"SELECT 1 FROM quizzes q LEFT JOIN answers a ON a.quiz=q.id GROUP BY q.id "+
@@ -206,6 +219,46 @@ final class Backup {
                 "OR (q.scope<>-1 AND a.mode<>q.scope) OR a.kind NOT IN (0,1) OR (q.kind<>2 AND a.kind<>q.kind) "+
                 "OR a.at<0 OR a.day NOT BETWEEN -1000000 AND 1000000 OR a.correct NOT IN (0,1) OR "+
                 "length(a.response)>80 OR NOT EXISTS (SELECT 1 FROM progress p WHERE p.card=a.card AND p.mode=a.mode AND p.reviews>0) LIMIT 1");
+        reject(db,"SELECT 1 FROM exam_plan WHERE exam NOT BETWEEN -1000000 AND 1000000 OR reserve>1000000 LIMIT 1");
+        reject(db,"SELECT 1 FROM auto_packs a JOIN packs p ON a.pack=p.id WHERE closed<>1 LIMIT 1");
+        reject(db,"SELECT 1 FROM daily_rounds s LEFT JOIN daily_questions d ON d.day=s.day LEFT JOIN quizzes q ON q.id=s.uid "+
+                "GROUP BY s.day HAVING length(s.uid)<>36 OR s.started<0 OR s.day NOT BETWEEN -1000000 AND 1000000 OR "+
+                "COUNT(d.slot)=0 OR MAX(d.slot)+1<>COUNT(d.slot) OR (q.id IS NOT NULL AND "+
+                "(q.kind<>2 OR q.scope<>-1 OR q.wrong_only<>0 OR q.total<>COUNT(d.slot) OR q.started<>s.started)) LIMIT 1");
+        reject(db,"SELECT day,card FROM daily_questions EXCEPT "+
+                "SELECT i.day,r.card FROM review_info i JOIN reviews r ON r.id=i.review");
+        reject(db,"SELECT 1 FROM daily_questions d JOIN daily_rounds s USING(day) JOIN answers a ON a.quiz=s.uid AND a.slot=d.slot "+
+                "WHERE a.card<>d.card OR a.kind<>d.kind LIMIT 1");
+        BitSet studied=new BitSet();
+        try(Cursor c=db.rawQuery("SELECT card FROM word_stats",null)){while(c.moveToNext())studied.set(c.getInt(0));}
+        try(Cursor c=db.rawQuery("SELECT card,kind,choices FROM daily_questions",null)){
+            while(c.moveToNext()){
+                String choices=c.getString(2);
+                if(c.getInt(1)==Quiz.SPELL){
+                    if(!choices.isEmpty())throw invalid();
+                    continue;
+                }
+                if(!choices.matches("[1-9][0-9]{0,7}(,[1-9][0-9]{0,7}){1,3}"))throw invalid();
+                Set<Integer> seen=new HashSet<>();
+                for(String token:choices.split(",")){
+                    int choice=Integer.parseInt(token);
+                    if(!studied.get(choice) || !seen.add(choice))throw invalid();
+                }
+                if(!seen.contains(c.getInt(0)))throw invalid();
+            }
+        }
+    }
+    private static void validateFinishes(SQLiteDatabase db) throws IOException {
+        // The first qualifying consecutive pair is permanent, even if the learner
+        // later forgot the word. Use ledger order rather than the device clock.
+        reject(db,"WITH ratings AS (SELECT id,card,grade,LAG(grade) OVER (PARTITION BY card ORDER BY id) AS prior FROM reviews), "+
+                "unlocks AS (SELECT card,MIN(id) AS review FROM ratings WHERE grade=2 AND prior=2 GROUP BY card), "+
+                "earned AS (SELECT card,day FROM unlocks JOIN review_info USING(review)) "+
+                "SELECT 1 FROM earned e LEFT JOIN finishes f USING(card) WHERE f.card IS NULL OR e.day<>f.flash_day "+
+                "UNION ALL SELECT 1 FROM finishes f LEFT JOIN earned e USING(card) WHERE e.card IS NULL LIMIT 1");
+        reject(db,"SELECT card FROM finishes WHERE hits=1 EXCEPT SELECT card FROM answers WHERE correct=1");
+        reject(db,"WITH attempts AS (SELECT card,day,correct,LAG(correct) OVER (PARTITION BY card ORDER BY rowid) AS prior FROM answers) "+
+                "SELECT card,gold_day FROM finishes WHERE hits=2 EXCEPT SELECT card,day FROM attempts WHERE correct=1 AND prior=1");
     }
     static Report inspect(Local store,File file) throws IOException {
         String digest=verify(file);

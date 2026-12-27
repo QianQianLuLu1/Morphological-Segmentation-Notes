@@ -14,6 +14,32 @@ else:
 
 
 class LexiconTest(unittest.TestCase):
+    def test_mnemonics_survive_build_and_match_the_exact_word(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            self.assertGreaterEqual(db.execute("SELECT COUNT(*) FROM morphology").fetchone()[0], 500)
+            self.assertEqual(("im-|possible", "前缀|基础词", "不|可能的"), db.execute(
+                "SELECT parts,types,meanings FROM morphology WHERE card=2492").fetchone())
+            self.assertEqual(0,db.execute("SELECT COUNT(*) FROM morphology WHERE card=3205").fetchone()[0])
+            self.assertEqual(2, db.execute("SELECT COUNT(DISTINCT level) FROM morphology JOIN words ON id=card").fetchone()[0])
+
+    def test_mnemonics_cannot_drift_from_card_or_leak_an_unlabelled_segment(self):
+        original = builder.MORPHOLOGY.read_text(encoding="utf8")
+        bad = builder.OUT.with_name("morphology.tsv")
+        with builder.SRC.open("w", encoding="utf8", newline="") as f:
+            writer = csv.DictWriter(f, fieldnames=self.rows[0], delimiter="\t")
+            writer.writeheader()
+            writer.writerows(self.rows)
+        rows=builder.payload()
+        for old,new in [("2492\timpossible","2491\timpossible"),("im-|possible","in-|possible"),
+                        ("im-|possible\t前缀|基础词","im-|possible\t后缀|基础词"),
+                        ("\t不|可能的\t","\t不|\t")]:
+            with self.subTest(field=new), patch.object(builder,"MORPHOLOGY",bad):
+                self.assertIn(old,original)
+                bad.write_text(original.replace(old,new,1),encoding="utf8")
+                with self.assertRaisesRegex(ValueError,"morphology"):
+                    builder.morphology(rows)
+
     def setUp(self):
         with builder.SRC.open(encoding="utf8", newline="") as stream:
             self.rows = list(csv.DictReader(stream, delimiter="\t"))
