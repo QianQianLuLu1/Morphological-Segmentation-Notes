@@ -27,7 +27,8 @@ final class LookupPages {
     boolean restore(Bundle b,String route){
         if(!route.equals("lookup") && !route.equals("lookupDetail"))return false;
         query=b.getString("lookupQuery","");selected=b.getInt("lookupWord");
-        if(route.equals("lookupDetail") && selected>0 && selected<a.state.copies.length)preview(a.state.card(selected),false);
+        Card card=a.state.dictionary.card(selected);
+        if(route.equals("lookupDetail") && card!=null)preview(card,false);
         else open();
         return true;
     }
@@ -61,7 +62,7 @@ final class LookupPages {
                 results.addView(u.scroll(samples));
                 return;
             }
-            List<Card> hits=Lookup.find(Arrays.asList(a.state.cards),query);
+            List<Card> hits=Lookup.find(a.state.dictionary.all,query);
             label.setText(hits.isEmpty()?"没有匹配的单词，试试更短的拼写或中文释义。":"找到 "+hits.size()+" 条结果");
             if(!hits.isEmpty())results.addView(s.list("lookupRows",hits.size(),i->
                     result(hits.get(i),()->{u.dismissKeyboard(input);preview(hits.get(i),true);})));
@@ -83,7 +84,7 @@ final class LookupPages {
         LinearLayout item=s.panel(WHITE),line=u.row();
         u.pad(item,15,12);
         u.add(line,u.fitStart(c.word,12,19,INK,true),0,32,1);
-        u.add(line,u.chip("CET-"+c.level,SOFT[c.tier],DARK[c.tier]),WRAP,27);
+        u.add(line,u.chip(c.level>0?"CET-"+c.level:c.id<0?"自定义":"扩展词",SOFT[c.tier],DARK[c.tier]),WRAP,27);
         u.add(item,line,MATCH,WRAP);
         TextView gloss=u.txt(c.meaning,14,SUB,false);
         gloss.setMaxLines(2);gloss.setEllipsize(TextUtils.TruncateAt.END);
@@ -93,8 +94,8 @@ final class LookupPages {
     private void preview(Card card,boolean fresh){
         selected=card.id;
         LinearLayout view=u.col();
-        boolean owned=a.state.copies[card.id]>0;
-        u.add(view,a.bar("词典详情",true,u.chip(owned?"已收集":"未收集",AQUA,TEAL)),MATCH,59);
+        String status=card.level==0?(card.id<0?"自定义":"扩展词"):a.state.copies[card.id]>0?"已收集":"未收集";
+        u.add(view,a.bar("词典详情",true,u.chip(status,AQUA,TEAL)),MATCH,59);
         LinearLayout box=u.col();u.pad(box,17,8);
         WordSheet face=new WordSheet(u,card,0,true,null);
         u.add(box,face,MATCH,MATCH);u.add(view,box,MATCH,0,1);

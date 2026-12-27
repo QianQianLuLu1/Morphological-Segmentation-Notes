@@ -54,7 +54,11 @@ public final class Store extends Application {
         private static final String ORIGINAL_WORDS="54d548e7ae89b24b62d2bb3efcfca1aa49e9140381bace5ddd75b94736d86665";
         final String digest;
         final Card[] cards,byId;
+        final WordIndex dictionary;
         Catalog(List<Card> ordered,String digest){
+            this(ordered,digest,null);
+        }
+        Catalog(List<Card> ordered,String digest,SQLiteDatabase db){
             this.digest=digest;
             byId=new Card[ordered.size()+1];
             ArrayList<Card> live=new ArrayList<>();
@@ -65,6 +69,7 @@ public final class Store extends Application {
                 if(card.active)live.add(card);
             }
             cards=live.toArray(new Card[0]);
+            dictionary=new WordIndex(live,db);
         }
         void verifyOriginalNumbers(){
             if(byId.length<=ORIGINAL_COUNT)throw new CatalogException("Incomplete v1 catalog");
@@ -80,6 +85,7 @@ public final class Store extends Application {
         CatalogException(String message){super(message);}
     }
     static final class State {
+        final WordIndex dictionary;
         final Card[] cards;
         private final Card[] byId;
         final int[] copies;
@@ -92,6 +98,7 @@ public final class Store extends Application {
         Rewards rewards=new Rewards();
         Pack active;
         State(Catalog catalog,int[] copies) {
+            dictionary=catalog.dictionary;
             cards=catalog.cards;byId=catalog.byId;this.copies=copies;
             for(int count:copies)draws+=count;
             for (Card c:cards) totals[c.tier]++;
@@ -160,9 +167,9 @@ public final class Store extends Application {
                         new Frequency(c.getInt(19),c.getInt(20),c.getInt(21),c.getInt(22)),
                         new Example(c.getString(23),c.getBlob(24),c.getBlob(25))));
             }
+            if(out.size()<Catalog.ORIGINAL_COUNT)throw new CatalogException("Incomplete library");
+            return new Catalog(out,expected,dict);
         }
-        if(out.size()<Catalog.ORIGINAL_COUNT)throw new CatalogException("Incomplete library");
-        return new Catalog(out,expected);
     }
     private static String checksum(File f) throws Exception {
         MessageDigest md=MessageDigest.getInstance("SHA-256");

@@ -23,11 +23,14 @@ def pronunciations():
                           'JOIN words ON words.id=card ORDER BY card,reading').fetchall()
         sentences = db.execute('SELECT card,0,word,uk_tokens,us_tokens FROM examples '
                                'JOIN words ON words.id=card ORDER BY card').fetchall()
+        extra = db.execute('SELECT id,1,word,uk_tokens,us_tokens FROM extra ORDER BY id').fetchall()
+    if len(extra) != 5845:
+        raise ValueError('Missing extra vocabulary speech')
     if len(sentences) != 5377:
         raise ValueError('Missing sentence speech')
     if len({k[0] for k in keys}) != 5377 or keys != [row[:3] for row in rows]:
         raise ValueError('Word list and pronunciation keys differ')
-    return [(card, idx, word, accent, ids) for card, idx, word, uk, us in rows + sentences
+    return [(card, idx, word, accent, ids) for card, idx, word, uk, us in rows + sentences + extra
             for accent, ids in (('uk', uk), ('us', us))]
 
 
@@ -60,10 +63,14 @@ def create_measurement(speed):
     return measure
 
 
-def check(output, jobs, speed=1.0):
+def check(output, jobs, speed=1.0, subset='all'):
     if jobs < 1:
         raise ValueError("Use at least one synthesis worker")
     expected = pronunciations()
+    if subset=='extra':
+        expected = [p for p in expected if p[0]>100000]
+    elif subset=='cet':
+        expected = [p for p in expected if p[0]<=100000]
     measure = create_measurement(speed)
     print('ONNX Runtime', ort.__version__, 'CPU', jobs, 'jobs. Speed:', speed,
           'Lexicon:', (ASSETS/'cet.sha256').read_text().strip())
@@ -95,5 +102,6 @@ if __name__ == '__main__':
     arg.add_argument('output', type=Path)
     arg.add_argument('--jobs', default=2, type=int)
     arg.add_argument('--speed', default=1.0, type=float, choices=(0.8, 1.0, 1.2))
+    arg.add_argument('--subset', choices=('all','cet','extra'), default='all')
     args = arg.parse_args()
-    check(args.output, args.jobs, args.speed)
+    check(args.output, args.jobs, args.speed, args.subset)

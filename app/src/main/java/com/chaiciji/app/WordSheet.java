@@ -35,7 +35,7 @@ final class WordSheet extends LinearLayout {
         this.u=u;this.w=w;this.mode=mode;this.answered=answered||mode==0;this.onAnswer=onAnswer;
         setOrientation(VERTICAL);
         MainActivity owner=u.ctx instanceof MainActivity?(MainActivity)u.ctx:null;
-        int finish=owner==null || owner.state==null?0:owner.state.rewards.tier(w.id);
+        int finish=w.level==0 || owner==null || owner.state==null?0:owner.state.rewards.tier(w.id);
         foil=finish==0?null:new RewardArt(u,finish);
         setBackground(finish==0?u.shape(SOFT[w.tier],26,INK,2):RewardArt.rim(u,finish,26));
         u.pad(this,7,7);
@@ -46,6 +46,37 @@ final class WordSheet extends LinearLayout {
         LinearLayout head=u.row();
         u.pad(head,14,0);
         boolean compact=u.compact();u.add(paper,head,MATCH,compact?42:51);
+        if(w.level==0){
+            u.add(head,u.chip(w.id<0?"自定义":"扩展词",AQUA,TEAL),WRAP,29);u.gap(head,10);
+            String books=owner==null || owner.state==null?"":owner.state.dictionary.label(w);
+            u.add(head,u.fitStart(books,9,13,SUB,true),0,31,1);
+        }else cetHeader(head,finish);
+        body=u.col();
+        u.pad(body,compact?14:19,0);
+        scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
+        u.add(paper,scroller,MATCH,0,1);
+        u.gap(body,compact?0:6);
+        TextView title=u.fit(w.word,10,39,INK,true);title.setTypeface(HEAVY);
+        if(w.word.length()>=16)title.setMaxLines(w.word.length()>35?4:2);
+        title.setLetterSpacing(-.025f);
+        u.add(body,title,MATCH,w.word.length()>35?100:compact?44:58);
+        phonetics=u.add(body,new Motion.Slot(u),MATCH,WRAP);
+        u.gap(body,compact?9:13);
+        divider();
+        u.gap(body,compact?8:15);
+        definition=u.add(body,new Motion.Slot(u),MATCH,WRAP);
+        example=u.add(body,u.col(),MATCH,WRAP);
+        notes=u.add(body,u.col(),MATCH,WRAP);
+        attribution=u.add(body,u.col(),MATCH,WRAP);
+        u.gap(body,10);
+        u.add(body,new Seal(u,w.tier),MATCH,0,1);
+        if(!this.answered && !externalAnswer) {
+            foot=u.row();u.pad(foot,14,10);u.add(paper,foot,MATCH,71);
+            u.add(foot,u.button("查看答案",INK,WHITE,this::showAnswer),MATCH,MATCH);
+        }
+        render();
+    }
+    private void cetHeader(LinearLayout head,int finish){
         TextView rarity=u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]);
         u.pad(rarity,8,2);rarity.setMinHeight(u.dp(28));
         u.add(head,rarity,WRAP,WRAP);
@@ -59,17 +90,8 @@ final class WordSheet extends LinearLayout {
         TextView sn=u.fit("NO. "+w.number(),8,12,SUB,true);
         sn.setTypeface(MONO);sn.setGravity(END|CENTER_VERTICAL);
         u.add(head,sn,0,MATCH,finish==0?1.55f:1.32f);
-        body=u.col();
-        u.pad(body,compact?14:19,0);
-        scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
-        u.add(paper,scroller,MATCH,0,1);
-        u.gap(body,compact?0:6);
-        TextView title=u.fit(w.word,10,39,INK,true);title.setTypeface(HEAVY);
-        if(w.word.length()>=16)title.setMaxLines(2);
-        title.setLetterSpacing(-.025f);
-        u.add(body,title,MATCH,compact?44:58);
-        phonetics=u.add(body,new Motion.Slot(u),MATCH,WRAP);
-        u.gap(body,compact?9:13);
+    }
+    private void divider(){
         View cut=new View(getContext()){
             final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c){
@@ -78,18 +100,6 @@ final class WordSheet extends LinearLayout {
             }
         };
         u.add(body,cut,MATCH,2);
-        u.gap(body,compact?8:15);
-        definition=u.add(body,new Motion.Slot(u),MATCH,WRAP);
-        example=u.add(body,u.col(),MATCH,WRAP);
-        notes=u.add(body,u.col(),MATCH,WRAP);
-        attribution=u.add(body,u.col(),MATCH,WRAP);
-        u.gap(body,10);
-        u.add(body,new Seal(u,w.tier),MATCH,0,1);
-        if(!this.answered && !externalAnswer) {
-            foot=u.row();u.pad(foot,14,10);u.add(paper,foot,MATCH,71);
-            u.add(foot,u.button("查看答案",INK,WHITE,this::showAnswer),MATCH,MATCH);
-        }
-        render();
     }
     @Override protected void dispatchDraw(Canvas canvas){
         super.dispatchDraw(canvas);
@@ -119,7 +129,7 @@ final class WordSheet extends LinearLayout {
         if(!soundShown){
             soundShown=mode!=2 || answered || hint;
             if(!soundShown)phonetics.show(u.mid("回想它的读音和含义",14,SUB,false),WRAP,0,4);
-            else if(w.readings.isEmpty())phonetics.show(u.mid("/"+w.ipa+"/",17,TEAL,false),WRAP,0,4);
+            else if(w.readings.isEmpty())phonetics.show(u.mid(w.ipa.isEmpty()?"暂无离线发音":"/"+w.ipa+"/",17,TEAL,false),WRAP,0,4);
             else{
                 sounds=new PronunciationPanel(u,w,answered);
                 phonetics.show(sounds,WRAP,0,4);
@@ -166,7 +176,7 @@ final class WordSheet extends LinearLayout {
             }
             definition.show(clue,WRAP,0,4);
         }
-        if((answered || mode==1) && example.getChildCount()==0){
+        if(!w.example.isEmpty() && (answered || mode==1) && example.getChildCount()==0){
             u.gap(example,compact?12:18);
             LinearLayout ex=exampleBox=u.col();u.pad(ex,compact?10:14,compact?8:13);
             ex.setBackground(u.shape(0xfff4f6f1,14));
@@ -186,6 +196,10 @@ final class WordSheet extends LinearLayout {
             }
             if(!w.family.isEmpty())field(notes,"相关词",w.family);
             if(!w.frequency.label().isEmpty())field(notes,"高频词 · 样本统计",w.frequency.label());
+            if(w.level>0 && u.ctx instanceof MainActivity){
+                Store.State state=((MainActivity)u.ctx).state;
+                if(state!=null && !state.dictionary.label(w).isEmpty())field(notes,"收录词书",state.dictionary.label(w));
+            }
             if(notes.getChildCount()>0 && isAttachedToWindow())Motion.enter(u,notes,0,6,Motion.SWAP,56);
         }
         if((answered || mode==1) && !w.source.isEmpty() && attribution.getChildCount()==0){

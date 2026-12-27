@@ -9,6 +9,24 @@ import static com.chaiciji.app.Rules.*;
 import static com.chaiciji.app.Store.*;
 
 public class StoreTest {
+    @Test public void referenceBooksShareDictionaryButStayOutsideTheCETDrawPool() throws Exception {
+        Catalog catalog=readLibrary(InstrumentationRegistry.getInstrumentation().getTargetContext());
+        assertEquals(5377,catalog.cards.length);
+        assertEquals(11222,catalog.dictionary.all.size());
+        for(int i=1;i<=4;i++){
+            List<Card> members=catalog.dictionary.books.get(i);
+            assertEquals(new int[]{0,3741,4844,5094,7027}[i],members.size());
+            assertTrue(members.contains(catalog.dictionary.card(100012)));
+            for(Card member:members)assertNotNull(member.word,member.primaryReading());
+        }
+        assertSame(catalog.byId[2779],catalog.dictionary.card(2779));
+        assertEquals("ability",catalog.dictionary.card(100012).word);
+        assertEquals(0,catalog.dictionary.card(100012).level);
+        assertEquals("affordable",Lookup.find(catalog.dictionary.all,"affordable").get(0).word);
+        assertEquals("hometown",catalog.dictionary.exact("Hometown").word);
+        assertNull(catalog.dictionary.exact("totallymadeupword"));
+    }
+
     @Test public void speechIsLoadedByPermanentCardAndReading() throws Exception {
         Catalog catalog=readLibrary(InstrumentationRegistry.getInstrumentation().getTargetContext());
         int count=0;

@@ -10,6 +10,8 @@ else:
 BASE=Path(__file__).resolve().parents[1]
 SRC=BASE/'tools/lexicon.tsv'
 EXAMPLES=BASE/'tools/examples.tsv'
+BOOKS=BASE/'tools/books.tsv'
+TAGS=('gk','ky','ielts','toefl')
 MORPHOLOGY=BASE/'tools/morphology.tsv'
 OUT=BASE/'app/src/main/assets/cet.sqlite'
 # v1 identified a syllabus sense by its numbered source row, even for homographs.
@@ -213,12 +215,50 @@ def examples(rows):
         require(len(set(e[i] for e in result))==len(rows),'repeated example speech')
     return result
 
+def books(rows):
+    extra=[]
+    members=[]
+    used=set()
+    with BOOKS.open(encoding='utf8',newline='') as stream:
+        for r in csv.DictReader(stream,delimiter='\t'):
+            card,word=int(r['card']),r['word']
+            tags=r['books'].split(',')
+            require(card not in used and word and word.strip()==word and set(tags)<=set(TAGS)
+                    and len(set(tags))==len(tags),'invalid book entry '+word)
+            used.add(card)
+            if 1<=card<=len(rows):
+                require(rows[card-1][1]==word and not any(r[k] for k in ('meaning','uk_phones','us_phones')),
+                        'stale book reference '+word)
+            else:
+                meaning=r['meaning']
+                require(card==100001+len(extra) and re.search('[一-龥]',meaning)
+                        and not re.search('[\t\r\n]|待补|暂无',meaning) and len(meaning)<=500,'invalid extension '+word)
+                readings=[]
+                for accent,mapping in (('uk',pronunciation.UK),('us',pronunciation.US)):
+                    phones=r[accent+'_phones']
+                    require(phones.strip()==phones and not set(phones).difference(pronunciation.VOCAB)
+                            and re.search('[AIQWOYæɛəɪʊuʌɜɑɔiɒaᵊᵻ]',phones)
+                            and not set(phones).intersection('Oæɾᵻ' if accent=='uk' else 'Qaɒː'),
+                            'bad extension pronunciation '+word)
+                    ipa=''.join(mapping.get(c,c) for c in phones).replace('eː','eə')
+                    readings.append((ipa,pronunciation.standalone(phones,accent=='uk')))
+                (uk,uk_tokens),(us,us_tokens)=readings
+                extra.append((card,word,meaning,uk,us,uk_tokens,us_tokens))
+            members.extend((TAGS.index(tag)+1,card) for tag in tags)
+    digest=hashlib.sha256(''.join(f'{r[0]}\t{r[1]}\n' for r in extra[:5845]).encode()).hexdigest()
+    require(digest=='74768bf80a061127e4b2852cf5b0ef7f7c45a246851c083349bc3bc879128ceb',
+            'extension identities changed')
+    require([sum(b==i for b,_ in members) for i in range(1,5)]==[3741,4844,5094,7027],
+            'book membership changed')
+    return extra,sorted(members)
+
 def run(verify=False,pdf=None):
     rows=payload(pdf)
     speech=pronunciation.readings(rows)
     notes=morphology(rows)
     counts=frequency(rows)
     sentences=examples(rows)
+    extra,members=books(rows)
     if not verify:
         OUT.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:
@@ -238,6 +278,10 @@ def run(verify=False,pdf=None):
                 PRIMARY KEY(card,reading)) WITHOUT ROWID;
               CREATE TABLE examples(card INTEGER PRIMARY KEY REFERENCES words(id),translation TEXT NOT NULL,
                 uk_tokens BLOB NOT NULL,us_tokens BLOB NOT NULL);
+              CREATE TABLE extra(id INTEGER PRIMARY KEY CHECK(id>100000),word TEXT UNIQUE NOT NULL,
+                meaning TEXT NOT NULL,uk_ipa TEXT NOT NULL,us_ipa TEXT NOT NULL,uk_tokens BLOB NOT NULL,us_tokens BLOB NOT NULL);
+              CREATE TABLE book_cards(book INTEGER NOT NULL CHECK(book BETWEEN 1 AND 4),card INTEGER NOT NULL,
+                PRIMARY KEY(book,card)) WITHOUT ROWID;
               CREATE TABLE frequency(card INTEGER PRIMARY KEY REFERENCES words(id),reading4 INTEGER NOT NULL,
                 occurrences6 INTEGER NOT NULL,months6 INTEGER NOT NULL,years6 INTEGER NOT NULL);
               CREATE TABLE morphology(card INTEGER PRIMARY KEY REFERENCES words(id),
@@ -248,6 +292,8 @@ def run(verify=False,pdf=None):
             c.executemany("INSERT INTO morphology VALUES(?,?,?,?,?)",notes)
             c.executemany("INSERT INTO frequency VALUES(?,?,?,?,?)",counts)
             c.executemany("INSERT INTO examples VALUES(?,?,?,?)",sentences)
+            c.executemany("INSERT INTO extra VALUES(?,?,?,?,?,?,?)",extra)
+            c.executemany("INSERT INTO book_cards VALUES(?,?)",members)
             c.commit()
             c.close()
             os.replace(tmp,OUT)
@@ -257,6 +303,9 @@ def run(verify=False,pdf=None):
     require(db.execute('SELECT * FROM frequency ORDER BY card').fetchall()==counts,'frequency data differs')
     require(db.execute('SELECT * FROM examples ORDER BY card').fetchall()==sentences,'example data differs')
     print('Translated examples:',len(sentences),'UK/US sentence readings:',len(sentences)*2)
+    require(db.execute('SELECT * FROM extra ORDER BY id').fetchall()==extra,'extra data differs')
+    require(db.execute('SELECT * FROM book_cards ORDER BY book,card').fetchall()==members,'books differ')
+    print('Extra words:',len(extra),'book memberships:',len(members))
     print('Frequency: CET4 reading',sum(r[1]>0 for r in counts),'CET6',sum(r[2]>0 for r in counts))
     require(db.execute('SELECT * FROM morphology ORDER BY card').fetchall()==notes,'morphology data differs')
     require(not db.execute('PRAGMA foreign_key_check').fetchall(),'dangling library references')

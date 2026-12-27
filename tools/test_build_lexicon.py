@@ -14,6 +14,20 @@ else:
 
 
 class LexiconTest(unittest.TestCase):
+    def test_books_use_extra_numbers_and_reuse_both_existing_senses(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            self.assertEqual((5377,),db.execute("SELECT count(*) FROM words").fetchone())
+            self.assertEqual((5845,100001,105845),db.execute(
+                "SELECT count(*),min(id),max(id) FROM extra").fetchone())
+            self.assertEqual(0,db.execute("SELECT count(*) FROM extra WHERE length(meaning)=0 OR "
+                "min(length(uk_tokens),length(us_tokens),length(uk_ipa),length(us_ipa))=0").fetchone()[0])
+            self.assertEqual([3741,4844,5094,7027],[db.execute(
+                "SELECT count(*) FROM book_cards WHERE book=?",(i,)).fetchone()[0] for i in range(1,5)])
+            self.assertEqual([(2778,),(2779,),(100012,)],db.execute(
+                "SELECT card FROM book_cards WHERE book=1 AND card IN (2778,2779,100012) ORDER BY card").fetchall())
+            self.assertIn("负担得起",db.execute("SELECT meaning FROM extra WHERE id=100159").fetchone()[0])
+
     def test_frequency_is_attached_by_spelling_without_merging_senses(self):
         self.build()
         with closing(sqlite3.connect(builder.OUT)) as db:
