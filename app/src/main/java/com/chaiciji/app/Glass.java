@@ -25,6 +25,7 @@ final class Glass {
         }
     }
     final SharedPreferences prefs;
+    final Appearance colors;
     private final float density;
     private final Set<Pane> live=Collections.newSetFromMap(new WeakHashMap<>());
     private Level level;
@@ -33,7 +34,8 @@ final class Glass {
     boolean systemQuiet;
     Source ambient;
 
-    Glass(Context context) {
+    Glass(Context context,Appearance colors) {
+        this.colors=colors;
         density=context.getResources().getDisplayMetrics().density;
         prefs=context.getSharedPreferences("preferences", Context.MODE_PRIVATE);
         int n=prefs.getInt("materialLevel", Level.NATURAL.ordinal());
@@ -103,6 +105,7 @@ final class Glass {
     // A paper ground catching a little of the foil colour. No idle animation loop.
     @android.annotation.SuppressLint("ViewConstructor")
     static final class Paper extends View {
+        private final Appearance colors;
         final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
         final float density;
         private Shader upper,lower,edge,oldUpper,oldLower;
@@ -110,8 +113,9 @@ final class Glass {
         private float mix=1;
         private int accent=MINT,origin=MINT;
         void settle(){if(change!=null && change.isStarted())change.end();}
-        Paper(Context context) {
+        Paper(Context context,Appearance colors) {
             super(context);
+            this.colors=colors;
             density=getResources().getDisplayMetrics().density;
             setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         }
@@ -142,12 +146,12 @@ final class Glass {
         private void gradients(int w,int h) {
             if(w<1||h<1)return;
             float r=Math.min(w*.84f,350*density);
-            upper=new RadialGradient(w*.83f,-16*density,r,alpha(accent,119),alpha(accent,0),Shader.TileMode.CLAMP);
-            lower=new RadialGradient(w*.23f,h+12*density,r*.85f,alpha(accent,103),alpha(accent,0),Shader.TileMode.CLAMP);
-            edge=new RadialGradient(w*.91f,h-20*density,r*.71f,0x50ffda72,0x00ffda72,Shader.TileMode.CLAMP);
+            upper=new RadialGradient(w*.83f,-16*density,r,alpha(accent,colors.night?33:119),alpha(accent,0),Shader.TileMode.CLAMP);
+            lower=new RadialGradient(w*.23f,h+12*density,r*.85f,alpha(accent,colors.night?22:103),alpha(accent,0),Shader.TileMode.CLAMP);
+            edge=new RadialGradient(w*.91f,h-20*density,r*.71f,colors.night?0x15ffda72:0x50ffda72,0x00ffda72,Shader.TileMode.CLAMP);
         }
         @Override protected void onDraw(Canvas c) {
-            c.drawColor(PAPER);
+            c.drawColor(colors.paper);
             if(oldUpper!=null){
                 paint.setAlpha(Math.round((1-mix)*255));
                 paint.setShader(oldUpper);c.drawPaint(paint);
@@ -220,7 +224,7 @@ final class Glass {
         Shader shine, rim;
         int opacity=255;
         Pane(View host,int radius,int color,Source source,boolean control){
-            this.host=host;this.radius=radius*density;this.color=color;
+            this.host=host;this.radius=radius*density;this.color=colors.surface(color);
             this.source=source;this.control=control;
             if(source!=null)live.add(this);
         }
@@ -277,7 +281,7 @@ final class Glass {
                 RecordingCanvas c=sample.beginRecording();
                 try {
                     c.translate(pad,pad);c.scale(scale,scale);
-                    c.drawColor(PAPER);
+                    c.drawColor(colors.paper);
                     // The nav sees both the paper and the scrolling content. It cannot see itself.
                     if(source!=ambient && ambient!=null && ambient.pixels.hasDisplayList()){
                         relative(ambient,paperToLocal);
@@ -296,10 +300,11 @@ final class Glass {
         @Override public void draw(Canvas canvas) {
             if(box.isEmpty())return;
             boolean sampled=blur(canvas);
-            boolean dark=color==INK || color==TEAL;
+            boolean dark=colors.night || color==INK || color==TEAL;
             int tint=previous==null?level.tint:Math.round(previousTint*(1-blend)+level.tint*blend);
             int a=source==null?245:sampled?tint:Math.min(248,tint+74);
             if(control) a=Math.max(a,dark?242:color==WHITE?175:206);
+            else if(colors.night)a=Math.max(212,a);
             paint.setStyle(Paint.Style.FILL);paint.setShader(null);
             paint.setColor(alpha(color,a*opacity/255));
             canvas.drawRoundRect(box,radius,radius,paint);

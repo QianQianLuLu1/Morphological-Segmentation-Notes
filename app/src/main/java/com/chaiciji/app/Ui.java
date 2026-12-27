@@ -25,13 +25,15 @@ final class Ui {
     final Context ctx;
     final float density;
     final Glass glass;
+    final Appearance colors;
     android.app.Dialog modal;
     Haptics haptics;
     final SpeechPlayer speech;
     View currentPage;
     Ui(Context c){this(c,null);}
     Ui(Context c,View root){
-        ctx=c; density=c.getResources().getDisplayMetrics().density;glass=new Glass(c);
+        ctx=c; density=c.getResources().getDisplayMetrics().density;
+        colors=new Appearance(c);glass=new Glass(c,colors);
         haptics=new Haptics(root,glass.prefs,new Haptics.AndroidDevice(c));
         speech=new SpeechPlayer(c);
     }
@@ -110,7 +112,7 @@ final class Ui {
         return text;
     }
     private TextView styleText(TextView t,CharSequence label,float sp,int color,boolean bold){
-        t.setTextSize(TypedValue.COMPLEX_UNIT_SP,sp); t.setTextColor(color);
+        t.setTextSize(TypedValue.COMPLEX_UNIT_SP,sp); t.setTextColor(colors.foreground(color));
         if(bold)t.setTypeface(BOLD);
         t.setIncludeFontPadding(false);
         t.setText(label);t.setGravity(CENTER_VERTICAL); t.setLineSpacing(dp(2),1);
@@ -137,7 +139,8 @@ final class Ui {
     }
     GradientDrawable shape(int fill,int radius,int stroke,float sw){
         GradientDrawable g=new GradientDrawable();
-        g.setColor(fill);g.setCornerRadius(dp(radius));if(sw>0)g.setStroke(Math.max(1,dp(sw)),stroke);
+        g.setColor(colors.surface(fill));g.setCornerRadius(dp(radius));
+        if(sw>0)g.setStroke(Math.max(1,dp(sw)),colors.outline(stroke));
         return g;
     }
     GradientDrawable shape(int fill,int radius){return shape(fill,radius,0,0);}
@@ -155,8 +158,8 @@ final class Ui {
         t.setBackground(shape(bg,10));return t;
     }
     TextView button(String label,int bg,int fg,Runnable action){
-        TextView t=fit(label,11,16,fg,true);pad(t,10,3);
-        glass.finish(t,16,bg);click(t,16,action);return t;
+        TextView t=fit(label,11,16,colors.actionText(bg,fg),true);pad(t,10,3);
+        glass.finish(t,16,colors.action(bg));click(t,16,action);return t;
     }
     EditText field(String hint,int type,int length){
         EditText field=new EditText(ctx);
@@ -165,7 +168,7 @@ final class Ui {
                 android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(length)});
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
-        field.setHint(hint);field.setTextSize(19);field.setTextColor(INK);field.setHintTextColor(SUB);
+        field.setHint(hint);field.setTextSize(19);field.setTextColor(colors.foreground(INK));field.setHintTextColor(colors.foreground(SUB));
         field.setBackground(shape(WHITE,15,TEAL,1.3f));pad(field,14,8);field.setGravity(CENTER);
         field.setMinimumHeight(dp(56));
         field.setOnFocusChangeListener((v,focused)->{
@@ -181,12 +184,12 @@ final class Ui {
     View track(int done,int max,int color,int base){
         LinearLayout track=row();track.setBackground(shape(base,6));
         float f=max>0?Math.min(1,done/(float)max):1;
-        View bar=new View(ctx);bar.setBackground(shape(color,6));
+        View bar=new View(ctx);bar.setBackground(shape(colors.action(color),6));
         if(f>0)add(track,bar,0,MATCH,f);
         if(f<1)add(track,new Space(ctx),0,MATCH,1-f);
         return track;
     }
-    Icon icon(int type,int color){return new Icon(ctx,type,color);}
+    Icon icon(int type,int color){return new Icon(ctx,type,colors.foreground(color));}
     FrameLayout tool(int type,String description,Runnable action){
         FrameLayout f=new FrameLayout(ctx);
         f.setContentDescription(description);f.setMinimumWidth(dp(42));

@@ -39,6 +39,7 @@ final class PackStage extends View {
     private long start=SystemClock.uptimeMillis(),awakeUntil=start+IDLE_MS;
     private Bitmap art,strip;
     private Shader halo,packHalo,shine,dotFade;
+    private final boolean night;
     private static final int SEGMENTS=16,STRIP_HEIGHT=SEAL+6,STRIP_MS=510;
     private final float[] mesh=new float[4*(SEGMENTS+1)];
     private final Path curl=new Path(),rim=new Path();
@@ -72,6 +73,7 @@ final class PackStage extends View {
     }
     PackStage(Context c,int pool,int count,boolean reduced,Listener listener) {
         super(c);this.pool=pool;this.count=count;this.reduced=reduced;this.listener=listener;
+        night=Appearance.isDark(c);
         touchLight=c.getSharedPreferences("preferences",Context.MODE_PRIVATE).getBoolean("touchLight",true);
         d=getResources().getDisplayMetrics().density;
         sparkleMargin=(getResources().getConfiguration().screenHeightDp<=720?8f:13f)*d;
@@ -101,7 +103,7 @@ final class PackStage extends View {
         invalidate();
     }
     private void wrap(){
-        art=new FoilArt(null).wrapper(scale*1.12f,pool,count);
+        art=new FoilArt(null).wrapper(scale*1.12f,pool,count,night);
         strip=Bitmap.createBitmap(art,0,0,art.getWidth(),Math.round(art.getHeight()*STRIP_HEIGHT/(float)H));
         strip.prepareToDraw();
     }
@@ -167,8 +169,10 @@ final class PackStage extends View {
     private void updateGlow(){
         if(getWidth()<1 || getHeight()<1)return;
         int col=tier<0?(pool==2?0xffc5a9ff:pool==1?0xff8fcfff:0xff82eac7):GLOW[tier];
+        int core=tier<0?(night?72:174):(night?128:254);
+        int edge=tier<0?(night?30:85):(night?56:153);
         halo=new RadialGradient(0,0,1,
-                new int[]{(col&0xffffff)|(tier<0?0xae000000:0xfe000000),(col&0xffffff)|(tier<0?0x55000000:0x99000000),col&0xffffff},
+                new int[]{Glass.alpha(col,core),Glass.alpha(col,edge),col&0xffffff},
                 new float[]{0,.7f,1},Shader.TileMode.CLAMP);
         Matrix extent=new Matrix();
         extent.setScale(getWidth()*.5f,getHeight()*.49f);
@@ -232,8 +236,8 @@ final class PackStage extends View {
             deco(c,.895f*w,h*.7f,d*16,WHITE,opacity);
             deco(c,.157f*w,h*.8f,d*9,PEACH,opacity);
             deco(c,.855f*w,h*.14f,d*10,LILAC,opacity);
-            c.drawCircle(w*.1f,h*.65f,4*d,pen(Glass.alpha(INK,opacity),1.6f*d));
-            c.drawCircle(w*.9f,h*.24f,3*d,fill(Glass.alpha(INK,opacity)));
+            c.drawCircle(w*.1f,h*.65f,4*d,pen(Glass.alpha(night?MINT:INK,opacity),1.6f*d));
+            c.drawCircle(w*.9f,h*.24f,3*d,fill(Glass.alpha(night?MINT:INK,opacity)));
             c.drawCircle(w*.076f,h*.33f,2.4f*d,fill(Glass.alpha(TEAL,opacity)));
             c.drawCircle(w*.932f,h*.63f,2.7f*d,fill(Glass.alpha(PEACH,opacity)));
         } else if(!reduced && turnTime!=0 && r<1.42f) {

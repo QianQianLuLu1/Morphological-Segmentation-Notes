@@ -96,14 +96,16 @@ public final class MainActivity extends ComponentActivity {
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setNavigationBarContrastEnforced(false);
         FrameLayout window=new FrameLayout(this);
-        window.setBackgroundColor(PAPER);
+        window.setBackgroundColor(u.colors.paper);
         root.setOnApplyWindowInsetsListener((v,insets)->{
             android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
             v.setPadding(s.left,s.top,s.right,s.bottom);return insets;
         });
         setContentView(window);
+        int bars=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+        getWindow().getInsetsController().setSystemBarsAppearance(u.colors.night?0:bars,bars);
         u.glass.ambient=new Glass.Source(this);
-        paper=new Glass.Paper(this);
+        paper=new Glass.Paper(this,u.colors);
         u.glass.ambient.addView(paper,new FrameLayout.LayoutParams(MATCH,MATCH));
         window.addView(u.glass.ambient,new FrameLayout.LayoutParams(MATCH,MATCH));
         window.addView(root,new FrameLayout.LayoutParams(MATCH,MATCH));
@@ -114,7 +116,7 @@ public final class MainActivity extends ComponentActivity {
         bottomFade.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         bottomFade.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-                new int[]{0x00faf9f4,0x48faf9f4,0xe8faf9f4}));
+                new int[]{Glass.alpha(u.colors.paper,0),Glass.alpha(u.colors.paper,72),Glass.alpha(u.colors.paper,232)}));
         root.addView(bottomFade,new FrameLayout.LayoutParams(MATCH,u.dp(96),BOTTOM));
         bottomFade.setVisibility(View.GONE);
         boolean rail=u.wide();
@@ -411,11 +413,12 @@ public final class MainActivity extends ComponentActivity {
     private LinearLayout drawButton(String label,int type,int color,Runnable tap) {
         LinearLayout raised=u.col();raised.setBackground(u.shape(INK,20));
         u.pad(raised,2,2);
-        LinearLayout top=u.row();top.setGravity(CENTER);u.glass.control(top,18,color);
+        LinearLayout top=u.row();top.setGravity(CENTER);u.glass.control(top,18,u.colors.action(color));
+        int labelColor=u.colors.actionText(color,INK);
         boolean narrow=u.narrowSide();
         u.pad(top,narrow?6:11,0);
-        u.add(top,u.icon(type,INK),narrow?19:25,narrow?19:25);u.gap(top,narrow?4:7);
-        u.add(top,u.fit(label,10,narrow?16:19,INK,true),narrow?0:WRAP,MATCH,narrow?1:0);
+        u.add(top,u.icon(type,labelColor),narrow?19:25,narrow?19:25);u.gap(top,narrow?4:7);
+        u.add(top,u.fit(label,10,narrow?16:19,labelColor,true),narrow?0:WRAP,MATCH,narrow?1:0);
         u.add(raised,top,MATCH,55);
         raised.setOnClickListener(v->{
             View previous=u.currentPage;

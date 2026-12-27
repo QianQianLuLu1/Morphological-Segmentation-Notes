@@ -126,7 +126,7 @@ final class FoilArt {
     private void gradient(int[] colors,float[] stops,float x,float y,float ex,float ey){
         fill(WHITE).setShader(new LinearGradient(x,y,ex,ey,colors,stops,Shader.TileMode.CLAMP));
     }
-    Bitmap wrapper(float scale,int pool,int count) {
+    Bitmap wrapper(float scale,int pool,int count,boolean night) {
         int w=Math.max(300,Math.min(1200,(int)(W*scale)));
         int h=Math.round(w*(H/(float)W));
         Bitmap art=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
@@ -169,9 +169,18 @@ final class FoilArt {
             c.drawLine(4,y,296,y,pen(0xaf18463b,1.8f));
             c.drawLine(5,y+2,295,y+2,pen(0xbbffffff,1.6f));
         }
-        for(int i=27;i<273;i+=13)c.drawLine(i,SEAL,i+6,SEAL,pen(PETROL,2.4f));
-        c.drawPath(shape(11,43,21,49,11,55),fill(PETROL));
-        c.drawPath(shape(287,43,277,49,287,55),fill(PETROL));
+        if(night){
+            // Tint only the foil substrate. Leave the printed mascot and
+            // instructions bright, and keep the tear line visible in shadow.
+            int shade=pool==1?0xff0a2751:pool==2?0xff331950:0xff063e39;
+            gradient(new int[]{Glass.alpha(shade,149),Glass.alpha(shade,87),Glass.alpha(shade,168)},
+                    null,0,22,W,H);
+            c.drawRect(0,0,W,H,p);
+        }
+        int seam=night?MILK:PETROL;
+        for(int i=27;i<273;i+=13)c.drawLine(i,SEAL,i+6,SEAL,pen(seam,2.4f));
+        c.drawPath(shape(11,43,21,49,11,55),fill(seam));
+        c.drawPath(shape(287,43,277,49,287,55),fill(seam));
         // A small print label and outlined logotype.
         c.save();c.translate(150,111);c.rotate(-4);
         p.setTypeface(BOLD);p.setTextAlign(Paint.Align.CENTER);p.setTextSize(52);p.setFakeBoldText(true);p.setLetterSpacing(.045f);

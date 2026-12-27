@@ -50,11 +50,11 @@ final class CollectionMeter extends View {
         for(int i=5;i>=start;i--)if(i!=3){
             digits[i]=(char)('0'+value%10);value/=10;
         }
-        ink.setColor(Ui.INK);c.drawText(digits,start,digits.length-start,0,baseline,ink);
+        ink.setColor(u.colors.foreground(Ui.INK));c.drawText(digits,start,digits.length-start,0,baseline,ink);
         float h=getHeight(),r=track*.5f;
-        ink.setColor(0x88ffffff);c.drawRoundRect(0,h-track,getWidth(),h,r,r,ink);
+        ink.setColor(u.colors.night?0x38ffffff:0x88ffffff);c.drawRoundRect(0,h-track,getWidth(),h,r,r,ink);
         if(fraction<=0)return;
-        ink.setColor(Ui.TEAL);
+        ink.setColor(u.colors.foreground(Ui.TEAL));
         c.drawRoundRect(0,h-track,Math.max(r,getWidth()*fraction),h,r,r,ink);
     }
 }

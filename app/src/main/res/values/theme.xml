@@ -11,11 +11,15 @@
     <string name="card_count">共 %1$d 张</string>
     <string name="enrolled_mode">%1$s ✓</string>
     <string name="collected_mode">%1$s已加入%2$s学习</string>
-    <style name="ChaicijiPopup" parent="android:style/Theme.Material.Light.Dialog.NoActionBar">
+    <style name="PopupBase" parent="android:style/Theme.Material.Light.Dialog.NoActionBar"/>
+    <style name="WindowBase" parent="android:style/Theme.Material.Light.NoActionBar"/>
+    <bool name="light_bars">true</bool>
+    <color name="accent">#007965</color>
+    <style name="ChaicijiPopup" parent="PopupBase">
         <item name="android:windowIsTranslucent">true</item>
         <item name="android:windowBackground">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
         <item name="android:colorAccent">@color/mint</item>
     </style>
     <style name="DialogMotion">
@@ -28,13 +32,14 @@
     <string name="locked">未获得</string>
     <color name="paper">#FAF9F4</color>
     <color name="mint">#9CEAD2</color>
-    <style name="Theme.Chaiciji" parent="android:style/Theme.Material.Light.NoActionBar">
+    <style name="Theme.Chaiciji" parent="WindowBase">
         <item name="android:fontFamily">sans</item>
+        <item name="android:forceDarkAllowed">false</item>
         <item name="android:windowBackground">@color/paper</item>
         <item name="android:windowSplashScreenBackground">@color/paper</item>
-        <item name="android:colorAccent">#007965</item>
-        <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">@color/accent</item>
+        <item name="android:windowLightStatusBar">@bool/light_bars</item>
+        <item name="android:windowLightNavigationBar">@bool/light_bars</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
     </style>

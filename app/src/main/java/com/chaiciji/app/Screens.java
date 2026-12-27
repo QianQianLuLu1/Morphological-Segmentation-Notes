@@ -163,11 +163,12 @@ final class Screens {
         else if(a.tab==3)profile();
     }
     void line(LinearLayout box){
-        View l=new View(a);l.setBackgroundColor(LINE);u.add(box,l,MATCH,1);
+        View l=new View(a);l.setBackgroundColor(u.colors.surface(LINE));u.add(box,l,MATCH,1);
     }
     LinearLayout panel(int color){
         LinearLayout block=u.col();u.pad(block,17,16);
-        if(color==WHITE)block.setBackground(u.shape(0xe8ffffff,21,0xbcd8e4dc,1));
+        if(color==WHITE)block.setBackground(u.shape(Glass.alpha(u.colors.surface(WHITE),232),21,
+                u.colors.night?0x9a39564f:0xbcd8e4dc,1));
         else u.glass.control(block,21,color);
         return block;
     }
@@ -608,9 +609,9 @@ final class Screens {
         void renderResults(){
             Motion.text(u,tierLabel,tierNames[rarity]);Motion.text(u,statusLabel,kinds[status]);
             Motion.text(u,freq,frequency==0?"高频筛选":frequency==1?"四级高频":"六级高频");
-            freq.setSelected(frequency!=0);freq.setTextColor(frequency==0?TEAL:WHITE);
+            freq.setSelected(frequency!=0);freq.setTextColor(u.colors.foreground(frequency==0?TEAL:WHITE));
             freq.setBackground(u.shape(frequency==0?AQUA:TEAL,14));
-            parts.setSelected(hasParts);parts.setTextColor(hasParts?WHITE:TEAL);
+            parts.setSelected(hasParts);parts.setTextColor(u.colors.foreground(hasParts?WHITE:TEAL));
             parts.setBackground(u.shape(hasParts?TEAL:AQUA,14));
             for(int j=0;j<tiers.length;j++){
                 boolean active=rarity==j+1;
@@ -750,12 +751,13 @@ final class Screens {
             getChildAt(0).setTag("album/"+w.id);
             int ink=has?DARK[w.tier]:0xff808c88;
             int finish=has?a.state.rewards.tier(w.id):0;
-            getChildAt(0).setBackground(finish==0?u.shape(has?SOFT[w.tier]:0xffeeefeb,15,has?ink:0xffdee1dc,has?1.5f:1)
+            int locked=u.colors.night?0xff192a27:0xffeeefeb;
+            getChildAt(0).setBackground(finish==0?u.shape(has?SOFT[w.tier]:locked,15,has?ink:u.colors.night?LINE:0xffdee1dc,has?1.5f:1)
                     :RewardArt.rim(u,finish,15));
-            if(finish!=0)ink=INK;
+            ink=finish!=0?INK:u.colors.foreground(ink);
             serial.setText(a.getString(R.string.card_number,w.number()));serial.setTextColor(ink);
             state.type=has?CHECK:LOCK;state.color=ink;state.invalidate();
-            word.setText(w.word);word.setTextColor(has?INK:0xff89928d);
+            word.setText(w.word);word.setTextColor(finish!=0?INK:u.colors.foreground(has?INK:0xff89928d));
             level.setText(a.getString(R.string.album_caption,w.level,TIERS[w.tier]));level.setTextColor(ink);
             String copies=has?a.getString(R.string.owned_count,a.state.copies[w.id]):a.getString(R.string.locked);
             meta.setText(finish==0?copies:Rewards.FINISH[finish]+" · "+copies);meta.setTextColor(ink);
@@ -822,10 +824,10 @@ final class Screens {
             u.click(button,16,()->{
                 if(!button.isEnabled() || a.busy || !button.isAttachedToWindow())return;
                 a.update(db->db.add(w.id,m),session->{
-                    button.setEnabled(false);button.setTextColor(SUB);
+                    button.setEnabled(false);button.setTextColor(u.colors.foreground(SUB));
                     Motion.text(u,button,a.getString(R.string.enrolled_mode,MODES[m]));
                     u.glass.control(button,16,WASH);
-                    status.setTextColor(TEAL);
+                    status.setTextColor(u.colors.foreground(TEAL));
                     Motion.text(u,status,"已加入"+MODES[m]+"待学列表");
                     if(button.isAttachedToWindow() && a.state.modes.get(m).containsKey(w.id) && u.haptics.current(session))
                         u.haptics.fire(Cue.SUCCESS);
@@ -870,6 +872,8 @@ final class Screens {
         entry(links,CLOCK,"学习提醒",Reminders.status(a),()->reminder.open(null));line(links);
         entry(links,ARCHIVE,"数据备份与恢复","",backup::open);line(links);
         entry(links,CLOCK,"复习规则","",this::rules);u.add(body,links,MATCH,WRAP);
+        label(body,"深色模式");
+        u.add(body,u.segment(Appearance.OPTIONS,Appearance.choice(a),i->Appearance.select(a,i)),MATCH,50);
         label(body,"高级材质");
         LinearLayout materials=panel(WHITE);u.pad(materials,10,10);
         FrameLayout preview=new FrameLayout(a);
@@ -918,13 +922,14 @@ final class Screens {
         resumeReading(scroll,"profileScroll");
     }
     Switch preferenceSwitch(LinearLayout parent,String label,boolean checked){
-        Switch sw=new Switch(a);sw.setText(label);sw.setTextSize(16);sw.setTypeface(BOLD);sw.setTextColor(INK);
-        android.graphics.drawable.GradientDrawable on=u.shape(TEAL,18),off=u.shape(0xffc9d4cf,18);
+        Switch sw=new Switch(a);sw.setText(label);sw.setTextSize(16);sw.setTypeface(BOLD);sw.setTextColor(u.colors.foreground(INK));
+        android.graphics.drawable.GradientDrawable on=u.shape(u.colors.night?0xff23a98a:TEAL,18),
+                off=u.shape(u.colors.night?0xff50655f:0xffc9d4cf,18);
         on.setSize(u.dp(48),u.dp(29));off.setSize(u.dp(48),u.dp(29));
         android.graphics.drawable.StateListDrawable track=new android.graphics.drawable.StateListDrawable();
         track.addState(new int[]{android.R.attr.state_checked},on);track.addState(new int[]{},off);
         if(!a.reduced()){track.setEnterFadeDuration(145);track.setExitFadeDuration(110);}
-        android.graphics.drawable.GradientDrawable thumb=u.shape(WHITE,16,0x2914342d,1);
+        android.graphics.drawable.GradientDrawable thumb=u.shape(u.colors.night?0xfff2faf7:WHITE,16,0x2914342d,1);
         thumb.setSize(u.dp(24),u.dp(24));
         sw.setTrackTintList(null);sw.setThumbTintList(null);
         sw.setTrackDrawable(track);sw.setThumbDrawable(new android.graphics.drawable.InsetDrawable(thumb,u.dp(2.5f)));

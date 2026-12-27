@@ -95,7 +95,7 @@ final class WordSheet extends LinearLayout {
         View cut=new View(getContext()){
             final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
             @Override protected void onDraw(Canvas c){
-                p.setStrokeWidth(u.dp(1));p.setColor(0xffc3d4ca);
+                p.setStrokeWidth(u.dp(1));p.setColor(u.colors.night?u.colors.surface(LINE):0xffc3d4ca);
                 for(int i=0;i<getWidth();i+=u.dp(9))c.drawLine(i,getHeight()/2f,i+u.dp(5),getHeight()/2f,p);
             }
         };
@@ -179,7 +179,7 @@ final class WordSheet extends LinearLayout {
         if(!w.example.isEmpty() && (answered || mode==1) && example.getChildCount()==0){
             u.gap(example,compact?12:18);
             LinearLayout ex=exampleBox=u.col();u.pad(ex,compact?10:14,compact?8:13);
-            ex.setBackground(u.shape(0xfff4f6f1,14));
+            ex.setBackground(u.shape(u.colors.night?WASH:0xfff4f6f1,14));
             u.add(ex,u.txt("例句",12,TEAL,true),MATCH,WRAP);u.gap(ex,5);
             TextView line=u.txt(highlight(),16,INK,false);line.setLineSpacing(u.dp(3),1.08f);
             u.add(ex,line,MATCH,WRAP);u.add(example,ex,MATCH,WRAP);
@@ -260,7 +260,7 @@ final class WordSheet extends LinearLayout {
         boolean vertical=getResources().getConfiguration().fontScale>=1.45f ||
                 (m.parts.length>2 && (u.narrowSide() || u.wide()));
         LinearLayout parts=vertical?u.col():u.row();
-        int[] colors={TEAL,0xff7046a5,0xff88530e,0xff265c95};
+        int[] colors=u.colors.night?new int[]{TEAL,DARK[2],DARK[3],DARK[1]}:new int[]{TEAL,0xff7046a5,0xff88530e,0xff265c95};
         int[] fills={AQUA,SOFT[2],SOFT[3],SOFT[1]};
         for(int i=0;i<m.parts.length;i++){
             int color="前缀".equals(m.types[i])?1:"后缀".equals(m.types[i])?2:i>0 && !"前缀".equals(m.types[0])?3:0;
@@ -292,7 +292,7 @@ final class WordSheet extends LinearLayout {
         SpannableString s=new SpannableString(w.example);
         Matcher m=Pattern.compile("(?iu)(?<![\\p{L}])"+Pattern.quote(w.word)+"(?![\\p{L}])").matcher(s);
         while(m.find()){
-            s.setSpan(new ForegroundColorSpan(TEAL),m.start(),m.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            s.setSpan(new ForegroundColorSpan(u.colors.foreground(TEAL)),m.start(),m.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             s.setSpan(new StyleSpan(Typeface.BOLD),m.start(),m.end(),Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         }
         return s;

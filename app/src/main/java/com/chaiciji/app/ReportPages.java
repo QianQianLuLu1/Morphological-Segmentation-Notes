@@ -149,7 +149,8 @@ final class ReportPages {
         selected.setMinHeight(u.dp(24));u.add(box,selected,MATCH,WRAP);
     }
     private void bar(LinearLayout parent,int color,int width,int height){
-        View v=new View(a);v.setBackground(u.shape(color,3));u.add(parent,v,width,height);
+        int tint=color==SUN?u.colors.action(color):u.colors.foreground(color);
+        View v=new View(a);v.setBackground(u.shape(tint,3));u.add(parent,v,width,height);
     }
     private void calendar(LinearLayout box){
         box.removeAllViews();

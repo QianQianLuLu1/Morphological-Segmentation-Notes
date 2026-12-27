@@ -1,0 +1,7 @@
+<resources>
+    <style name="PopupBase" parent="android:style/Theme.Material.Dialog.NoActionBar"/>
+    <style name="WindowBase" parent="android:style/Theme.Material.NoActionBar"/>
+    <bool name="light_bars">false</bool>
+    <color name="paper">#0E1E1C</color>
+    <color name="accent">#8EE7CC</color>
+</resources>

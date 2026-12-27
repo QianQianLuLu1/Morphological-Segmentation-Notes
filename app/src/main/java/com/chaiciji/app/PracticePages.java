@@ -106,7 +106,7 @@ final class PracticePages {
         }else u.add(result,u.txt("今天还没有可测的词。完成一次学习或复习后再来吧。",14,SUB,false),MATCH,WRAP);
         u.gap(result,9);u.add(result,u.txt("小测不影响已打卡的记录。错词最晚次日复习。",13,SUB,false),MATCH,WRAP);
         u.add(body,result,MATCH,WRAP);u.gap(body,13);
-        LinearLayout earned=s.panel(0xffffefc6);
+        LinearLayout earned=s.panel(u.colors.night?SOFT[3]:0xffffefc6);
         u.add(earned,u.txt("今日收获",17,INK,true),MATCH,WRAP);u.gap(earned,8);
         u.add(earned,u.txt("新闪卡 "+rewards.todayFlash+" 张     新金卡 "+rewards.todayGold+" 张",15,INK,true),MATCH,WRAP);
         String names=rewards.earnedToday();

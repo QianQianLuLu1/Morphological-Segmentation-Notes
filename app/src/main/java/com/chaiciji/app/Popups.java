@@ -93,8 +93,9 @@ final class Popups {
         Consumer<Boolean> update=enabled->{
             Glass.Level level=u.glass.level();
             int alpha=enabled?Math.max(184,level.tint):Math.min(251,214+level.tint/6);
-            window.setBackgroundDrawable(u.shape(Glass.alpha(PAPER,alpha),27,0xdfffffff,1));
-            window.setDimAmount(enabled?.18f:.28f);
+            if(u.colors.night)alpha=Math.max(alpha,236);
+            window.setBackgroundDrawable(u.shape(Glass.alpha(u.colors.paper,alpha),27,u.colors.night?0x55749d90:0xdfffffff,1));
+            window.setDimAmount(u.colors.night?.5f:enabled?.18f:.28f);
             window.setBackgroundBlurRadius(enabled?u.dp(level.blur):0);
         };
         update.accept(manager.isCrossWindowBlurEnabled());

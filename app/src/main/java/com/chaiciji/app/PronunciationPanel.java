@@ -37,11 +37,11 @@ final class PronunciationPanel extends LinearLayout {
                 labels.add(u.add(this,label,MATCH,WRAP));
             }
             LinearLayout pair=u.col();
-            pair.setBackground(u.shape(0xfff3f8f5,16,0xffe6efe9,1));
+            pair.setBackground(u.shape(u.colors.night?WASH:0xfff3f8f5,16,u.colors.night?LINE:0xffe6efe9,1));
             for(boolean us:new boolean[]{false,true}){
                 if(us){
                     View rule=new View(getContext());
-                    rule.setBackgroundColor(0xffdceae2);
+                    rule.setBackgroundColor(u.colors.night?u.colors.surface(LINE):0xffdceae2);
                     LayoutParams lp=u.lp(MATCH,1,0);
                     lp.setMargins(u.dp(14),0,u.dp(14),0);
                     pair.addView(rule,lp);
@@ -104,8 +104,8 @@ final class PronunciationPanel extends LinearLayout {
             ipa="/"+(us?reading.usIpa:reading.ukIpa)+"/";
             setGravity(CENTER_VERTICAL);setMinimumHeight(u.dp(48));
             u.pad(this,u.compact()?8:12,4);
-            TextView accent=u.mid(us?"美":"英",13,us?0xff77410d:TEAL,true);
-            accent.setBackground(u.shape(us?0xffffe9bb:0xffcff1e3,9));
+            TextView accent=u.mid(us?"美":"英",13,us?(u.colors.night?DARK[3]:0xff77410d):TEAL,true);
+            accent.setBackground(u.shape(u.colors.night?(us?SOFT[3]:AQUA):us?0xffffe9bb:0xffcff1e3,9));
             accent.setMinWidth(u.dp(29));accent.setMinHeight(u.dp(27));
             u.pad(accent,4,2);
             u.add(this,accent,WRAP,WRAP);
@@ -134,7 +134,7 @@ final class PronunciationPanel extends LinearLayout {
         void state(Status status){
             boolean playing=status==Status.PLAYING,loading=status==Status.PREPARING;
             boolean failed=status==Status.FAILED;
-            text.setTextColor(playing || loading?TEAL:INK);
+            text.setTextColor(u.colors.foreground(playing || loading?TEAL:INK));
             setBackground(playing || loading?u.shape(AQUA,14):null);
             setStateDescription(playing?"正在播放":loading?"正在准备":failed?"播放失败，点按重试":null);
             speaker.state=status;speaker.invalidate();
@@ -159,8 +159,8 @@ final class PronunciationPanel extends LinearLayout {
             canvas.scale(getWidth()/30f,getHeight()/30f);
             boolean playing=state==Status.PLAYING,loading=state==Status.PREPARING;
             boolean motion=(playing || loading) && !u.glass.reduced();
-            int color=state==Status.FAILED?0xffa4381f:TEAL;
-            p.setStyle(Paint.Style.FILL);p.setColor(playing?TEAL:loading?WHITE:0x00000000);
+            int color=u.colors.foreground(state==Status.FAILED?0xffa4381f:TEAL);
+            p.setStyle(Paint.Style.FILL);p.setColor(playing?TEAL:loading?u.colors.surface(WHITE):0x00000000);
             canvas.drawCircle(15,15,15,p);
             p.setColor(playing?WHITE:color);
             p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.9f);

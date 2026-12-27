@@ -26,7 +26,9 @@ final class RewardPages {
                 int required=Rewards.STEPS[i][j],value=r.count(i);
                 boolean unlocked=value>=required;
                 LinearLayout medal=u.col();medal.setGravity(Gravity.CENTER);
-                medal.setBackground(u.shape(unlocked?new int[]{0xffffecda,0xffe5f3ff,0xfffff1be}[j]:0xfff1f5f2,15));
+                int tint=u.colors.night?(unlocked?new int[]{BLUSH,SOFT[1],SOFT[3]}[j]:WASH):
+                        unlocked?new int[]{0xffffecda,0xffe5f3ff,0xfffff1be}[j]:0xfff1f5f2;
+                medal.setBackground(u.shape(tint,15));
                 u.pad(medal,6,9);
                 u.add(medal,new RewardArt.Medal(u,i,j,unlocked),56,56);u.gap(medal,4);
                 u.add(medal,u.fit(required+unit,9,14,INK,true),MATCH,22);

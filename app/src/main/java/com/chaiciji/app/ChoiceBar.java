@@ -89,7 +89,7 @@ final class ChoiceBar extends LinearLayout {
             // Stretch along the direction of movement, not across the label.
             extension=stretch*(1-f)+Math.min(1,Math.abs(index-begin))*4*f*(1-f);
             for(int i=0;i<labels.length;i++){
-                tint(i,androidx.core.graphics.ColorUtils.blendARGB(initial[i],i==index?INK:0xff50675f,f));
+                tint(i,androidx.core.graphics.ColorUtils.blendARGB(initial[i],labelColor(i),f));
                 if(nav){
                     float lift=i==index?extension:0;
                     icons[i].setTranslationY(-u.dp(2)*lift);
@@ -100,6 +100,9 @@ final class ChoiceBar extends LinearLayout {
         });
         slide.start();
     }
+    private int labelColor(int i){
+        return u.colors.foreground(i==selection?INK:0xff50675f);
+    }
     private void tint(int i,int color){
         if(labels[i].getCurrentTextColor()!=color)labels[i].setTextColor(color);
         if(nav && icons[i].color!=color){icons[i].color=color;icons[i].invalidate();}
@@ -108,7 +111,7 @@ final class ChoiceBar extends LinearLayout {
         if(slide!=null){slide.cancel();slide=null;}
         position=selection;extension=0;
         for(int i=0;i<labels.length;i++){
-            tint(i,i==selection?INK:0xff50675f);
+            tint(i,labelColor(i));
             if(nav)Motion.rest(icons[i]);
         }
         invalidate();
@@ -151,9 +154,9 @@ final class ChoiceBar extends LinearLayout {
         p.setStyle(Paint.Style.FILL);
         p.setColor(0x10183e33);canvas.save();canvas.translate(0,u.density);
         canvas.drawRoundRect(rect,radius,radius,p);canvas.restore();
-        p.setColor(nav?0xdf99ead0:0xfaffffff);canvas.drawRoundRect(rect,radius,radius,p);
+        p.setColor(u.colors.night?0xff236050:nav?0xdf99ead0:0xfaffffff);canvas.drawRoundRect(rect,radius,radius,p);
         p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1);
-        p.setColor(0xaaffffff);canvas.drawRoundRect(rect,radius,radius,p);
+        p.setColor(u.colors.night?0x5599ead0:0xaaffffff);canvas.drawRoundRect(rect,radius,radius,p);
     }
     @Override protected void onDetachedFromWindow(){
         settle();
