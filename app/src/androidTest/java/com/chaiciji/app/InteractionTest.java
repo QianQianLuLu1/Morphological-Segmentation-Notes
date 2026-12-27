@@ -146,7 +146,7 @@ public final class InteractionTest {
                 // Only the activity snapshot changes. The device's learning data is untouched.
                 a.mode=1;
                 a.state=new Store.State(new Store.Catalog(java.util.Arrays.asList(a.state.cards),"test"),
-                        new int[a.state.copies.length]);
+                        new int[a.state.copies.length],a.state.books);
                 a.state.modes.get(1).put(3205,new Rules.Progress(3205,0,0,0));
                 for(int id=1;id<1000;id++)a.state.modes.get(1).put(id,new Rules.Progress(id,0,0,0));
                 control(a,"学习").performClick();
@@ -215,7 +215,7 @@ public final class InteractionTest {
             scene.onActivity(a->{
                 // An empty collection makes the "owned" filter empty even on a reused device.
                 a.state=new Store.State(new Store.Catalog(java.util.Arrays.asList(a.state.cards),"test"),
-                        new int[a.state.copies.length]);
+                        new int[a.state.copies.length],a.state.books);
                 control(a,"图鉴").performClick();control(a,"清除筛选").performClick();
             });
             await(scene,"共 5377 张");

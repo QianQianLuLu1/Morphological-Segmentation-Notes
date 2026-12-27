@@ -112,7 +112,7 @@ public final class Store extends Application {
     }
     static final class State {
         final WordIndex dictionary;
-        Books books;
+        final Books books;
         final Card[] cards;
         private final Card[] byId;
         final int[] copies;
@@ -124,8 +124,8 @@ public final class Store extends Application {
         Learning.Overview learning=new Learning.Overview();
         Rewards rewards=new Rewards();
         Pack active;
-        State(Catalog catalog,int[] copies) {
-            dictionary=catalog.dictionary;
+        State(Catalog catalog,int[] copies,Books books) {
+            dictionary=catalog.dictionary;this.books=books;
             cards=catalog.cards;byId=catalog.byId;this.copies=copies;
             for(int count:copies)draws+=count;
             for (Card c:cards) totals[c.tier]++;
@@ -436,7 +436,8 @@ public final class Store extends Application {
         }
         State state() {
             SQLiteDatabase db=getReadableDatabase();
-            State s=new State(catalog,copies(db));
+            long now=System.currentTimeMillis();
+            State s=new State(catalog,copies(db),Books.read(db,catalog.dictionary,now));
             for(Card c:catalog.cards) {
                 if(s.copies[c.id]>0) {s.owned++;s.tiers[c.tier]++;}
             }
@@ -446,9 +447,7 @@ public final class Store extends Application {
                     new Progress(c.getInt(1),c.getInt(2),c.getInt(3),c.getLong(4)));
             }
             s.active=active(db);
-            long now=System.currentTimeMillis();
             s.learning=Learning.overview(db,now);
-            s.books=Books.read(db,catalog.dictionary,now);
             s.rewards=Rewards.read(db,s.learning.date);
             s.hasUndo=Backup.previous(this)!=null;
             s.packCount=(int)android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM packs",null);
