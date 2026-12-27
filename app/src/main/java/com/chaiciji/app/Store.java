@@ -180,7 +180,7 @@ public final class Store extends Application {
         final Context context;
         private final Random random=new Random();
         Local(Context context,Catalog catalog,String file) {
-            super(context,file,null,4);
+            super(context,file,null,5);
             this.catalog=catalog;
             this.context=context.getApplicationContext();
             setWriteAheadLoggingEnabled(true);
@@ -197,6 +197,14 @@ public final class Store extends Application {
             installCatalog(db);
             Learning.install(db);
             installStudyUpgrade(db);
+            installV5(db);
+        }
+        private void installV5(SQLiteDatabase db){
+            db.execSQL("CREATE TABLE early_reviews(mode INTEGER NOT NULL,card INTEGER NOT NULL,due INTEGER NOT NULL,"+
+                    "quiz TEXT NOT NULL,slot INTEGER NOT NULL,PRIMARY KEY(mode,card),"+
+                    "FOREIGN KEY(mode,card) REFERENCES progress(mode,card),FOREIGN KEY(quiz,slot) REFERENCES answers(quiz,slot))");
+            db.execSQL("CREATE VIEW schedule AS SELECT p.mode,p.card,p.reviews,p.streak,"+
+                    "CAST(coalesce(e.due,p.due) AS INTEGER) AS due FROM progress p LEFT JOIN early_reviews e USING(mode,card)");
         }
         private void installStudyUpgrade(SQLiteDatabase db){
             Rewards.install(db);
@@ -206,17 +214,18 @@ public final class Store extends Application {
                     "exam INTEGER NOT NULL,reserve INTEGER NOT NULL CHECK(reserve>=0))");
         }
         @Override public void onUpgrade(SQLiteDatabase db,int oldV,int newV) {
-            if(oldV<1 || oldV>3 || newV!=4)throw new SQLiteException("Unsupported learning database version "+oldV);
+            if(oldV<1 || oldV>4 || newV!=5)throw new SQLiteException("Unsupported learning database version "+oldV);
             // Verify card identities before using the new pool metadata for a plan.
             if(oldV==1){
                 catalog.verifyOriginalNumbers();
                 installCatalog(db);
             }else{
-                db.execSQL("ALTER TABLE catalog ADD COLUMN level INTEGER NOT NULL DEFAULT 4");
+                if(oldV<4)db.execSQL("ALTER TABLE catalog ADD COLUMN level INTEGER NOT NULL DEFAULT 4");
                 syncCatalog(db);
             }
             if(oldV<3)Learning.install(db);
-            installStudyUpgrade(db);
+            if(oldV<4)installStudyUpgrade(db);
+            installV5(db);
         }
         // SQLiteOpenHelper wraps onCreate and onUpgrade in a transaction.
         private void installCatalog(SQLiteDatabase db){
@@ -354,6 +363,7 @@ public final class Store extends Application {
                 ContentValues v=new ContentValues();v.put("reviews",change.reviews);v.put("streak",change.streak);v.put("due",change.due);
                 int updated=db.update("progress",v,"mode=? AND card=? AND reviews=?",new String[]{""+mode,""+old.id,""+old.reviews});
                 if(updated==1) {
+                    db.delete("early_reviews","mode=? AND card=?",new String[]{""+mode,""+old.id});
                     ContentValues review=new ContentValues();
                     review.put("card",old.id);review.put("mode",mode);review.put("at",now);
                     review.put("grade",grade);review.put("next_at",change.due);
@@ -390,7 +400,7 @@ public final class Store extends Application {
             for(Card c:catalog.cards) {
                 if(s.copies[c.id]>0) {s.owned++;s.tiers[c.tier]++;}
             }
-            try(Cursor c=db.rawQuery("SELECT mode,card,reviews,streak,due FROM progress JOIN catalog USING(card) "+
+            try(Cursor c=db.rawQuery("SELECT mode,card,reviews,streak,due FROM schedule JOIN catalog USING(card) "+
                     "WHERE active=1 ORDER BY mode,due,card",null)) {
                 while(c.moveToNext()) s.modes.get(c.getInt(0)).put(c.getInt(1),
                     new Progress(c.getInt(1),c.getInt(2),c.getInt(3),c.getLong(4)));

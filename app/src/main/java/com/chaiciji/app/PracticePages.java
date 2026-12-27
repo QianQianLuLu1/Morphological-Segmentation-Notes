@@ -44,7 +44,7 @@ final class PracticePages {
         u.add(head,u.fitStart(wrongOnly?"集中练习错词":"从学过的词中出题",9,17,WHITE,true),0,28,1);
         u.add(hero,head,MATCH,29);u.gap(hero,10);
         TextView count=u.fitStart("",12,32,WHITE,true);u.add(hero,count,MATCH,47);
-        u.add(hero,u.txt("独立计分，答错的词会加入错词本。复习时间保持不变。",14,0xffc8e6dd,false),MATCH,WRAP);
+        u.add(hero,u.txt("独立计分。答错的词会加入错词本，最晚次日复习。",14,0xffc8e6dd,false),MATCH,WRAP);
         u.add(body,hero,MATCH,WRAP);
         Runnable update=()->Motion.text(u,count,learned(a.state,scope,wrongOnly).size()+" 词可练习");
         if(!wrongOnly){
@@ -104,7 +104,7 @@ final class PracticePages {
             if(!quiz.responses.isEmpty())note+="答对 "+right+" / "+quiz.responses.size()+" 题";
             u.add(result,u.txt(note,16,TEAL,true),MATCH,WRAP);
         }else u.add(result,u.txt("今天还没有可测的词。完成一次学习或复习后再来吧。",14,SUB,false),MATCH,WRAP);
-        u.gap(result,9);u.add(result,u.txt("小测独立计分，不影响打卡。答错的词会进入错词本。",13,SUB,false),MATCH,WRAP);
+        u.gap(result,9);u.add(result,u.txt("小测不影响已打卡的记录。错词最晚次日复习。",13,SUB,false),MATCH,WRAP);
         u.add(body,result,MATCH,WRAP);u.gap(body,13);
         LinearLayout earned=s.panel(0xffffefc6);
         u.add(earned,u.txt("今日收获",17,INK,true),MATCH,WRAP);u.gap(earned,8);

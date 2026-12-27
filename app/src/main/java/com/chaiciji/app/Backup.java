@@ -12,7 +12,7 @@ import static com.chaiciji.app.Store.*;
 
 /** Logical, versioned archive. A document provides values only, never SQL, paths or a database. */
 final class Backup {
-    private static final int FORMAT=2;
+    private static final int FORMAT=3, V2_TABLES=16;
     private static final int LEGACY_TABLES=11;
     static final long MAX_BYTES=128L*1024*1024;
     private static final long MAX_ROWS=5_000_000;
@@ -31,7 +31,8 @@ final class Backup {
         new Table("achievements","iii"),new Table("review_info","iiii"),new Table("word_stats","iiiiiiii"),
         new Table("quizzes","siiiii"),new Table("answers","siiiiiiis"),
         new Table("exam_plan","iiii"),new Table("auto_packs","i"),new Table("finishes","iiin"),
-        new Table("daily_rounds","isii"),new Table("daily_questions","iiiiis")
+        new Table("daily_rounds","isii"),new Table("daily_questions","iiiiis"),
+        new Table("early_reviews","iiisi")
     };
     static final class Report {
         final String digest;
@@ -140,12 +141,12 @@ final class Backup {
                 new GZIPInputStream(new BufferedInputStream(new FileInputStream(file)))))){
             if(!MAGIC.equals(in.readUTF()))throw invalid();
             int format=in.readInt();
-            if(format!=1 && format!=FORMAT)throw new IOException("不支持此备份版本，请使用兼容版本恢复");
+            if(format<1 || format>FORMAT)throw new IOException("不支持此备份版本，请使用兼容版本恢复");
             long created=in.readLong();
             int cards=in.readInt();byte[] expected=new byte[32];in.readFully(expected);
             if(!MessageDigest.isEqual(identity(catalog,cards),expected))throw new IOException("备份中的词卡编号与当前词库不一致");
             for(int i=TABLES.length-1;i>=0;i--)db.delete(TABLES[i].name,null,null);
-            for(int i=0;i<(format==1?LEGACY_TABLES:TABLES.length);i++){
+            for(int i=0;i<(format==1?LEGACY_TABLES:format==2?V2_TABLES:TABLES.length);i++){
                 Table table=TABLES[i];
                 if(!table.name.equals(in.readUTF()))throw invalid();
                 long count=in.readLong();
@@ -219,6 +220,9 @@ final class Backup {
                 "OR (q.scope<>-1 AND a.mode<>q.scope) OR a.kind NOT IN (0,1) OR (q.kind<>2 AND a.kind<>q.kind) "+
                 "OR a.at<0 OR a.day NOT BETWEEN -1000000 AND 1000000 OR a.correct NOT IN (0,1) OR "+
                 "length(a.response)>80 OR NOT EXISTS (SELECT 1 FROM progress p WHERE p.card=a.card AND p.mode=a.mode AND p.reviews>0) LIMIT 1");
+        reject(db,"SELECT 1 FROM early_reviews e JOIN answers a USING(quiz,slot) JOIN progress p "+
+                "ON e.mode=p.mode AND e.card=p.card WHERE a.correct!=0 OR a.card!=e.card OR a.mode!=e.mode "+
+                "OR e.due<=a.at OR e.due-a.at>172800000 OR e.due>=p.due OR p.reviews=0 LIMIT 1");
         reject(db,"SELECT 1 FROM exam_plan WHERE exam NOT BETWEEN -1000000 AND 1000000 OR reserve>1000000 LIMIT 1");
         reject(db,"SELECT 1 FROM auto_packs a JOIN packs p ON a.pack=p.id WHERE closed<>1 LIMIT 1");
         reject(db,"SELECT 1 FROM daily_rounds s LEFT JOIN daily_questions d ON d.day=s.day LEFT JOIN quizzes q ON q.id=s.uid "+

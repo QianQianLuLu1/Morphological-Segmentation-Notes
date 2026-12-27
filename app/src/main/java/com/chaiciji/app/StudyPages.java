@@ -188,7 +188,7 @@ final class StudyPages {
         });
         LinearLayout root=u.col();
         u.add(root,a.bar("错词本",true,u.tool(INFO,"错词规则",()->s.notice("怎样收录错词",
-                "测试答错一次，或同一张卡连续两次自评「忘了」，都会收录。三种模式共用一本。\n\n收录后连续两次测试答对可自动移出，也可手动移出。累计次数包括「忘了」和测试错误，移出后保留历史。专项练习不改变正常复习时间。"))),MATCH,66);
+                "测试答错一次，或同一张卡连续两次自评「忘了」，都会收录。三种模式共用一本。\n\n收录后连续两次测试答对可自动移出，也可手动移出。累计次数包括「忘了」和测试错误，移出后保留历史。答错的词最晚次日复习，原来更早的复习安排会保留。"))),MATCH,66);
         if(entries.isEmpty())u.add(root,u.placeholder(CHECK,"暂无错词\n测试答错或连续两次忘记的词会出现在这里"),MATCH,0,1);
         else{
             LinearLayout header=u.row();u.pad(header,20,5);

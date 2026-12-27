@@ -140,7 +140,7 @@ public class MigrationTest {
         }
         try(Local store=new Local(context,original,file)){
             State state=store.state();
-            assertEquals(4,store.getReadableDatabase().getVersion());
+            assertEquals(5,store.getReadableDatabase().getVersion());
             assertEquals(9000,state.modes.get(2).get(2779).due);
             assertArrayEquals(PACK,state.active.ids);
             assertEquals(1,state.learning.words.size());
@@ -157,7 +157,7 @@ public class MigrationTest {
         assertThrows(CatalogException.class,()->new Catalog(Arrays.asList(original.cards).subList(1,original.cards.length),"missing"));
         changed[index]=new Card(old.id,"different",old.spell,old.ipa,old.meaning,old.example,
                 old.level,old.tier,old.aliases,old.family,old.source,old.author,old.license);
-        for(int version:new int[]{1,4}){
+        for(int version:new int[]{1,5}){
             try(Local invalid=new Local(context,new Catalog(Arrays.asList(changed),"reused"),file)){
                 assertThrows(SQLiteException.class,invalid::state);
             }
@@ -187,7 +187,7 @@ public class MigrationTest {
             assertEquals(2778,state.next(0,true,0).id);
             assertEquals(2779,state.next(1,true,0).id);
             assertEquals(1,state.next(2,false,9000).streak);
-            assertEquals(4,store.getReadableDatabase().getVersion());
+            assertEquals(5,store.getReadableDatabase().getVersion());
             assertEquals(1,state.learning.words.size());
             assertEquals(1,state.learning.words.get(2779).remembered);
             assertEquals(0,DatabaseUtils.queryNumEntries(store.getReadableDatabase(),"achievements"));

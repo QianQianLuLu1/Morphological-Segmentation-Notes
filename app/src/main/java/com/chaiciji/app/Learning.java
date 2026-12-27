@@ -16,6 +16,11 @@ final class Learning {
         HistoryException(){super("Invalid previous study history");}
     }
     static long day(long now){return Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault()).toLocalDate().toEpochDay();}
+    static long tomorrow(long now){
+        ZoneId zone=ZoneId.systemDefault();
+        return Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(1)
+                .atStartOfDay(zone).toInstant().toEpochMilli();
+    }
     static final class Word {
         final int mode,remembered,forgotten,errors,correct;
         final long lastError;
@@ -135,6 +140,12 @@ final class Learning {
                     q.kind,now,day(now),right?1:0,response});
             Rewards.answer(db,card,right,day(now));
             if(!right){
+                // Keep the self-rating and its promised interval intact. A later error can never postpone a review.
+                long due=tomorrow(now);
+                db.execSQL("INSERT INTO early_reviews(mode,card,due,quiz,slot) "+
+                        "SELECT mode,card,?,?,? FROM progress WHERE mode=? AND card=? AND reviews>0 AND due>? "+
+                        "ON CONFLICT(mode,card) DO UPDATE SET due=excluded.due,quiz=excluded.quiz,slot=excluded.slot "+
+                        "WHERE excluded.due<early_reviews.due",new Object[]{due,round.id,slot,mode,card,due});
                 put(db,card,new Word(w.mode,w.remembered,w.forgotten,w.errors+1,now,true,0));
             }else if(w.active){
                 if(w.correct==1)remove(db,card);
@@ -199,8 +210,8 @@ final class Learning {
         if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM achievements WHERE day=?)",today)!=0)return;
         Overview o=goal(db,date);
         if(o.needed()>0 || longForQuery(db,"SELECT EXISTS(SELECT 1 FROM review_info WHERE day=?)",today)==0)return;
-        if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM progress p JOIN catalog c USING(card) "+
-                "WHERE c.active=1 AND p.reviews>0 AND p.due<=?)",new String[]{""+now})!=0)return;
+        if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM schedule p JOIN catalog c USING(card) "+
+                "WHERE c.active=1 AND p.reviews>0 AND p.due<=CAST(? AS INTEGER))",new String[]{""+now})!=0)return;
         db.execSQL("INSERT OR IGNORE INTO achievements VALUES(?,?,?)",new Object[]{date,o.required,now});
     }
     static Overview overview(SQLiteDatabase db,long now){

@@ -41,6 +41,52 @@ public class UpgradeStudyTest {
         Learning.answer(db,r,0,right?card.word:"",t);
         return r;
     }
+    @Test public void v2BackupKeepsGoldPlanAndHistory() throws Exception {
+        File f=File.createTempFile("history-v2-",".ccj",context.getCacheDir());
+        try{
+            try(InputStream in=InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("history-v2.ccj");
+                FileOutputStream out=new FileOutputStream(f)){
+                byte[] chunk=new byte[8192];
+                for(int n;(n=in.read(chunk))!=-1;)out.write(chunk,0,n);
+            }
+            Backup.Report report=Backup.inspect(store,f);
+            assertEquals(105,report.owned);
+            Backup.replace(store,f,report.digest);
+            State state=store.state();
+            assertEquals(10,state.rewards.gold);
+            assertEquals(105,state.learning.words.size());
+            assertEquals(1,Learning.savedPlan(db,0).pool);
+        }finally{f.delete();}
+    }
+    @Test public void missedQuizIsDueNextMorningWithoutChangingTheOriginalGrade() throws Exception {
+        int id=take(1,2);
+        Learning.target(db,1,now);
+        rate(id,2,2,now);
+        rate(id,2,2,now+1);
+        long tomorrow=java.time.LocalDate.ofEpochDay(day+1).atStartOfDay(java.time.ZoneId.systemDefault())
+                .toInstant().toEpochMilli();
+        assertTrue(store.state().modes.get(2).get(id).due>tomorrow);
+        answer(id,false,now+2);
+        answer(id,false,now+3);
+        State s=store.state();
+        assertEquals(tomorrow,s.modes.get(2).get(id).due);
+        assertEquals(0,s.dueAll(tomorrow-1));
+        assertEquals(1,s.dueAll(tomorrow));
+        assertEquals(2,s.modes.get(2).get(id).reviews);
+        assertTrue(s.learning.achieved);
+        assertEquals(1,s.rewards.tier(id));
+        File file=File.createTempFile("due-",".ccj",context.getCacheDir());
+        try{
+            Backup.write(store,file);
+            rate(id,2,0,tomorrow);
+            answer(id,false,tomorrow+5);
+            assertEquals(tomorrow+30*60_000L,store.state().modes.get(2).get(id).due);
+            Backup.replace(store,file,Backup.inspect(store,file).digest);
+            assertEquals(tomorrow,store.state().modes.get(2).get(id).due);
+            rate(id,2,2,tomorrow);
+            assertEquals(0,store.state().dueAll(tomorrow+Rules.DAY));
+        }finally{file.delete();}
+    }
     @Test public void flashAndGoldArePermanentAndOnlyNewCorrectAnswersPromote(){
         int id=take(1,0);store.add(id,1);
         rate(id,0,2,now);

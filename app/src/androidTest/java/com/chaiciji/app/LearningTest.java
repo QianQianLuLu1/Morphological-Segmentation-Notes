@@ -92,7 +92,7 @@ public final class LearningTest {
             assertTrue(Learning.overview(db,noon()+Rules.DAY).achieved);
         }finally{context.deleteDatabase(name);}
     }
-    @Test public void independentPracticeUpdatesOnlyScoresAndTheSharedMistakeBook() throws Exception {
+    @Test public void wrongPracticeMovesReviewForwardWithoutRatingTheCard() throws Exception {
         String name="practice-"+UUID.randomUUID()+".db";
         try(Local store=new Local(context,readLibrary(context),name)){
             store.open(0,1,2);
@@ -113,7 +113,8 @@ public final class LearningTest {
                 Learning.answer(db,repeat,0,word.word,noon()+100+i);
                 assertEquals(i==0,store.state().learning.wrong(id));
             }
-            assertEquals(due,store.state().modes.get(2).get(id).due);
+            assertTrue(store.state().modes.get(2).get(id).due<due);
+            assertEquals(Learning.tomorrow(noon()),store.state().modes.get(2).get(id).due);
             assertEquals(1,DatabaseUtils.queryNumEntries(db,"reviews"));
             assertEquals(1,store.state().modes.get(2).get(id).streak);
             Statistics all=Statistics.read(db,-1,Learning.day(noon()));

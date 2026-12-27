@@ -28,7 +28,7 @@ public class BackupTest {
         long now=System.currentTimeMillis();
         Learning.target(db,1,now);
         store.grade(1,store.state().modes.get(1).get(card),1,now);
-        next=store.state().modes.get(1).get(card).due;
+        next=Math.min(Learning.tomorrow(now),store.state().modes.get(1).get(card).due);
         Quiz.Question q=new Quiz.Question(store.state().card(card),Quiz.SPELL,List.of(),false);
         Learning.answer(db,new Quiz.Round(0,-1,false,List.of(q)),0,"wrong!",now);
         Backup.write(store,file);
