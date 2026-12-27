@@ -155,8 +155,9 @@ def payload(pdf=None):
     return [(int(r['id']),r['word'],groups[r['id']],r['ipa'],r['meaning'],r['example'],int(r['level']),
              rarity[r['id']],r['aliases'],r['family'],r['sentence_id'],r['author'],r['license'],score(r),
              int(r['display_order']),int(r['active']),r['clue']) for r in entries]
-def morphology(rows):
-    with MORPHOLOGY.open(encoding='utf8',newline='') as stream:
+def morphology(rows, source=None, *, extended=False):
+    names={r[0]:r[1] for r in rows}
+    with (source or MORPHOLOGY).open(encoding='utf8',newline='') as stream:
         data=list(csv.DictReader(stream,delimiter='\t'))
     meanings=set()
     ids=set()
@@ -164,7 +165,7 @@ def morphology(rows):
     for r in data:
         card=int(r['card'])
         word=r['word']
-        require(card not in ids and 1<=card<=len(rows) and rows[card-1][1]==word,
+        require(card not in ids and names.get(card)==word,
                 f'morphology identity mismatch: {card} {word}')
         ids.add(card)
         parts,types,glosses=(r[k].split('|') for k in ('parts','types','meanings'))
@@ -181,7 +182,10 @@ def morphology(rows):
                 and 6<=len(hint)<=80 and not re.search('TODO|待补|暂无',hint),word+' morphology hint')
         meanings.add(hint)
         result.append((card,r['parts'],r['types'],r['meanings'],hint))
-    require(len(result)>=1200 and {rows[i-1][6] for i in ids}=={4,6},'insufficient morphology coverage')
+    if extended:
+        require(len(result)>=200,'insufficient extra morphology coverage')
+    else:
+        require(len(result)>=1600 and {rows[i-1][6] for i in ids}=={4,6},'insufficient morphology coverage')
     return sorted(result)
 
 def frequency(rows):
@@ -252,6 +256,42 @@ def books(rows):
             'book membership changed')
     return extra,sorted(members)
 
+def extra_rank(extra):
+    scores={}
+    names={r[0]:r[1] for r in extra}
+    with (BASE/'tools/extra_rank.tsv').open(encoding='utf8',newline='') as stream:
+        for row in csv.DictReader(stream,delimiter='\t'):
+            n=int(row['card'])
+            require(n not in scores and names.get(n)==row['word'] and
+                    all(row[k].isdigit() for k in ('bnc','frq','oxford','collins')), 'extra word rank mismatch '+str(n))
+            # No CET difficulty bonus for entries outside the syllabus.
+            scores[n]=score(dict(row,level='4',family=''))
+    require(names.keys()==scores.keys(),'missing frequency ranks')
+    return sorted((card,sum(i>=round(len(extra)*t) for t in (.60,.87,.97)),scores[card])
+                  for i,card in enumerate(sorted(scores,key=lambda n:(scores[n],n))))
+
+def associations(rows,extra):
+    names={r[0]:r[1] for r in rows+extra}
+    edges=set()
+    with (BASE/'tools/associations.tsv').open(encoding='utf8',newline='') as stream:
+        for r in csv.DictReader(stream,delimiter='\t'):
+            card,other=int(r['card']),int(r['other'])
+            kind,note,phrase=r['kind'],r['note'],r['example']
+            require(names.get(card)==r['word'] and card!=other and kind in ('近义词','反义词','同根词','易混词','搭配')
+                    and re.search('[一-龥]',note) and len(note)<=160 and note.strip()==note,
+                    'invalid association '+str(r))
+            if kind=='搭配':
+                require(other==0 and not r['related'] and re.search(r'(?i)(?<![a-z])'+re.escape(r['word'])+r'(?![a-z])',phrase),
+                        'invalid phrase '+str(r))
+            else:
+                require(not phrase and names.get(other)==r['related'],'association target mismatch '+str(r))
+            x=card,kind,other,phrase,note
+            require(x not in edges,'duplicate association '+str(x))
+            edges.add(x)
+    require(len({x[0] for x in edges})>=500,'insufficient associations')
+    require(all(not b or (b,k,a,p,n) in edges for a,k,b,p,n in edges),'missing reverse association')
+    return sorted(edges)
+
 def run(verify=False,pdf=None):
     rows=payload(pdf)
     speech=pronunciation.readings(rows)
@@ -259,13 +299,24 @@ def run(verify=False,pdf=None):
     counts=frequency(rows)
     sentences=examples(rows)
     extra,members=books(rows)
+    parts=morphology(extra,BASE/'tools/extra_parts.tsv',extended=True)
+    high={c for c,a,b,*_ in counts if a or b}
+    covered=len(high & {n[0] for n in notes})
+    require(covered>=420,'insufficient high-frequency morphology coverage')
+    ranks=extra_rank(extra)
+    links=associations(rows,extra)
     if not verify:
         OUT.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:
             tmp=Path(temp)/'new.db'
             c=sqlite3.connect(tmp)
             c.executescript("""PRAGMA page_size=4096;
-              PRAGMA user_version=5;
+              PRAGMA user_version=6;
+              CREATE TABLE extra_rank(card INTEGER PRIMARY KEY REFERENCES extra(id),rarity INTEGER NOT NULL,difficulty REAL NOT NULL);
+              CREATE TABLE extra_parts(card INTEGER PRIMARY KEY REFERENCES extra(id),
+                parts TEXT NOT NULL,types TEXT NOT NULL,meanings TEXT NOT NULL,hint TEXT NOT NULL);
+              CREATE TABLE associations(card INTEGER NOT NULL,kind TEXT NOT NULL,other INTEGER NOT NULL,
+                example TEXT NOT NULL,note TEXT NOT NULL,PRIMARY KEY(card,kind,other,example)) WITHOUT ROWID;
               CREATE TABLE words(id INTEGER PRIMARY KEY,word TEXT NOT NULL,spell TEXT NOT NULL,
               ipa TEXT NOT NULL,meaning TEXT NOT NULL,example TEXT NOT NULL,level INTEGER NOT NULL,
               rarity INTEGER NOT NULL,aliases TEXT NOT NULL,family TEXT NOT NULL,sentence_id TEXT NOT NULL,
@@ -293,13 +344,19 @@ def run(verify=False,pdf=None):
             c.executemany("INSERT INTO frequency VALUES(?,?,?,?,?)",counts)
             c.executemany("INSERT INTO examples VALUES(?,?,?,?)",sentences)
             c.executemany("INSERT INTO extra VALUES(?,?,?,?,?,?,?)",extra)
+            c.executemany("INSERT INTO extra_parts VALUES(?,?,?,?,?)",parts)
+            c.executemany("INSERT INTO extra_rank VALUES(?,?,?)",ranks)
+            c.executemany("INSERT INTO associations VALUES(?,?,?,?,?)",links)
             c.executemany("INSERT INTO book_cards VALUES(?,?)",members)
             c.commit()
             c.close()
             os.replace(tmp,OUT)
     db=sqlite3.connect(OUT.resolve().as_uri()+'?mode=ro',uri=True)
     require(db.execute('PRAGMA integrity_check').fetchone()[0]=='ok','broken database')
-    require(db.execute('PRAGMA user_version').fetchone()[0]==5,'Expected v5 lexicon')
+    require(db.execute('PRAGMA user_version').fetchone()[0]==6,'Expected v6 lexicon')
+    for table,sort,actual in [('extra_rank','card',ranks),('extra_parts','card',parts),('associations','card,kind,other,example',links)]:
+        require(db.execute(f'SELECT * FROM {table} ORDER BY {sort}').fetchall()==actual,table+' data differs')
+    print('Extra morphology:',len(parts),'high frequency:',covered,'linked cards:',len({r[0] for r in links}),'links:',len(links))
     require(db.execute('SELECT * FROM frequency ORDER BY card').fetchall()==counts,'frequency data differs')
     require(db.execute('SELECT * FROM examples ORDER BY card').fetchall()==sentences,'example data differs')
     print('Translated examples:',len(sentences),'UK/US sentence readings:',len(sentences)*2)

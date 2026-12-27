@@ -306,4 +306,63 @@ public class UpgradeStudyTest {
             assertThrows(IOException.class,()->Backup.inspect(store,file));
         }finally{file.delete();}
     }
+    @Test public void versionThreeArchiveKeepsCustomDefinitionsAndItsOwnMistakes() throws Exception {
+        File f=File.createTempFile("history-v3-",".ccj",context.getCacheDir());
+        try{
+            try(InputStream in=InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("history-v3.ccj");
+                FileOutputStream out=new FileOutputStream(f)){
+                byte[] chunk=new byte[8192];
+                for(int n;(n=in.read(chunk))!=-1;)out.write(chunk,0,n);
+            }
+            Backup.Report report=Backup.inspect(store,f);
+            assertEquals(2,report.bookAnswers);assertEquals(2,report.bookLearned);
+            assertEquals(5,report.terms);assertEquals(1,report.customBooks);
+            Backup.replace(store,f,report.digest);
+            State snapshot=store.state();
+            assertEquals(5,snapshot.lastBook);
+            assertEquals("登机牌",snapshot.word(-2).meaning);
+            assertEquals(2,snapshot.books.get(5).mistakes.size());
+            assertEquals(0,snapshot.album(1).owned());assertEquals(0,snapshot.album(0).owned());
+            assertEquals(1,android.database.DatabaseUtils.longForQuery(db,"SELECT count(*) FROM checkins",null));
+        }finally{f.delete();}
+    }
+    @Test public void migrateBookHistoryAfterFirstRememberedPairAndNeverLoseGold() throws Exception {
+        String uid=UUID.randomUUID().toString();
+        int card=6;
+        for(int b=1;b<=2;b++){
+            Books.grade(store,b,card,0,2,now);
+            Books.answer(store,b,card,uid,b*4,0,"abnormal",now+1);
+            Books.grade(store,b,card,1,2,now+2);
+            Books.answer(store,b,card,uid,b*4+1,0,"abnormal",now+3);
+            Books.answer(store,b,card,uid,b*4+2,0,b==1?"abnormal":"",now+4);
+            Books.grade(store,b,card,2,0,now+5);
+        }
+        store.open(0,5,2);
+        int[] ids=store.state().active.ids;
+        db.execSQL("DROP VIEW schedule");
+        db.execSQL("CREATE VIEW schedule AS SELECT p.mode,p.card,p.reviews,p.streak,CAST(coalesce(e.due,p.due) AS INTEGER) "+
+                "AS due FROM progress p LEFT JOIN early_reviews e USING(mode,card)");
+        for(String table:new String[]{"book_owned","book_finishes","book_draws","book_packs","priority",
+                "book_goal_days","play_questions","play_rounds","book_themes"})db.execSQL("DROP TABLE "+table);
+        db.setVersion(5);
+        store.close();
+        store=new Local(context,readLibrary(context),name);
+        db=store.getWritableDatabase();assertEquals(6,db.getVersion());
+        State s=store.state();assertArrayEquals(ids,s.active.ids);
+        assertEquals(2,s.album(1).rewards.tier(card));
+        assertEquals(1,s.album(2).rewards.tier(card));
+        assertFalse(s.album(2).rewards.halfway(card));
+        assertEquals(2,s.album(1).rewards.badges());
+        assertEquals(1,s.album(2).rewards.badges());
+        assertEquals(3,s.books.get(1).learned.get(card).reviews);
+        assertEquals(3,s.books.get(2).answered);assertEquals(1,s.books.get(2).mistakes.size());
+        assertEquals(1,s.album(1).owned());assertEquals(1,s.album(2).owned());
+        assertEquals(0,s.album(3).owned());
+        File f=File.createTempFile("migrate-",".ccj",context.getCacheDir());
+        try{
+            Backup.write(store,f);
+            Backup.replace(store,f,Backup.inspect(store,f).digest);
+            assertEquals(1,store.state().album(1).copies(card));assertEquals(1,store.state().album(1).rewards.gold);
+        }finally{f.delete();}
+    }
 }

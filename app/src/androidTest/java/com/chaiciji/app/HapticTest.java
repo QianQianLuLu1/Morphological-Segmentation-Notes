@@ -23,6 +23,7 @@ import static org.junit.Assert.*;
 
 /** Observe the output boundary even on emulators where physical touch cannot be felt. */
 public final class HapticTest {
+    @org.junit.Rule public final TestHome home=new TestHome(-2);
     private SharedPreferences prefs;
     private Map<String,?> original;
     @Before public void setUpPreferences(){
@@ -107,7 +108,7 @@ public final class HapticTest {
             });
             output.expect("SELECT");
             output.motor=false;
-            scene.onActivity(a->a.u.haptics.reveal(99,1,2));
+            scene.onActivity(a->a.u.haptics.reveal(0,99,1,2));
             output.quiet();
             output.motor=true;output.permitted=false;
             scene.onActivity(a->a.u.haptics.fire(Cue.WARNING));
@@ -116,14 +117,14 @@ public final class HapticTest {
             scene.onActivity(a->{
                 a.getSharedPreferences("test-haptics",0).edit().putBoolean("vibrate",false).apply();
                 a.u.haptics.fire(Cue.CONFIRM);
-                a.u.haptics.reveal(99,2,3);
+                a.u.haptics.reveal(0,99,2,3);
             });
             output.quiet();
             int cancellations=output.cancellations.get();
             try{
                 scene.onActivity(a->{
                     a.getSharedPreferences("test-haptics",0).edit().clear().apply();
-                    a.u.haptics.reveal(99,3,0);
+                    a.u.haptics.reveal(0,99,3,0);
                 });
                 // Pause with an in-flight capability check. Only the device
                 // worker waits on the latch, so lifecycle delivery stays live.
@@ -134,15 +135,15 @@ public final class HapticTest {
             output.quiet();
             scene.onActivity(a->{
                 a.root.setHapticFeedbackEnabled(false);
-                try{a.u.haptics.reveal(99,4,1);}finally{a.root.setHapticFeedbackEnabled(true);}
+                try{a.u.haptics.reveal(0,99,4,1);}finally{a.root.setHapticFeedbackEnabled(true);}
             });
             output.quiet();
             output.adjustable=false;
             for(int tier=0;tier<4;tier++){
                 int rarity=tier;
-                scene.onActivity(a->a.u.haptics.reveal(100,rarity+1,rarity));
+                scene.onActivity(a->a.u.haptics.reveal(0,100,rarity+1,rarity));
                 output.expect("REVEAL "+tier);
-                scene.onActivity(a->a.u.haptics.reveal(100,rarity+1,rarity));
+                scene.onActivity(a->a.u.haptics.reveal(0,100,rarity+1,rarity));
                 output.quiet();
                 if(tier==2)Thread.sleep(60);
             }
@@ -487,7 +488,7 @@ public final class HapticTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             ready(scene,"我的");
             Recorder output=observe(scene);
-            scene.onActivity(a->a.u.haptics.reveal(1,1,3));
+            scene.onActivity(a->a.u.haptics.reveal(0,1,1,3));
             output.expect("REVEAL 3");
             int prior=output.cancellations.get();
             output.permitted=false;
@@ -495,7 +496,7 @@ public final class HapticTest {
             output.permitted=true;
             SystemClock.sleep(360);
             output.quiet();
-            scene.onActivity(a->a.u.haptics.reveal(2,1,3));
+            scene.onActivity(a->a.u.haptics.reveal(0,2,1,3));
             output.expect("REVEAL 3");
             int beforeOff=output.cancellations.get();
             try{
@@ -532,7 +533,7 @@ public final class HapticTest {
                     super.feedback(view,cue);
                 }
             });
-            click(scene,"单抽");output.expect("SELECT");output.quiet();
+            click(scene,"单抽");output.expect("SELECT");ready(scene,"沿虚线向右撕开");output.quiet();
             open(scene);output.expect("CONFIRM");output.expect("SELECT");
             scene.onActivity(a->{
                 assertNotNull(a.motion);

@@ -1,6 +1,8 @@
 <resources>
     <string name="app_name">拆词记</string>
     <string name="word_count">%1$d 词</string>
+    <string name="record_time">录音中  %1$d / %2$d 秒</string>
+    <string name="topic_count">%1$s  ·  %2$d 组</string>
     <string name="book_due">到期复习 %1$d 词</string>
     <string name="book_matches">共 %1$d 条</string>
     <string name="book_exam">考试日期\u0020\u0020%1$s</string>

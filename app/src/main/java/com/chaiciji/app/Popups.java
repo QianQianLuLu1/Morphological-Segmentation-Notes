@@ -16,6 +16,7 @@ final class Popups {
     private final Dialog dialog;
     private final LinearLayout body;
     private final Cue opening;
+    private Runnable onDismiss;
 
     Popups(Ui ui,String title){this(ui,title,Cue.SELECT);}
     Popups(Ui ui,String title,Cue opening) {
@@ -67,6 +68,24 @@ final class Popups {
         u.add(body,u.button("取消",WASH,INK,dialog::cancel),MATCH,48);
         show(true);
     }
+    void word(Rules.Card c,Runnable back){
+        u.speech.stop();
+        u.add(body,u.txt(c.meaning,17,INK,true),MATCH,WRAP);
+        if(!c.readings.isEmpty()){
+            u.gap(body,11);u.add(body,new PronunciationPanel(u,c,true),MATCH,WRAP);
+        }
+        if(c.morphology!=null){
+            u.gap(body,14);
+            u.add(body,u.txt(String.join(" + ",c.morphology.parts),16,TEAL,true),MATCH,WRAP);
+            u.gap(body,5);u.add(body,u.txt(c.morphology.hint,15,SUB,false),MATCH,WRAP);
+        }
+        WordSheet.exampleAnswer(u,body,c);
+        u.gap(body,16);
+        if(back!=null){u.add(body,u.button("返回关联词",AQUA,TEAL,()->dismiss(back,null)),MATCH,48);u.gap(body,7);}
+        u.add(body,u.button("关闭",INK,WHITE,dialog::cancel),MATCH,48);
+        onDismiss=u.speech::stop;
+        show(true);
+    }
     void message(String message,String ok){
         message(message,ok,null,null,null,true);
     }
@@ -81,6 +100,10 @@ final class Popups {
         u.add(buttons,u.button(ok,INK,WHITE,()->dismiss(confirm,confirm==null?Cue.SELECT:Cue.CONFIRM)),0,50,1);
         u.add(body,buttons,MATCH,WRAP);
         show(cancelable);
+    }
+    Dialog content(View view,Runnable closed){
+        u.add(body,view,MATCH,WRAP);
+        onDismiss=closed;show(true);return dialog;
     }
     private void show(boolean cancelable){
         Window window=dialog.getWindow();
@@ -110,6 +133,7 @@ final class Popups {
         dialog.setOnDismissListener(d->{
             manager.removeCrossWindowBlurEnabledListener(update);
             if(u.modal==dialog)u.modal=null;
+            if(onDismiss!=null)onDismiss.run();
         });
         dialog.show();
         window.setLayout(Math.min(u.dp(390),width-u.dp(32)),WRAP);

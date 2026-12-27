@@ -27,7 +27,15 @@ final class Today {
                         matches(state.card(p.id),o.pool(),0,0,state.copies[p.id]))first=new Task(m,p);
             }
         }
-        return due!=null?due:first;
+        if(due!=null)return due;
+        if(o.needed()>0){
+            for(int i=0;i<MODES.length;i++){
+                int mode=(preferred+i)%MODES.length;
+                Progress pin=Priority.first(state,mode,o.pool());
+                if(pin!=null)return new Task(mode,pin);
+            }
+        }
+        return first;
     }
     static List<int[]> packs(List<Card> available,int need,Random random){
         return packs(available,need,random,0);

@@ -8,6 +8,7 @@ import static org.junit.Assert.*;
 import static com.chaiciji.app.InteractionTest.*;
 
 public class BookFlowTest {
+    @org.junit.Rule public final TestHome home=new TestHome(0);
     private static void click(ActivityScenario<MainActivity> scene,String name){
         await(scene,name);scene.onActivity(a->control(a,name).performClick());
     }
@@ -20,7 +21,7 @@ public class BookFlowTest {
     private static void back(ActivityScenario<MainActivity> scene){
         scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
     }
-    @Test public void studyOneReferenceTermRotateAndTestWithoutCollecting(){
+    @Test public void studyOneReferenceTermRotateAndTestWithoutChangingCet(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");click(scene,"我的词书");click(scene,"高考");await(scene,"词书计划");
             int[] before=new int[3];
@@ -68,6 +69,16 @@ public class BookFlowTest {
             back(scene);click(scene,"学新词");click(scene,"查看答案");click(scene,"记住了");
             await(scene,"本轮完成");click(scene,"返回词书");click(scene,"词书测试");click(scene,"开始测试");
             await(scene,"提交答案");type(scene,"拼写答案","my starship");click(scene,"提交答案");await(scene,"回答正确");
+        }
+    }
+    @Test public void studyHomeSelectsTheBookAndItsAlbumAcrossRotation(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");click(scene,"我的词书");click(scene,"考研");
+            await(scene,"每日挑战");
+            click(scene,"图鉴");await(scene,"共 4844 张");scene.recreate();await(scene,"共 4844 张");
+            click(scene,"抽卡");await(scene,"五连抽");click(scene,"学习");await(scene,"考研");
+            click(scene,"我的");click(scene,"启动首页");
+            scene.onActivity(a->assertNotNull(findDescription(a.u.modal.getWindow().getDecorView(),"上次学习的词书")));
         }
     }
 }

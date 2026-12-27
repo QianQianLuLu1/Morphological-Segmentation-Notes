@@ -119,7 +119,12 @@ public final class Store extends Application {
         final List<Map<Integer,Progress>> modes=Arrays.asList(new LinkedHashMap<>(),new LinkedHashMap<>(),new LinkedHashMap<>());
         final List<Pack> history=new ArrayList<>();
         final int[] tiers = new int[4], totals = new int[4];
-        int owned,draws,packCount;
+        int owned,draws,packCount,lastBook;
+        final Album[] albums=new Album[5];
+        Album album(int book){
+            if(albums[book]==null)albums[book]=new Album(this,book);
+            return albums[book];
+        }
         boolean hasUndo;
         Learning.Overview learning=new Learning.Overview();
         Rewards rewards=new Rewards();
@@ -142,6 +147,10 @@ public final class Store extends Application {
             return result;
         }
         Progress next(int mode,boolean pending,long now) {
+            if(pending){
+                Progress priority=Priority.first(this,mode,0);
+                if(priority!=null)return priority;
+            }
             for(Progress p:modes.get(mode).values())
                 if(pending ? p.reviews==0 : p.reviews>0 && p.due<=now) return p;
             return null;
@@ -218,7 +227,7 @@ public final class Store extends Application {
         final Context context;
         private final Random random=new Random();
         Local(Context context,Catalog catalog,String file) {
-            super(context,file,null,5);
+            super(context,file,null,6);
             this.catalog=catalog;
             this.context=context.getApplicationContext();
             setWriteAheadLoggingEnabled(true);
@@ -236,6 +245,12 @@ public final class Store extends Application {
             Learning.install(db);
             installStudyUpgrade(db);
             installV5(db);
+            installV6(db);
+        }
+        private void installV6(SQLiteDatabase db){
+            Album.install(db);
+            Priority.install(db);
+            Games.install(db);
         }
         private void installV5(SQLiteDatabase db){
             Books.install(db);
@@ -253,7 +268,7 @@ public final class Store extends Application {
                     "exam INTEGER NOT NULL,reserve INTEGER NOT NULL CHECK(reserve>=0))");
         }
         @Override public void onUpgrade(SQLiteDatabase db,int oldV,int newV) {
-            if(oldV<1 || oldV>4 || newV!=5)throw new SQLiteException("Unsupported learning database version "+oldV);
+            if(oldV<1 || oldV>5 || newV!=6)throw new SQLiteException("Unsupported learning database version "+oldV);
             // Verify card identities before using the new pool metadata for a plan.
             if(oldV==1){
                 catalog.verifyOriginalNumbers();
@@ -264,7 +279,9 @@ public final class Store extends Application {
             }
             if(oldV<3)Learning.install(db);
             if(oldV<4)installStudyUpgrade(db);
-            installV5(db);
+            if(oldV<5)installV5(db);
+            if(oldV==5)Books.upgradeAnswers(db);
+            installV6(db);
         }
         // SQLiteOpenHelper wraps onCreate and onUpgrade in a transaction.
         private void installCatalog(SQLiteDatabase db){
@@ -399,6 +416,21 @@ public final class Store extends Application {
             SQLiteDatabase db=getWritableDatabase();
             db.beginTransaction();
             try {
+                // A queued, uncollected word becomes a real one-card grant on the first committed grade.
+                if(old.reviews==0 && android.database.DatabaseUtils.longForQuery(db,
+                        "SELECT EXISTS(SELECT 1 FROM priority WHERE book=0 AND card=? AND mode=?)",
+                        new String[]{""+old.id,""+mode})==1){
+                    if(Priority.reserved(active(db),old.id))return;
+                    if(android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM collection WHERE card=?",
+                            new String[]{""+old.id})==0){
+                        ContentValues values=new ContentValues();values.put("created",now);values.put("count",1);
+                        values.put("pool",0);values.put("closed",1);
+                        long pack=db.insertOrThrow("packs",null,values);
+                        db.execSQL("INSERT INTO auto_packs VALUES(?)",new Object[]{pack});
+                        db.execSQL("INSERT INTO draws(pack,slot,card) VALUES(?,0,?)",new Object[]{pack,old.id});
+                        reveal(db,pack,0,old.id,mode);
+                    }else enroll(db,old.id,mode,now);
+                }
                 Progress change=rate(old,mode,grade,now);
                 ContentValues v=new ContentValues();v.put("reviews",change.reviews);v.put("streak",change.streak);v.put("due",change.due);
                 int updated=db.update("progress",v,"mode=? AND card=? AND reviews=?",new String[]{""+mode,""+old.id,""+old.reviews});
@@ -409,6 +441,7 @@ public final class Store extends Application {
                     review.put("grade",grade);review.put("next_at",change.due);
                     long id=db.insertOrThrow("reviews",null,review);
                     Learning.record(db,id,old.id,mode,now,grade,old.reviews==0);
+                    Priority.clear(db,0,old.id);
                     Learning.checkGoal(db,now);
                 }
                 db.setTransactionSuccessful();
@@ -451,6 +484,14 @@ public final class Store extends Application {
             s.rewards=Rewards.read(db,s.learning.date);
             s.hasUndo=Backup.previous(this)!=null;
             s.packCount=(int)android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM packs",null);
+            try(Cursor c=db.rawQuery("SELECT * FROM (SELECT 0 AS book,at FROM reviews ORDER BY id DESC LIMIT 1) "+
+                    "UNION ALL SELECT * FROM (SELECT book,at FROM book_reviews ORDER BY id DESC LIMIT 1) ORDER BY at DESC LIMIT 1",null)){
+                // Compare only the last committed rating in each ledger.
+                if(c.moveToFirst())s.lastBook=c.getInt(0);
+            }
+            Album.read(s,db);
+            Priority.read(s,db);
+            Games.read(s,db);
             return s;
         }
         List<Pack> history(){return packs(getReadableDatabase(),"");}

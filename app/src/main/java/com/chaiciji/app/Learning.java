@@ -207,11 +207,13 @@ final class Learning {
     static void checkGoal(SQLiteDatabase db,long now){
         long date=day(now);
         String[] today={""+date};
-        if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM checkins WHERE day=?)",today)!=0)return;
+        if(Games.achieved(db,0,date))return;
         Overview o=goal(db,date);
         if(o.needed()>0 || longForQuery(db,"SELECT EXISTS(SELECT 1 FROM review_info WHERE day=?)",today)==0)return;
         if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM schedule p JOIN catalog c USING(card) "+
                 "WHERE c.active=1 AND p.reviews>0 AND p.due<=CAST(? AS INTEGER))",new String[]{""+now})!=0)return;
+        Games.achieve(db,0,date);
+        if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM checkins WHERE day=?)",today)!=0)return;
         db.execSQL("INSERT OR IGNORE INTO achievements VALUES(?,?,?)",new Object[]{date,o.required,now});
     }
     static Overview overview(SQLiteDatabase db,long now){

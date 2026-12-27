@@ -25,6 +25,7 @@ final class WordSheet extends LinearLayout {
     private boolean soundShown,presented;
     private PronunciationPanel sounds;
     private LinearLayout foot,exampleBox;
+    private TextView translation;
     private final RewardArt foil;
     boolean answered,hint;
     WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer){
@@ -35,9 +36,12 @@ final class WordSheet extends LinearLayout {
         this.u=u;this.w=w;this.mode=mode;this.answered=answered||mode==0;this.onAnswer=onAnswer;
         setOrientation(VERTICAL);
         MainActivity owner=u.ctx instanceof MainActivity?(MainActivity)u.ctx:null;
-        int finish=w.level==0 || owner==null || owner.state==null?0:owner.state.rewards.tier(w.id);
+        boolean member=owner!=null && owner.state!=null && !(owner.tab==1 && owner.book>=Books.FIRST_CUSTOM)
+                && owner.inCollection(w);
+        int finish=member?owner.collection().rewards.tier(w.id):0;
         foil=finish==0?null:new RewardArt(u,finish);
-        setBackground(finish==0?u.shape(SOFT[w.tier],26,INK,2):RewardArt.rim(u,finish,26));
+        int theme=member?owner.collection().theme:0;
+        setBackground(finish>0?RewardArt.rim(u,finish,26):theme==0?u.shape(SOFT[w.tier],26,INK,2):ThemeArt.rim(u,theme,26));
         u.pad(this,7,7);
         setElevation(u.dp(5));
         paper=u.col();
@@ -45,12 +49,13 @@ final class WordSheet extends LinearLayout {
         u.add(this,paper,MATCH,MATCH);
         LinearLayout head=u.row();
         u.pad(head,14,0);
+        if(theme>0)head.setBackground(ThemeArt.panel(u,theme,false));
         boolean compact=u.compact();u.add(paper,head,MATCH,compact?42:51);
-        if(w.level==0){
+        if(w.level==0 && !member){
             u.add(head,u.chip(w.id<0?"自定义":"扩展词",AQUA,TEAL),WRAP,29);u.gap(head,10);
             String books=owner==null || owner.state==null?"":owner.state.dictionary.label(w);
             u.add(head,u.fitStart(books,9,13,SUB,true),0,31,1);
-        }else cetHeader(head,finish);
+        }else cardHeader(head,finish,member && owner.scope()!=0?owner.bookName():"CET-"+w.level);
         body=u.col();
         u.pad(body,compact?14:19,0);
         scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
@@ -76,12 +81,12 @@ final class WordSheet extends LinearLayout {
         }
         render();
     }
-    private void cetHeader(LinearLayout head,int finish){
+    private void cardHeader(LinearLayout head,int finish,String label){
         TextView rarity=u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]);
         u.pad(rarity,8,2);rarity.setMinHeight(u.dp(28));
         u.add(head,rarity,WRAP,WRAP);
         u.gap(head,8);
-        u.add(head,u.fitStart("CET-"+w.level,9,13,SUB,true),0,MATCH,1);
+        u.add(head,u.fitStart(label,9,13,SUB,true),0,MATCH,1);
         u.gap(head,6);
         if(finish>0){
             TextView badge=u.chip(Rewards.FINISH[finish],finish==2?SUN:AQUA,finish==2?DARK[3]:TEAL);
@@ -187,7 +192,19 @@ final class WordSheet extends LinearLayout {
         }
         if(answered){
             if(w.bilingual!=null && exampleBox!=null)exampleTools();
+            if(!w.readings.isEmpty() && u.ctx instanceof MainActivity){
+                MainActivity a=(MainActivity)u.ctx;
+                LinearLayout actions=u.row();
+                u.gap(notes,10);
+                u.add(actions,u.button("单词跟读",AQUA,TEAL,()->a.readAlong.open(w,false)),0,45,1);
+                if(w.bilingual!=null){
+                    u.gap(actions,7);
+                    u.add(actions,u.button("例句跟读",AQUA,TEAL,()->a.readAlong.open(w,true)),0,45,1);
+                }
+                u.add(notes,actions,MATCH,WRAP);
+            }
             if(w.morphology!=null)showParts(w.morphology,compact);
+            associations();
             if(!w.aliases.isEmpty()){
                 boolean nonstandard=w.word.equals("Celsius")||w.word.equals("sober");
                 String note=nonstandard?"（建议使用卡面拼写）":
@@ -214,12 +231,29 @@ final class WordSheet extends LinearLayout {
                 if(isAttachedToWindow())Motion.enter(u,attribution,0,5,Motion.SWAP,68);
         }
     }
+    void showTranslation(){if(translation!=null && answered)translation.performClick();}
+    static void exampleAnswer(Ui u,LinearLayout box,Card card){
+        if(card.example.isEmpty())return;
+        u.gap(box,12);u.add(box,u.txt(card.example,17,INK,true),MATCH,WRAP);
+        if(card.bilingual==null)return;
+        u.gap(box,6);u.add(box,u.txt(card.bilingual.translation,15,SUB,false),MATCH,WRAP);u.gap(box,9);
+        LinearLayout audio=u.row();
+        for(boolean us:new boolean[]{false,true}){
+            if(us)u.gap(audio,8);
+            u.add(audio,u.button(us?"美音朗读":"英音朗读",AQUA,TEAL,()->
+                u.speech.play(card,card.bilingual.audio,us,PronunciationPanel.speed(u),status->{
+                    if(status==SpeechPlayer.Status.FAILED && u.ctx instanceof MainActivity)((MainActivity)u.ctx).toast("朗读未完成，请重试");
+                })),0,46,1);
+        }
+        u.add(box,audio,MATCH,WRAP);
+        if(!card.source.isEmpty())u.add(box,u.txt("Tatoeba  #"+card.source+"  ·  "+card.author+"  ·  "+card.license,11,SUB,false),MATCH,WRAP);
+    }
     private void exampleTools(){
         LinearLayout tools=u.row();
         u.gap(exampleBox,6);
         TextView zh=u.txt(w.bilingual.translation,15,INK,false);
         zh.setLineSpacing(u.dp(3),1.05f);
-        TextView toggle=u.fit("查看译文",10,14,TEAL,true);
+        TextView toggle=translation=u.fit("查看译文",10,14,TEAL,true);
         toggle.setBackground(u.shape(AQUA,12));
         u.click(toggle,()->{
             boolean open=zh.getParent()!=null;
@@ -270,6 +304,12 @@ final class WordSheet extends LinearLayout {
                 if(vertical)u.gap(parts,5);
                 else u.add(parts,u.fit("+",9,15,SUB,true),16,32);
             }
+            if(("词根".equals(m.types[i]) || "前缀".equals(m.types[i]) || "后缀".equals(m.types[i])) &&
+                    u.ctx instanceof MainActivity){
+                int slot=i;
+                tile.setContentDescription(m.types[i]+" "+m.parts[i]+"，"+m.glosses[i]+"，查看关联词");
+                u.click(tile,13,()->related(m.types[slot],m.parts[slot]));
+            }
             TextView part=u.fit(m.parts[i],9,19,colors[color],true);
             TextView type=u.fit(m.types[i],8,11,colors[color],false);
             TextView gloss=u.fit(m.glosses[i],8,13,INK,true);
@@ -284,6 +324,50 @@ final class WordSheet extends LinearLayout {
         u.add(notes,parts,MATCH,WRAP);u.gap(notes,9);
         TextView hint=u.txt(m.hint,14,INK,false);hint.setLineSpacing(u.dp(3),1.07f);
         u.add(notes,hint,MATCH,WRAP);
+    }
+    private void associations(){
+        if(!(u.ctx instanceof MainActivity))return;
+        Store.State state=((MainActivity)u.ctx).state;
+        if(state==null)return;
+        java.util.List<WordIndex.Association> links=state.dictionary.related(w.id);
+        if(links.isEmpty())return;
+        u.gap(notes,17);u.add(notes,u.txt("联想记忆",14,TEAL,true),MATCH,WRAP);
+        for(WordIndex.Association link:links){
+            Card target=link.other==0?null:state.word(link.other);
+            LinearLayout box=u.col(),line=u.row();
+            u.pad(box,11,10);box.setBackground(u.shape(WASH,14));
+            u.add(line,u.chip(link.kind,AQUA,TEAL),WRAP,28);u.gap(line,7);
+            u.add(line,u.txt(target==null?link.example:target.word,16,INK,true),0,WRAP,1);
+            if(target!=null){
+                u.add(line,u.icon(Ui.RIGHT,TEAL),17,17);
+                u.click(box,14,()->new Popups(u,target.word).word(target,null));
+            }
+            u.add(box,line,MATCH,WRAP);u.gap(box,6);
+            u.add(box,u.txt(link.note,14,SUB,false),MATCH,WRAP);
+            u.gap(notes,8);u.add(notes,box,MATCH,WRAP);
+        }
+    }
+    private void related(String type,String part){
+        MainActivity a=(MainActivity)u.ctx;
+        if(a.state==null || a.busy)return;
+        java.util.List<Card> words=new java.util.ArrayList<>();
+        boolean local=a.book<Books.FIRST_CUSTOM && a.inCollection(w);
+        for(Card card:local?a.collection().cards:a.state.dictionary.all){
+            Morphology m=card.morphology;
+            if(m==null || card.id==w.id)continue;
+            for(int j=0;j<m.parts.length;j++)if(type.equals(m.types[j]) && part.equals(m.parts[j])){words.add(card);break;}
+        }
+        String title=(local?a.bookName()+"  ·  ":"")+type+" "+part;
+        if(words.isEmpty()){new Popups(u,title).message("暂无其他关联词。","关闭");return;}
+        String[] options=new String[words.size()];
+        for(int i=0;i<options.length;i++){
+            Card card=words.get(i);String text=card.meaning.split("　",2)[0];
+            options[i]=card.word+"　"+(text.length()>35?text.substring(0,35)+"…":text);
+        }
+        new Popups(u,title).choices(options,-1,i->{
+            Card selected=words.get(i);
+            new Popups(u,selected.word).word(selected,()->related(type,part));
+        });
     }
     private void field(LinearLayout content,String name,String value){
         u.gap(content,12); u.add(content,u.txt(name+"   "+value,14,SUB,false),MATCH,WRAP);

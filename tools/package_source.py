@@ -11,6 +11,7 @@ PROJECT_FILES = [
     "gradle/wrapper/gradle-wrapper.properties", "gradle/wrapper/gradle-wrapper.jar",
     "app/src/androidTest/assets/history-v1.ccj",
     "app/src/androidTest/assets/history-v2.ccj",
+    "app/src/androidTest/assets/history-v3.ccj",
     "app/src/main/assets/speech/model_quantized.onnx",
     "app/src/main/assets/speech/bf_emma.bin", "app/src/main/assets/speech/af_heart.bin",
 ]

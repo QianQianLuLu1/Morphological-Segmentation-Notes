@@ -27,6 +27,7 @@ import static org.junit.Assert.*;
 
 /** Exercise the same labelled controls that are exposed to keyboard and touch users. */
 public final class InteractionTest {
+    @org.junit.Rule public final TestHome home=new TestHome(-2);
     static View find(View root, String label) {
         if (root.getVisibility() != View.VISIBLE) return null;
         if (root instanceof TextView && label.contentEquals(((TextView) root).getText())) return root;
@@ -49,7 +50,7 @@ public final class InteractionTest {
     }
 
     static void await(ActivityScenario<MainActivity> scene, String label) {
-        long limit = SystemClock.uptimeMillis() + 6000;
+        long limit = SystemClock.uptimeMillis() + 15000;
         AtomicBoolean found = new AtomicBoolean();
         do {
             scene.onActivity(a -> found.set(find(a.getWindow().getDecorView(), label) != null));

@@ -68,6 +68,13 @@ final class SpeechPlayer {
         if(active)main.postDelayed(unload,60000);
     }
     void play(Card card,Reading reading,boolean us,float speed,Consumer<Status> listener){
+        play(card,reading,us,speed,null,SpeechAudio.RATE,listener);
+    }
+    void replay(short[] recording,int rate,Consumer<Status> listener){
+        if(recording==null || recording.length<2)throw new IllegalArgumentException();
+        play(null,null,false,1,recording,rate,listener);
+    }
+    private void play(Card card,Reading reading,boolean us,float speed,short[] recording,int rate,Consumer<Status> listener){
         if(!active)return;
         stop();
         main.removeCallbacks(unload);
@@ -89,24 +96,28 @@ final class SpeechPlayer {
             if(current!=job)return;
             AudioTrack track=null;
             try{
-                String key=card.id+"/"+reading.index+"/"+us+"/"+speed;
-                if(card.id<0)key+="/"+java.util.Arrays.toString(us?reading.usTokens:reading.ukTokens);
-                short[] pcm=recent.get(key);
-                if(pcm==null){
-                    pcm=engine().synthesize(reading,us,speed,()->current!=job);
-                    if(pcm==null || current!=job)return;
-                    recent.put(key,pcm);
+                short[] pcm=recording;
+                // Private microphone samples never enter the pronunciation cache.
+                if(recording==null){
+                    String key=card.id+"/"+reading.index+"/"+us+"/"+speed;
+                    if(card.id<0)key+="/"+java.util.Arrays.toString(us?reading.usTokens:reading.ukTokens);
+                    pcm=recent.get(key);
+                    if(pcm==null){
+                        pcm=engine().synthesize(reading,us,speed,()->current!=job);
+                        if(pcm==null || current!=job)return;
+                        recent.put(key,pcm);
+                    }
                 }
                 if(current!=job)return;
                 track=new AudioTrack.Builder().setAudioAttributes(ATTRS)
-                        .setAudioFormat(new AudioFormat.Builder().setSampleRate(SpeechAudio.RATE)
+                        .setAudioFormat(new AudioFormat.Builder().setSampleRate(rate)
                                 .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT).build())
                         .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(pcm.length*2).build();
                 if(track.write(pcm,0,pcm.length)!=pcm.length)throw new IllegalStateException("Incomplete audio buffer");
                 AudioTrack ready=track;
                 int frames=pcm.length;
-                main.post(()->job.start(ready,frames));
+                main.post(()->job.start(ready,frames,rate));
             }catch(Exception | LinkageError | OutOfMemoryError e){
                 if(track!=null)track.release();
                 if(current!=job)return;
@@ -138,7 +149,7 @@ final class SpeechPlayer {
             }
         };
         Job(Consumer<Status> listener){this.listener=listener;}
-        void start(AudioTrack ready,int frames){
+        void start(AudioTrack ready,int frames,int rate){
             if(current!=this){ready.release();return;}
             track=ready;
             try{
@@ -155,7 +166,7 @@ final class SpeechPlayer {
                 track.setNotificationMarkerPosition(frames-1);
                 track.play();
                 // Some vendor drivers never report the final marker on a static buffer.
-                main.postDelayed(done,frames*1000L/SpeechAudio.RATE+300);
+                main.postDelayed(done,frames*1000L/rate+300);
                 listener.accept(Status.PLAYING);
             }catch(RuntimeException e){
                 Log.w(TAG,"Audio output unavailable",e);

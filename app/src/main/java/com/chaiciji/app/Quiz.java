@@ -7,8 +7,8 @@ import static com.chaiciji.app.Rules.*;
 
 /** A distractor may share neither a spelling nor a listed meaning with the prompt. */
 final class Quiz {
-    static final int SPELL=0, CHOICE=1, MIX=2;
-    static final String[] KINDS={"听音拼写","中文选词","混合测试"};
+    static final int SPELL=0, CHOICE=1, MIX=2, CLOZE=3, ARRANGE=4, MEANING=5;
+    static final String[] KINDS={"听音拼写","中文选词","混合测试","例句填空"};
     static final String[] SCOPES={"全部","入门","进阶","挑战"};
     static final int[] SIZES={5,10,20};
     private static final Pattern NOTE=Pattern.compile("（[^）]*）|\\([^)]*\\)|/[^/]+/");
@@ -45,6 +45,15 @@ final class Quiz {
         for(String other:c.aliases.split(" / "))if(!other.isEmpty() && s.equals(normalized(other)))return true;
         return false;
     }
+    static String mask(Card card){return mask(card.word,card.example);}
+    static String mask(String word,String sentence){
+        if(sentence.isEmpty() || word.isEmpty())return "";
+        String boundary="[\\p{L}\\p{M}\\p{N}]";
+        Pattern pattern=Pattern.compile("(?<!"+boundary+")"+Pattern.quote(word)+"(?!"+boundary+")",
+                Pattern.CASE_INSENSITIVE|Pattern.UNICODE_CASE);
+        String masked=pattern.matcher(sentence).replaceAll("____");
+        return masked.equals(sentence)?"":masked;
+    }
     static String clue(Card c){
         String first=c.meaning.split("　",2)[0];
         String text=NON_CHINESE.matcher(SPOILER.matcher(first).replaceAll("")).replaceAll("");
@@ -70,7 +79,7 @@ final class Quiz {
         Question(Card word,int kind,List<Card> options,boolean hint){
             this.word=word;this.kind=kind;this.options=options;this.hint=hint;
         }
-        boolean right(String answer){return kind==SPELL?accepts(word,answer):word.word.equals(answer);}
+        boolean right(String answer){return kind==CHOICE?word.word.equals(answer):accepts(word,answer);}
     }
     static final class Round {
         final String id;
@@ -129,12 +138,17 @@ final class Quiz {
         List<Card> targets=new ArrayList<>(pool),options=new ArrayList<>(learned);
         Collections.shuffle(targets,rng);
         Set<String> used=new HashSet<>();
-        Meanings meanings=kind!=SPELL && learned.size()>1?new Meanings(library):null;
+        Meanings meanings=(kind==CHOICE || kind==MIX) && learned.size()>1?new Meanings(library):null;
         Set<Set<String>> noOptions=new HashSet<>();
         boolean choiceFirst=rng.nextBoolean();
         for(Card w:targets){
             if(result.size()>=limit)break;
-            if(!w.active || !used.add(w.spell))continue;
+            if(!w.active)continue;
+            if(kind==CLOZE){
+                if(!mask(w).isEmpty() && used.add(w.spell))result.add(new Question(w,CLOZE,Collections.emptyList(),false));
+                continue;
+            }
+            if(!used.add(w.spell))continue;
             boolean multi=kind==CHOICE || kind==MIX && (result.size()%2==0)==choiceFirst;
             Set<String> senses=multi && meanings!=null?meanings.get(w.spell):Collections.emptySet();
             if(!senses.isEmpty() && !noOptions.contains(senses) && !clue(w).isEmpty()){

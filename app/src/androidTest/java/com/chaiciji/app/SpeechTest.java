@@ -405,4 +405,25 @@ public class SpeechTest {
                     +" pssKiB="+Debug.getPss()+" nativeHeap="+Debug.getNativeHeapAllocatedSize());
         }
     }
+    @Test public void readAlongStartsWithExampleAndDiscardsAudioOnBackground(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"我的");
+            scene.onActivity(a->{
+                Card card=a.state.card(435);
+                assertNotNull(card.bilingual);
+                WordSheet face=new WordSheet(a.u,card,2,false,null);
+                assertNull(find(face,"单词跟读"));assertNull(find(face,"例句跟读"));
+                face.showAnswer();assertNotNull(find(face,"单词跟读"));
+                find(face,"例句跟读").performClick();
+                assertNotNull(a.u.modal);
+                View dialog=a.u.modal.getWindow().getDecorView();
+                assertNotNull(find(dialog,"例句跟读"));assertNotNull(find(dialog,"播放示范"));
+                assertFalse(find(dialog,"开始录音").isEnabled());
+                assertFalse(find(dialog,"回放录音").isEnabled());
+            });
+            scene.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
+            scene.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
+            scene.onActivity(a->assertTrue(a.u.modal==null || !a.u.modal.isShowing()));
+        }
+    }
 }

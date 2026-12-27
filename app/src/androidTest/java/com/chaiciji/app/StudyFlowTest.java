@@ -10,12 +10,13 @@ import static org.junit.Assert.*;
 import static com.chaiciji.app.InteractionTest.*;
 
 public class StudyFlowTest {
+    @org.junit.Rule public final TestHome home=new TestHome(0);
     @Test public void wordPartsFilterCombinesWithCourseAndSurvivesRotation(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"图鉴");click(scene,"清除筛选");
-            click(scene,"有拆解");await(scene,"共 1244 张");
-            click(scene,"六级");await(scene,"共 338 张");
-            scene.recreate();await(scene,"共 338 张");
+            click(scene,"有拆解");await(scene,"共 1612 张");
+            click(scene,"六级");await(scene,"共 439 张");
+            scene.recreate();await(scene,"共 439 张");
             click(scene,"清除筛选");await(scene,"共 5377 张");
         }
     }
@@ -58,20 +59,27 @@ public class StudyFlowTest {
     @Test public void rootSamplesDeduplicateSpellingsAndGlossesWithoutDroppingSenses(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");click(scene,"词根词缀专题");click(scene,"词根");
-            await(scene,"带来、带、放等");
-            await(scene,"abstract   ·   contract   ·   distract");
-            click(scene,"tract");await(scene,"7 张词卡");
-            click(scene,"专题学习");await(scene,"1 / 7");
+            scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"搜索构词")).setText("TRACT"));
+            await(scene,"abstract   ·   attract   ·   contract");
+            click(scene,"tract");await(scene,"8 张词卡");
+            click(scene,"专题学习");await(scene,"1 / 8");
         }
     }
     @Test public void rootsOfferRelatedWordsAndAnUnscoredStudySession(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");click(scene,"词根词缀专题");await(scene,"前缀");
-            click(scene,"后缀");await(scene,"-ate");click(scene,"-ate");
+            click(scene,"后缀");
+            scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"搜索构词")).setText("-ATE"));
+            await(scene,"-ate");click(scene,"-ate");
             click(scene,"专题学习");await(scene,"查看答案");
-            scene.onActivity(a->assertNull(find(a.u.currentPage,"拆词记忆")));
+            scene.onActivity(a->{
+                assertNull(find(a.u.currentPage,"拆词记忆"));
+                assertNull(find(a.u.currentPage,"加入复习"));
+                assertNull(find(a.u.currentPage,"联想记忆"));
+            });
             click(scene,"查看答案");await(scene,"拆词记忆");
-            scene.recreate();await(scene,"下一个");
+            click(scene,"加入复习");await(scene,"取消复习");
+            scene.recreate();await(scene,"下一个");click(scene,"取消复习");await(scene,"加入复习");
             click(scene,"下一个");await(scene,"查看答案");
         }
     }
@@ -246,7 +254,7 @@ public class StudyFlowTest {
     @Test public void oneWrongAnswerSurvivesRecreationAndOpensTargetedPractice(){
         requireTestProfile();
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            await(scene,"单抽");scene.onActivity(a->a.mode=0);
+            click(scene,"抽卡");await(scene,"单抽");scene.onActivity(a->a.mode=0);
             collect(scene);
             click(scene,"学习");click(scene,"入门");click(scene,"学习新词");click(scene,"记住了");
             committed(scene);
@@ -275,6 +283,22 @@ public class StudyFlowTest {
             await(scene,"开始测试");
             scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
             click(scene,"错词本");click(scene,"错词专项练习");await(scene,"开始测试");
+        }
+    }
+    @Test public void associationsOpenAReadableWordWithoutEnrollingIt(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"我的词书");
+            scene.onActivity(a->findDescription(a.u.currentPage,"搜索单词").performClick());
+            await(scene,"查单词");
+            scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"输入英文或中文")).setText("Accept"));
+            click(scene,"accept");await(scene,"联想记忆");
+            click(scene,"except");
+            scene.onActivity(a->{
+                View dialog=a.u.modal.getWindow().getDecorView();
+                assertNotNull(find(dialog,"except"));assertNotNull(find(dialog,"关闭"));
+                a.u.modal.dismiss();
+                assertNotNull(find(a.u.currentPage,"accept"));
+            });
         }
     }
 }

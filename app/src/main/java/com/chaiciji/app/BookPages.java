@@ -11,7 +11,7 @@ import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.Rules.*;
 import static com.chaiciji.app.Books.Volume;
 
-/** Book navigation owns no collection actions. A card can be read without grading it. */
+/** Opening a word never records a grade. Only built-in books offer collections. */
 final class BookPages {
     final Screens s;
     final MainActivity a;
@@ -81,7 +81,7 @@ final class BookPages {
     void shelf(){
         LinearLayout body=u.col(),cet=s.panel(WHITE);
         u.pad(cet,15,4);
-        s.entry(cet,CARD,"四六级学习","已收集 "+a.state.owned+" / "+a.state.cards.length,()->a.openTab(1));
+        s.entry(cet,CARD,"四六级学习","已收集 "+a.state.owned+" / "+a.state.cards.length,()->a.openBook(0));
         u.add(body,cet,MATCH,WRAP);u.gap(body,10);
         s.label(body,"备考词书");
         for(int k=1;k<=3;k+=2){
@@ -120,9 +120,11 @@ final class BookPages {
         }
         u.add(body,customs,MATCH,WRAP);
         s.subpage("bookShelf","我的词书",body,u.tool(INFO,"词书说明",()->s.notice("关于词书",
-                "四本备考词书按 ECDICT 考试标签整理，供参考学习。同形异义的四六级单词按义项分卡，词条数可能多于拼写数。\n\n词书不参与四六级抽卡、图鉴和成就。打卡日历跨词书共享，每天只记一次。")),()->a.selectTab(a.tab));
+                "四本备考词书按 ECDICT 考试标签整理，供参考学习。同形异义的四六级单词按义项分卡，词条数可能多于拼写数。\n\n内置词书独立抽卡、收集和解锁成就，自定义词书保留普通学习。打卡日历跨词书共享，每天只记一次。")),()->a.selectTab(a.tab));
     }
     static String progress(Volume v){return "已学 "+v.learned.size()+" / "+v.words.size();}
+    void showList(){id=a.book;list(0);}
+    void showPlan(){id=a.book;plan.open(null);}
     void open(int book){
         id=book;filter=0;query="";selected=0;
         a.prefs.edit().putInt("recentBook",id).apply();
@@ -131,10 +133,11 @@ final class BookPages {
     void dashboard(){
         Volume v=book();
         if(v==null){shelf();return;}
+        a.book=id;a.tab=1;
         LinearLayout body=u.col(),hero=s.panel(INK),head=u.row();
         int count=v.due(System.currentTimeMillis());
         u.add(head,u.fitStart("今日任务",12,19,WHITE,true),0,33,1);
-        u.add(head,u.fit(a.state.learning.achieved?"今日已打卡":"连续 "+a.state.learning.streak+" 天",10,13,MINT,true),0,33,1);
+        u.add(head,u.fit((v.album!=null && v.album.goalToday?"本书达标  ·  ":a.state.learning.achieved?"已打卡  ·  ":"")+"连续 "+a.state.learning.streak+" 天",10,13,MINT,true),0,33,1);
         u.add(hero,head,MATCH,WRAP);u.gap(hero,9);
         if(v.plan!=null){
             u.add(hero,u.fitStart(v.reviewing()?"复习期 · 暂停自动学新词":"距考试 "+(v.plan.exam-v.date)+" 天 · 留 "+v.plan.reserve+" 天复习",
@@ -148,19 +151,29 @@ final class BookPages {
         dueLabel.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         u.add(hero,row,MATCH,WRAP);u.gap(hero,11);
         boolean empty=v.words.isEmpty();
-        u.add(hero,u.button(empty?"添加第一个单词":"开始今日学习",MINT,INK,
-                ()->{if(empty)notebooks.manual(0,null);else start(TODAY);}),MATCH,50);
+        LinearLayout actions=u.row();
+        u.add(actions,u.button(empty?"添加第一个单词":"开始今日学习",MINT,INK,
+                ()->{if(empty)notebooks.manual(0,null);else start(TODAY);}),0,50,1.6f);
+        if(!v.custom()){
+            u.gap(actions,9);
+            u.add(actions,u.button(v.album.active==null?"自己拆包":"继续拆卡",0xff3a5a52,WHITE,
+                    ()->{if(v.album.active==null)a.openTab(0);else a.resumeCard();}),0,50,1);
+        }
+        u.add(hero,actions,MATCH,WRAP);
         u.add(body,hero,MATCH,WRAP);u.gap(body,13);
         LinearLayout buttons=u.row();
         u.add(buttons,u.button("学新词",SUN,INK,()->start(NEW)),0,49,1);u.gap(buttons,10);
         u.add(buttons,u.button("到期复习",AQUA,TEAL,()->start(DUE)),0,49,1);
         u.add(body,buttons,MATCH,WRAP);u.gap(body,13);
+        if(!v.custom())s.studyPages.extras(body);
         LinearLayout stats=s.panel(WHITE);u.pad(stats,15,6);
         s.entry(stats,SEARCH,"浏览与查词",progress(v),()->list(0));s.line(stats);
         s.entry(stats,TARGET,"词书计划",v.plan==null?"每日 "+v.target+" 词":LocalDate.ofEpochDay(v.plan.exam).toString(),()->plan.open(null));s.line(stats);
         s.entry(stats,QUIZ,"词书测试",v.answered+" 题",()->quiz.setup(false));s.line(stats);
         s.entry(stats,MISTAKES,"本书错词",v.mistakes.size()+" 词",()->list(4));s.line(stats);
-        s.entry(stats,GRAPH,"本书统计",v.days+" 天",this::stats);u.add(body,stats,MATCH,WRAP);
+        s.entry(stats,GRAPH,"本书统计",v.days+" 天",this::stats);
+        if(!v.custom()){s.line(stats);s.entry(stats,BOOK,"词根词缀专题","拆词记忆",s.topics::open);}
+        u.add(body,stats,MATCH,WRAP);
         if(v.custom()){
             u.gap(body,14);
             LinearLayout manage=s.panel(WHITE);u.pad(manage,15,6);
@@ -171,8 +184,15 @@ final class BookPages {
         }
         u.gap(body,13);
         u.add(body,u.txt("本书单独安排复习。先完成到期复习，再学满今日新词即可打卡。",13,SUB,false),MATCH,WRAP);
-        s.subpage("bookDashboard",v.name,body,u.tool(INFO,"词书复习规则",()->s.notice("词书复习规则",
-                "先回想词义，再翻开答案并自评。\n\n忘记了 · 15 分钟后复习\n有点模糊 · 6 小时后复习\n记住了 · 3 天后复习，连续记住间隔加倍，上限 60 天。\n\n忘记或测试答错会进入本书错词。答对一次或连续两次记住会移出。测试答错时，下一次复习最晚提前到明天。")),this::shelf);
+        LinearLayout root=u.col(),tools=u.row();
+        u.add(tools,u.button("我的词书",AQUA,TEAL,this::shelf),94,42);u.gap(tools,5);
+        u.add(tools,s.lookup.button(),42,42);
+        u.add(tools,u.tool(INFO,"词书复习规则",()->s.notice("词书复习规则",
+                "先回想词义，再翻开答案并自评。\n\n忘记了 · 15 分钟后复习\n有点模糊 · 6 小时后复习\n记住了 · 3 天后复习，连续记住间隔加倍，上限 60 天。\n\n忘记或测试答错会进入本书错词。答对一次或连续两次记住会移出。测试答错时，下一次复习最晚提前到明天。")),42,42);
+        u.add(root,a.bar(v.name,false,tools),MATCH,63);
+        body.setPadding(u.dp(19),u.dp(5),u.dp(19),u.dp(26));
+        ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(root,scroll,MATCH,0,1);
+        a.page(root,null,true);s.route="bookDashboard";s.resumeReading(scroll,"bookScroll/"+id);
     }
     private void stats(){
         Volume v=book();
@@ -193,6 +213,7 @@ final class BookPages {
             TextView t=u.txt(line,16,INK,true);u.pad(t,2,10);u.add(info,t,MATCH,WRAP);
         }
         u.add(body,info,MATCH,WRAP);u.gap(body,13);
+        u.add(body,u.button("学习日历与成绩",AQUA,TEAL,()->s.reports.open(v.id)),MATCH,48);u.gap(body,12);
         u.add(body,u.txt("连续两次自评记住计为掌握。测试只统计本词书已提交的答案。",14,SUB,false),MATCH,WRAP);
         s.subpage("bookStats","本书统计",body,null,this::dashboard);
     }
@@ -259,7 +280,10 @@ final class BookPages {
         if(book().custom()){
             u.add(actions,u.button("编辑释义",AQUA,TEAL,()->notebooks.manual(word,null)),0,47,1);u.gap(actions,8);
             u.add(actions,u.button("移出词书",BLUSH,INK,()->notebooks.remove(word)),0,47,1);
-        }else u.add(actions,u.button("加入单词本",AQUA,TEAL,()->notebooks.offer(c)),MATCH,47);
+        }else{
+            u.add(actions,s.priorityButton(c),0,47,1);u.gap(actions,8);
+            u.add(actions,u.button("加入单词本",MINT,INK,()->notebooks.offer(c)),0,47,1);
+        }
         u.add(box,actions,MATCH,WRAP);
         u.add(root,box,MATCH,0,1);
         a.page(root,this::browse,false);s.route="bookDetail";face.present(fresh);
@@ -286,7 +310,12 @@ final class BookPages {
         long now=System.currentTimeMillis();
         Card next=session==NEW?null:v.next(a.state.dictionary,true,now);
         if(next==null && (session==NEW || session==TODAY && v.needed()>0))next=v.next(a.state.dictionary,false,now);
-        if(next==null){summary();return;}
+        if(next==null){
+            if(v.album!=null && v.album.active!=null && session!=DUE && v.remaining()>0 && completed==0){
+                new Popups(u,"还有待揭晓的词卡").message("先完成本书的卡包，再学习剩下的新词。","继续拆卡",a::resumeCard,"稍后",null,true);
+            }else summary();
+            return;
+        }
         learn(next,false,true);
     }
     private void learn(Card c,boolean answer,boolean fresh){

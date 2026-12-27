@@ -57,6 +57,18 @@ class LexiconTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,"example mismatch"):
             self.build()
 
+    def test_expanded_memory_and_cross_references(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            self.assertGreaterEqual(db.execute("SELECT count(*) FROM morphology").fetchone()[0],1600)
+            self.assertGreaterEqual(db.execute("SELECT count(*) FROM morphology JOIN frequency USING(card) "
+                "WHERE reading4>0 OR occurrences6>0").fetchone()[0],420)
+            self.assertGreaterEqual(db.execute("SELECT count(*) FROM extra_parts").fetchone()[0],200)
+            self.assertEqual(4,db.execute("SELECT count(DISTINCT rarity) FROM extra_rank").fetchone()[0])
+            self.assertGreaterEqual(db.execute("SELECT count(DISTINCT card) FROM associations").fetchone()[0],500)
+            self.assertEqual(1,db.execute("SELECT count(*) FROM associations WHERE card=89 AND other=1642 AND kind='易混词'").fetchone()[0])
+            self.assertEqual(0,db.execute("SELECT count(*) FROM associations WHERE card=other").fetchone()[0])
+
     def test_mnemonics_survive_build_and_match_the_exact_word(self):
         self.build()
         with closing(sqlite3.connect(builder.OUT)) as db:

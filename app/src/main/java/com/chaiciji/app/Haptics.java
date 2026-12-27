@@ -77,8 +77,9 @@ final class Haptics {
     boolean current(int session){return session==generation && enabled();}
     void fire(Cue cue){fire(root,cue);}
     boolean fire(View target,Cue cue){return request(target,cue,0);}
-    void reveal(long pack,int slot,int tier){
-        if(tier>=0 && tier<4 && policy.firstReveal(pack,slot))request(root,Cue.REVEAL,tier);
+    void resetReveals(){policy.resetReveals();}
+    void reveal(int book,long pack,int slot,int tier){
+        if(tier>=0 && tier<4 && policy.firstReveal(book,pack,slot))request(root,Cue.REVEAL,tier);
     }
     private boolean enabled(){
         return active && prefs.getBoolean("vibrate",true);

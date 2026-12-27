@@ -7,14 +7,16 @@ import static com.chaiciji.app.Ui.*;
 final class RewardPages {
     private RewardPages(){}
     static void open(Screens s){
-        Ui u=s.u;Rewards r=s.a.state.rewards;
+        Ui u=s.u;Rewards r=s.a.collection().rewards;
         LinearLayout body=u.col(),hero=s.panel(INK),title=u.row();
         u.add(title,u.icon(SPARK,SUN),24,24);u.gap(title,9);
         u.add(title,u.fitStart("已解锁 "+r.badges()+" / 12 枚勋章",11,21,WHITE,true),0,38,1);
+        u.add(hero,u.txt(s.a.bookName()+"词书",14,MINT,true),MATCH,WRAP);
         u.add(hero,title,MATCH,42);u.gap(hero,8);
         u.add(hero,u.track(r.badges(),12,SUN,0x3effffff),MATCH,7);u.gap(hero,14);
         u.add(hero,u.fitStart("累计闪卡 "+r.flash+" 张    ·    已升金卡 "+r.gold+" 张",10,15,MINT,true),MATCH,27);
         u.add(body,hero,MATCH,WRAP);u.gap(body,15);
+        customize(s,body);
         String[] captions={"累计收集不同词卡","最长连续学习","累计解锁闪卡","累计升级金卡"};
         for(int i=0;i<4;i++){
             LinearLayout box=s.panel(WHITE),row=u.row(),medals=u.row();u.pad(box,14,12);
@@ -42,6 +44,49 @@ final class RewardPages {
         }
         u.add(body,u.txt("收集按不同卡号累计。每天至少完成一次新词或复习自评，才计入连续学习。",14,SUB,false),MATCH,WRAP);
         s.subpage("medals","成就中心",body,u.tool(INFO,"卡面升级规则",()->s.notice("卡面升级规则",
-                "同一张卡在三个模式中连续两次自评「记住了」，即可解锁闪卡。此后再连续两次测对这张卡，升级为金卡。\n\n答错会重置升金进度。已解锁的卡面和勋章会保留，稀有度不变。累计闪卡包含已升为金卡的词卡。")),s::profile);
+                "在本书中，同一张卡连续两次自评「记住了」，即可解锁闪卡。此后再连续两次测对这张卡，升级为金卡。\n\n答错会重置升金进度。已解锁的卡面和勋章会保留，稀有度不变。累计闪卡包含已升为金卡的词卡。")),s::profile);
+    }
+    private static void customize(Screens s,LinearLayout body){
+        Ui u=s.u;Album a=s.a.collection();
+        LinearLayout box=s.panel(WHITE);
+        u.pad(box,14,13);
+        u.add(box,u.fitStart("主题卡面  ·  "+Games.THEMES[a.theme],12,18,INK,true),MATCH,32);
+        u.add(box,u.txt("已获 "+a.stars+" 颗星，连续达标 "+a.goalRun+" 天，最长 "+a.bestGoal+" 天。",14,SUB,false),MATCH,WRAP);
+        u.gap(box,10);
+        for(int start:new int[]{1,4}){
+            LinearLayout row=u.row();
+            for(int k=start;k<start+3;k++){
+                int theme=k;
+                boolean active=a.theme==theme;
+                int need=Games.THRESHOLDS[theme];
+                boolean earned=(theme<4?a.stars:a.bestGoal)>=need;
+                String requirement=theme<4?need+" 颗星":"连续达标 "+need+" 天";
+                String label=active?"使用中":earned?"点击使用":requirement;
+                LinearLayout panel=u.col();u.pad(panel,5,6);
+                panel.setBackground(u.shape(active?AQUA:WASH,16,active?TEAL:LINE,active?2:1));
+                u.add(panel,ThemeArt.sample(u,theme),MATCH,54);u.gap(panel,5);
+                u.add(panel,u.fit(Games.THEMES[k],10,15,INK,true),MATCH,25);
+                u.add(panel,u.fit(label,8,12,earned?TEAL:SUB,false),MATCH,21);
+                panel.setSelected(active);panel.setContentDescription(Games.THEMES[theme]+"，"+label);
+                u.click(panel,()->{
+                    if(active)return;
+                    if(!earned){s.a.toast("本书"+(theme<4?"累计获得 ":"")+requirement+" 后解锁");return;}
+                    choose(s,a.book,theme);
+                });
+                if(k>start)u.gap(row,7);
+                u.add(row,panel,0,WRAP,1);
+            }
+            u.add(box,row,MATCH,WRAP);u.gap(box,9);
+        }
+        if(a.theme!=0){
+            u.add(box,u.button("换回经典卡面",AQUA,TEAL,()->choose(s,a.book,0)),MATCH,44);u.gap(box,9);
+        }
+        u.add(box,u.txt("挑战和闯关可得星星。本书达标天数独立计算。解锁后可随时切换，闪卡和金卡保留光效。",13,SUB,false),MATCH,WRAP);
+        u.add(body,box,MATCH,WRAP);u.gap(body,14);
+    }
+    private static void choose(Screens s,int book,int theme){
+        s.a.update(db->Games.select(db,book,theme),session->{
+            open(s);s.a.toast("已换上"+Games.THEMES[theme]+"卡面");
+        });
     }
 }

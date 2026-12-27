@@ -36,13 +36,27 @@ final class Books {
                 "FOREIGN KEY(book,card) REFERENCES book_progress(book,card) ON DELETE CASCADE)");
         db.execSQL("CREATE INDEX book_dates ON book_reviews(day,book,first)");
         db.execSQL("CREATE INDEX book_history ON book_reviews(book,card,id)");
+        answerTable(db);
+        installCalendar(db);
+    }
+    // Expand the question type constraint without renumbering any existing attempt.
+    static void upgradeAnswers(SQLiteDatabase db){
+        db.execSQL("ALTER TABLE book_answers RENAME TO book_answers_previous");
+        db.execSQL("DROP INDEX book_attempts");
+        answerTable(db);
+        db.execSQL("INSERT INTO book_answers SELECT * FROM book_answers_previous");
+        db.execSQL("DROP TABLE book_answers_previous");
+    }
+    private static void answerTable(SQLiteDatabase db){
         db.execSQL("CREATE TABLE book_answers(id INTEGER PRIMARY KEY CHECK(id>0),book INTEGER NOT NULL,card INTEGER NOT NULL,"+
                 "quiz TEXT NOT NULL CHECK(length(quiz)=36),slot INTEGER NOT NULL CHECK(slot BETWEEN 0 AND 19),"+
-                "kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 2),at INTEGER NOT NULL CHECK(at>=0),"+
+                "kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 5),at INTEGER NOT NULL CHECK(at>=0),"+
                 "day INTEGER NOT NULL CHECK(day BETWEEN -1000000 AND 1000000),correct INTEGER NOT NULL CHECK(correct IN(0,1)),"+
                 "response TEXT NOT NULL CHECK(length(response)<=80),UNIQUE(quiz,slot),"+
                 "FOREIGN KEY(book,card) REFERENCES book_progress(book,card) ON DELETE CASCADE)");
         db.execSQL("CREATE INDEX book_attempts ON book_answers(book,card,id)");
+    }
+    private static void installCalendar(SQLiteDatabase db){
         // A completed day is permanent, even if a custom word or book is removed later.
         db.execSQL("CREATE TABLE book_days(day INTEGER PRIMARY KEY CHECK(day BETWEEN -1000000 AND 1000000),"+
                 "book INTEGER NOT NULL CHECK(book BETWEEN 1 AND 2147483646),target INTEGER NOT NULL CHECK(target BETWEEN 0 AND 5000000),"+
@@ -56,6 +70,7 @@ final class Books {
 
     static final class Volume {
         final int id,target;
+        Album album;
         final String name;
         final List<Card> words;
         final Map<Integer,Progress> learned=new LinkedHashMap<>();
@@ -85,10 +100,17 @@ final class Books {
             if(custom())return user.get(card);
             return index.contains(id,card)?index.card(card):null;
         }
+        boolean reserved(int id){
+            return album!=null && Priority.reserved(album.active,id);
+        }
         Card next(WordIndex index,boolean review,long now){
             if(review){
                 for(Progress p:learned.values())if(p.due<=now)return card(index,p.id);
-            }else for(Card w:words)if(!learned.containsKey(w.id))return w;
+            }else{
+                if(album!=null)for(int id:album.queued.keySet())if(!learned.containsKey(id) && !reserved(id))return card(index,id);
+                if(album!=null)for(int id:album.counts.keySet())if(!learned.containsKey(id))return card(index,id);
+                for(Card w:words)if(!learned.containsKey(w.id) && !reserved(w.id))return w;
+            }
             return null;
         }
     }
@@ -107,7 +129,8 @@ final class Books {
                 v.overrides.put(card.id,c.getString(3));
             }
         }
-        try(Cursor c=db.rawQuery("SELECT book,card,reviews,streak,coalesce(early,due),wrong FROM book_progress ORDER BY 5,card",null)){
+        try(Cursor c=db.rawQuery("SELECT book,card,reviews,streak,min(coalesce(early,due),coalesce(q.at,due)),wrong "+
+                "FROM book_progress LEFT JOIN priority q USING(book,card) ORDER BY 5,card",null)){
             while(c.moveToNext()){
                 Volume v=shelf.get(c.getInt(0));
                 int id=c.getInt(1);
@@ -150,9 +173,11 @@ final class Books {
     }
     private static void checkGoal(Store.Local store,SQLiteDatabase db,int book,long now){
         long day=Learning.day(now);
-        if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM checkins WHERE day=?)",args(day))!=0)return;
+        if(book<FIRST_CUSTOM && Games.achieved(db,book,day))return;
         Volume v=read(db,store.catalog.dictionary,now).get(book);
-        if(v!=null && v.done(now))
+        if(v==null || !v.done(now))return;
+        if(book<FIRST_CUSTOM)Games.achieve(db,book,day);
+        if(longForQuery(db,"SELECT EXISTS(SELECT 1 FROM checkins WHERE day=?)",args(day))==0)
             db.execSQL("INSERT OR IGNORE INTO book_days VALUES(?,?,?,?)",new Object[]{day,book,v.required,now});
     }
     static void goal(Store.Local store,int book,int target,ExamPlan plan,long now){
@@ -194,6 +219,8 @@ final class Books {
                     new Object[]{book,id,next.reviews,next.streak,next.due,grade==0?1:0});
             db.execSQL("INSERT INTO book_reviews VALUES(NULL,?,?,?,?,?,?,?)",new Object[]{
                     book,id,now,Learning.day(now),expected==0?1:0,grade,next.due});
+            Album.grade(db,book,next,now);
+            if(book<FIRST_CUSTOM)Priority.clear(db,book,id);
             checkGoal(store,db,book,now);
             db.setTransactionSuccessful();
             return true;
@@ -209,6 +236,7 @@ final class Books {
             boolean right=kind==Quiz.CHOICE?card.word.equals(response):Quiz.accepts(card,response);
             db.execSQL("INSERT INTO book_answers VALUES(NULL,?,?,?,?,?,?,?,?,?)",new Object[]{
                     book,id,quiz,slot,kind,now,Learning.day(now),right?1:0,response});
+            Album.answer(db,book,id,right,Learning.day(now));
             if(right)db.execSQL("UPDATE book_progress SET wrong=0 WHERE book=? AND card=?",new Object[]{book,id});
             else{
                 long early=Learning.tomorrow(now);

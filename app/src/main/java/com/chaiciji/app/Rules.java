@@ -139,11 +139,14 @@ final class Rules {
 
     /** Sample fresh cards first, then repeats. Homographs and alternate spellings share a key. */
     static int[] draw(Card[] cards, int[] owned, int pool, int size, Random rng) {
+        return draw(Arrays.asList(cards),id->owned[id],pool,size,rng);
+    }
+    static int[] draw(List<Card> cards, java.util.function.IntUnaryOperator owned, int pool, int size, Random rng) {
         if (size!=1 && size!=5) throw new IllegalArgumentException("Invalid pack size");
         ArrayList<Card> fresh=new ArrayList<>(), old=new ArrayList<>();
         for(Card c:cards) {
             if(pool!=0 && c.level!=LEVELS[pool]) continue;
-            (owned[c.id]==0?fresh:old).add(c);
+            (owned.applyAsInt(c.id)==0?fresh:old).add(c);
         }
         Set<String> used=new HashSet<>();
         int[] result=new int[size];

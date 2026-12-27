@@ -21,10 +21,18 @@ final class Statistics {
         final long started;
         final int kind,answered,right,total,book;
         final boolean wrongOnly;
+        private final int activity,number;
+        String practice(){
+            if(activity==1)return "每日挑战";
+            if(activity==0)return "拼写闯关 · 第 "+number+" 关";
+            if(kind==Quiz.CLOZE)return "例句填空";
+            return book==CET?Quiz.KINDS[kind]:"词书测试";
+        }
         Result(Cursor c,int book){
             this.book=book;
             started=c.getLong(0);kind=c.getInt(1);answered=c.getInt(2);right=c.getInt(3);
             total=c.getInt(4);wrongOnly=c.getInt(5)!=0;
+            activity=c.isNull(7)?-1:c.getInt(7);number=c.getInt(8);
         }
     }
     final NavigableMap<Long,Day> days=new TreeMap<>();
@@ -87,8 +95,8 @@ final class Statistics {
         }
         pending=(int)longForQuery(db,"SELECT COUNT(DISTINCT card) FROM progress JOIN catalog USING(card) WHERE active=1 AND reviews=0 "+
                 (all?"AND card NOT IN (SELECT card FROM word_stats)":"AND mode="+scope),null);
-        try(Cursor c=db.rawQuery("SELECT q.started,q.kind,COUNT(*),SUM(r.correct),q.total,q.wrong_only FROM quizzes q "+
-                "JOIN answers r ON q.id=r.quiz"+filter+" GROUP BY q.id ORDER BY q.started DESC,q.rowid DESC",null)){
+        try(Cursor c=db.rawQuery("SELECT q.started,q.kind,COUNT(*),SUM(r.correct),q.total,q.wrong_only,0,g.daily,g.number FROM quizzes q "+
+                "JOIN answers r ON q.id=r.quiz LEFT JOIN play_rounds g ON g.uid=q.id"+filter+" GROUP BY q.id ORDER BY q.started DESC,q.rowid DESC",null)){
             while(c.moveToNext())rounds.add(new Result(c,CET));
         }
     }
@@ -108,8 +116,9 @@ final class Statistics {
             if(c.moveToFirst()){learned+=c.getInt(0);mastered+=c.getInt(1);}
         }
         // A volume persists submitted answers only. Do not invent a planned round size.
-        try(Cursor c=db.rawQuery("SELECT min(at),-1,COUNT(*),SUM(correct),0,0,book FROM book_answers"+filter+
-                " GROUP BY book,quiz ORDER BY min(at) DESC,min(id) DESC",null)){
+        try(Cursor c=db.rawQuery("SELECT min(at),CASE WHEN min(kind)=3 AND max(kind)=3 THEN 3 ELSE -1 END,"+
+                "COUNT(*),SUM(correct),0,0,b.book,g.daily,g.number FROM book_answers b LEFT JOIN play_rounds g ON g.uid=b.quiz"+
+                (book==ALL_BOOKS?"":" WHERE b.book="+book)+" GROUP BY b.book,quiz ORDER BY min(at) DESC,min(id) DESC",null)){
             while(c.moveToNext())rounds.add(new Result(c,c.getInt(6)));
         }
     }

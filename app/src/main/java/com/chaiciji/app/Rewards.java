@@ -73,6 +73,12 @@ final class Rewards {
             }
         }
     }
+    void observe(int card,long flashDay,int hits,long goldDay,long today){
+        foils.set(card);flash++;
+        if(flashDay==today)todayFlash++;
+        if(hits==1)oneRight.set(card);
+        if(hits==2){golds.set(card);gold++;if(goldDay==today)todayGold++;}
+    }
     static Rewards read(SQLiteDatabase db,long today){
         Rewards r=new Rewards();
         long midnight=java.time.LocalDate.ofEpochDay(today).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
@@ -89,15 +95,7 @@ final class Rewards {
             }
         }
         try(Cursor c=db.rawQuery("SELECT card,flash_day,hits,gold_day FROM finishes",null)){
-            while(c.moveToNext()){
-                int card=c.getInt(0);r.foils.set(card);r.flash++;
-                if(c.getLong(1)==today)r.todayFlash++;
-                if(c.getInt(2)==1)r.oneRight.set(card);
-                if(!c.isNull(3)){
-                    r.golds.set(card);r.gold++;
-                    if(c.getLong(3)==today)r.todayGold++;
-                }
-            }
+            while(c.moveToNext())r.observe(c.getInt(0),c.getLong(1),c.getInt(2),c.getLong(3),today);
         }
         return r;
     }

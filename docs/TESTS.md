@@ -2,7 +2,72 @@
 
 ## 验证范围
 
-### 1.4.0 调试版
+### 1.5.0 调试版
+
+应用 ID 为 `com.chaiciji.app.debug`，版本码 7。验证的 APK SHA-256 为 `7e14bccb7a94802009efb571392b2b75773ceefa3cdf105991d57c42259f3387`。调试证书与 1.4.0 相同。设备均使用专用 x86_64 模拟器和合成学习记录，关闭 Wi-Fi 与移动数据并启用飞行模式，确认没有活动的默认网络。覆盖更新后，按设备实际安装的 `base.apk` 摘要核对版本。
+
+| 范围 | 结果和记录 |
+| --- | --- |
+| 本地构建 | Gradle 离线构建调试 APK 与测试 APK。8 组共 34 项 JVM 测试通过。Android Lint 未发现问题。Python 制库与语音复核脚本共 18 项通过 |
+| 词库 | 对照大纲、ECDICT、词频与例句原件。四六级 1,612 张拆词卡，覆盖 437 张高频卡。扩展词有 259 张拆词卡。836 张卡有 1,115 条联想。各词书可复用原卡，分书数量见[词库说明](LEXICON.md#拆词记忆) |
+| APK | 核对签名、包名、系统版本、权限、语音模型、声线、原生库、资源与对齐。新增麦克风权限，硬件为可选。没有网络、精确闹钟或共享存储权限 |
+| 语音资源 | 复用 1.4.0 的两份 1.0× 完整波形指标 CSV，逐项对照本包的词库输入、模型和声线。11,030 组四六级单词、10,754 组例句和 11,690 组扩展词全部匹配。详见[复核步骤](SPEECH.md#构建与复核) |
+| 语音抽样 | 在主机上另用当前模型重新合成 426 组。按输入长度选取短、中、长样本和界面测试中的词。0.8×、1.0×、1.2× 各 142 组，含 50 组四六级单词、48 组例句和 44 组扩展词，英美声线均覆盖。时长、峰值与有效信号检查均通过，常速 142 组波形摘要与旧记录全部相同 |
+| 跟读 | 两个系统都验证了先听示范、按需申请权限、拒绝后继续听、允许后录音、回放、重录和录音中切至后台。再次打开没有上次录音。单词录音到 8 秒自动结束，例句录音手动停止。检查应用私有目录，未发现录音文件 |
+| Android 15 | API 35，810 × 1,800，320 dpi。在空白调试数据和系统通知权限开启的专用模拟器上，139 项设备测试通过 |
+| Android 12 | API 31，720 × 1,520，320 dpi。在空白调试数据上运行相同的 139 项设备测试，全部通过 |
+| 覆盖升级 | 两台模拟器均通过下方步骤。23 张旧表保留全部 1,011 条记录，外键及完整性检查通过。应用重启后无重复发卡 |
+| 离线截图页 | 24 张 Android 15 模拟器原图，分 6 组。用 Edge 在 1,440、390、320 像素宽的窗口离线加载，检查分组切换、原图尺寸、放大、翻页、关闭和焦点返回。没有横向溢出、网页报错或外部请求 |
+
+两次完整回归均启用 `motionProfile`，按同一套测试分别计数。下方专项可能包含已有用例，不计入上述总数。
+
+#### 从 1.4.0 升级
+
+1. 安装原交付的 1.4.0 调试 APK。在旧版学习库中准备测试数据，包括四六级历史、自定义旅行词书与释义、复习、测试和备考计划。保留已揭开两张的四六级五连包。四本内置备考词书各有同样两个词的记录。`abnormal` 的连续两次记住后有两次答对，`ability` 在相同条件下只有一次答对。
+2. 用旧版重新打开测试库并确认未完成卡包，再以 `adb install -r` 覆盖安装新版。打开后应回到最近自评的托福词书。检查 `learning.db` 从版本 5 升至 6，执行 `integrity_check` 和 `foreign_key_check`，按行号比较 23 张旧表的 1,011 条原始记录。
+3. 检查四本书各有两张收藏，一张金卡和一张已获闪卡、升金进度 1/2 的词。再次启动核对补发不会重复，切回四六级并从五连包第 2 张继续到第 3 张。
+
+#### 一次连续的学习和闯关记录
+
+在 Android 15 上沿用升级后的学习库。分别打开保留在 3/5 的四六级卡包和 2/5 的托福卡包。用托福词书将已学的 `abnormal` 提前复习，未学的 `abstract` 放进优先新词。四本备考书的原 16 次自评保持不变。
+
+托福完成一次例句填空、两道每日挑战和四关拼写，每关两题。后两关的听写先答错，重试时全部答对。四本备考书的正式测试答题从 20 次增加到 31 次，4 次重试未重复计分。2 个错词保留提前复习。只有托福的 `ability` 在这轮升为金卡。完成挑战与四关拼写共得 5 颗星，换上「潮汐」只影响托福。练习没有新增打卡。
+
+#### 导出、换机和撤销
+
+通过系统文件选择器将上一节的进度导出为格式 4 的 `.ccj`，检查文件摘要、表结构和内容。导出时 32 张表共有 1,067 条记录。Android 15 在空白学习库上预览和恢复，Android 12 在有旧版升级记录的学习库上打开相同文件。两边都通过「确认恢复 → 整体替换」导入，重启后按原行号顺序与导出前的数据逐行对比，全部一致，完整性和外键检查通过。
+
+Android 12 再次启动后，托福仍是上次学习的词书，图鉴中 `ability` 保留金卡，「潮汐」处于使用中。自定义词书和两本未拆完的卡包仍在。分别打开托福和四六级卡包，不继续翻卡，复核 32 张表无变化。
+
+两边都通过应用内「撤销上次恢复」回到导入前。按表核对行数和摘要，Android 15 恢复为空白库的 5 条初始化记录，Android 12 保留原有的 1,030 条记录。交付的验证包包含摘要和测试截图，不附带本次导出的学习备份。
+
+#### 界面检查
+
+两台设备在填空时输入 `abnor`，从竖屏转到横屏再回到竖屏。草稿保持，提交前未出现完整答案或朗读按钮。深色下查看学习首页、图鉴和金卡详情，旋转词卡后返回图鉴，再打开横屏拼写闯关。在 640 × 1,280、320 dpi、150% 字号下检查了今日任务、每日挑战、词根搜索、两排主题和图鉴。使用滚动可看到第二排的解锁条件与「换回经典卡面」。
+
+两个系统分别在深色横屏 130% 字号和深色小屏竖屏 200% 字号下运行各 7 项设备测试，均通过。前者包括备考草稿、错词跳转以及 5 项新交互用例。后者检查统计和目标页文字、专题练习与这 5 项交互。
+
+#### 独立解压构建
+
+使用同一台开发机的 JDK 17、Android SDK 35、已缓存的依赖和同一调试证书。将源码包解压到空目录，从其中的 `Chaiciji` 目录运行以下命令。
+
+```powershell
+.\gradlew.bat --offline --no-build-cache --max-workers=2 :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
+python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
+python -B tools/build_lexicon.py --verify
+```
+
+交付验证包中的 `build/archive.json` 记录源码归档清单及文件摘要。按仓库原有规则排除仅用于校验来源的 `docs/词库复核原件.zip`。对照结果见 `build/compare-build.json`，包括 Java 编译输出、测试名称、APK 各条目与安装包摘要。实际设备测试使用本节开头标明的安装包。不同证书、工具链、归档顺序或增量编译状态都可能影响安装包摘要。
+
+#### 针对本次升级的回归
+
+- [AlbumTest](../app/src/androidTest/java/com/chaiciji/app/AlbumTest.java) 覆盖同词分书计数、各书未完成卡包、优先安排与取消、全部例句的填空遮挡、首答与重试、跨日、分书达标与全局打卡、未获奖励与异常备份。
+- [FunFlowTest](../app/src/androidTest/java/com/chaiciji/app/FunFlowTest.java) 覆盖固定和最近词书、填空前隐藏答案与读音、揭晓后跟读、重复字母的点选与退格、旋转时保留草稿与反馈、重试和不重复得星。
+- [UpgradeStudyTest](../app/src/androidTest/java/com/chaiciji/app/UpgradeStudyTest.java) 与 [MigrationTest](../app/src/androidTest/java/com/chaiciji/app/MigrationTest.java) 覆盖历史备份、旧库迁移、奖励和恢复。格式 1、2、3 的测试档只含模拟进度。恢复会整体替换数据，请只在专用设备使用。
+
+模拟器可以复核权限、控件、录音生命周期和播放状态，宿主麦克风输入关闭。没有用真人声音评估录音质量、发音标准程度或实际听感。实体手机上的震动、高刷新率、功耗、系统省电行为和 TalkBack 操作仍需在目标设备验证。词库的结构、来源和关联通过程序检查，未由语言教师逐条审校。
+
+### 1.4.0 历史记录
 
 本次安装包为 `com.chaiciji.app.debug`，versionCode 6，SHA-256 为 `48c7d2e400135b5e1fc888594d80d07a8766d06a6eb6e0ab5c68933802436a5e`。设备验证先在飞行模式下关闭 Wi-Fi 和移动数据，检查默认网络为空，再核对已安装的 `base.apk` 摘要。
 
@@ -120,9 +185,9 @@ python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
 
 ## 设备测试
 
-`.\gradlew.bat :app:connectedDebugAndroidTest` 在已连接的设备上运行调试测试。默认跳过由 `motionProfile` 控制的 13 项用例。运行完整套件时，可在该命令中加上 `"-Pandroid.testInstrumentationRunnerArguments.motionProfile=true"`，或按下方步骤用 `adb` 指定一台测试设备。
+`.\gradlew.bat :app:connectedDebugAndroidTest` 在已连接的设备上运行调试测试。默认跳过由 `motionProfile` 控制的写入与交互用例。运行完整套件时，可在该命令中加上 `"-Pandroid.testInstrumentationRunnerArguments.motionProfile=true"`，或按下方步骤用 `adb` 指定一台测试设备。
 
-完整测试会向调试应用写入抽卡、评分、答题和目标记录。请使用专用测试设备或模拟器。为复现完整动效，使用默认字号和 1 倍系统动画，关闭应用内「减少动态效果」。运行前收完进行中的卡包，确保启动后能回到抽卡首页。测试异常中断后也要检查卡包状态。Android 13 及以上需在专用测试设备允许本应用发送通知，否则通知送达用例会跳过。拒绝授权的操作需另行测试。
+完整测试会向调试应用写入抽卡、评分、答题和目标记录。请使用专用测试设备或模拟器。为复现完整动效，使用默认字号和 1 倍系统动画，关闭应用内「减少动态效果」。复测时使用全新安装或已清空调试应用数据的专用模拟器。挑战、关卡和卡包会持续保存，已有进度会影响预设题量或关号。测试会在需要时临时设置启动词书，并在完成后恢复偏好。Android 13 及以上需在专用测试设备允许本应用发送通知，否则通知送达用例会跳过。拒绝授权的操作需另行测试。
 
 使用 SDK Platform Tools 的 `adb` 指定一台设备。将示例序列号替换成 `adb devices` 中的目标设备。若尚未配置 `adb` 的搜索路径，可先执行第一行。
 
@@ -139,8 +204,8 @@ if ([int](adb -s $serial shell getprop ro.build.version.sdk) -ge 33) {
 adb -s $serial shell am instrument -w -e motionProfile true com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-- 复测**覆盖升级**时，先在离线测试设备安装与待测包签名相同的 1.3.0 调试版，按[覆盖升级与恢复](#覆盖升级与恢复)准备样本。用上面的 `install -r` 覆盖安装，打开应用核对数据并收完该包，再执行完整测试。迁移规则见[学习库升级与回滚](BUILD.md#学习库升级与回滚)。
-- 检查**小屏和横屏布局**时，可以复用交付时的小屏设置（640 × 1280、320 dpi、200% 字号）。横屏专项先固定设备横屏，再运行下方示例。`requireLandscape` 让[布局用例](../app/src/androidTest/java/com/chaiciji/app/StudyFlowTest.java)检查横屏状态，屏幕方向仍由设备控制。复测后还原设备设置。
+- 复测**覆盖升级**时，先在离线测试设备安装与待测包签名相同的 1.4.0 调试版，按[升级步骤](#从-140-升级)准备样本。用上面的 `install -r` 覆盖安装，打开应用核对数据。完整交互套件另用空白测试数据。迁移规则见[学习库升级与回滚](BUILD.md#学习库升级与回滚)。
+- 检查**小屏和横屏布局**时，可以复用交付时的小屏设置（640 × 1280、320 dpi、200% 字号）。横屏专项先固定设备横屏，再运行下方示例。模拟器桌面可能强制恢复竖屏，在本次专用环境中先执行 `adb -s $serial shell wm fixed-to-user-rotation enabled` 和 `adb -s $serial shell wm user-rotation lock 1`。用 `adb -s $serial shell am get-config` 确认当前为横屏。`requireLandscape` 让[布局用例](../app/src/androidTest/java/com/chaiciji/app/StudyFlowTest.java)检查横屏状态，屏幕方向仍由设备控制。复测后还原设备设置，包括屏幕尺寸、字号、外观、旋转锁定与 `wm fixed-to-user-rotation default`。
 
 ```powershell
 adb -s $serial shell am instrument -w -e requireLandscape true -e class 'com.chaiciji.app.StudyFlowTest#prepDraftSurvivesRotationAndCanBeCancelled' com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner

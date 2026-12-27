@@ -14,6 +14,7 @@ import static com.chaiciji.app.InteractionTest.*;
 
 /** Each test database is disposable. Only the labelled navigation test opens the installed app. */
 public final class LearningTest {
+    @org.junit.Rule public final TestHome home=new TestHome(0);
     private final Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
 
     @Test public void dailyCountsAreNotInflatedBySwitchingModesOrResubmitting() throws Exception {

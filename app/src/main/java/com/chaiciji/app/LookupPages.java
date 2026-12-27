@@ -109,7 +109,7 @@ final class LookupPages {
     private void preview(Card card,boolean fresh){
         selected=card.id;
         LinearLayout view=u.col();
-        String status=card.level==0?(card.id<0?"自定义":"扩展词"):a.state.copies[card.id]>0?"已收集":"未收集";
+        String status=card.id<0?"自定义":a.inCollection(card)?(a.collection().copies(card.id)>0?"已收集":"未收集"):"其他词书";
         u.add(view,a.bar("词典详情",true,u.chip(status,AQUA,TEAL)),MATCH,59);
         LinearLayout box=u.col();u.pad(box,17,8);
         WordSheet face=new WordSheet(u,card,0,true,null);

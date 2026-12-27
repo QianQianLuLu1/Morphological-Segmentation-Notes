@@ -19,16 +19,20 @@ final class HapticPolicy {
     private final long[] next=new long[Cue.values().length];
     private long gapUntil,quietUntil,waveUntil;
     private int lastPriority;
-    private long lastPack;
-    private int lastSlot;
+    private final long[] lastPack=new long[Books.FIRST_CUSTOM];
+    private final int[] lastSlot=new int[Books.FIRST_CUSTOM];
     private volatile Request pending;
     static final long MAX_LATENESS=64;
 
-    // The local store appends packs and advances their visible slot monotonically.
-    boolean firstReveal(long pack,int slot){
-        if(pack<lastPack || (pack==lastPack && slot<=lastSlot))return false;
-        lastPack=pack;lastSlot=slot;
+    // Each book can resume a different unfinished pack, including lower or equal IDs.
+    boolean firstReveal(int book,long pack,int slot){
+        if(pack<lastPack[book] || (pack==lastPack[book] && slot<=lastSlot[book]))return false;
+        lastPack[book]=pack;lastSlot[book]=slot;
         return true;
+    }
+    void resetReveals(){
+        java.util.Arrays.fill(lastPack,0);
+        java.util.Arrays.fill(lastSlot,0);
     }
 
     // Native feedback starts on the UI thread, waveforms on the device worker.

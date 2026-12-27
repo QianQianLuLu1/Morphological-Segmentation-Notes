@@ -33,12 +33,46 @@ public final class MainActivity extends ComponentActivity {
     SharedPreferences prefs;
     Store app;
     State state;
-    int tab,mode,pool;
+    int tab,mode,pool,book;
+    int scope(){return book>=Books.FIRST_CUSTOM?0:book;}
+    Album collection(){return state.album(scope());}
+    Card collectedWord(int id){return scope()==0?state.card(id):state.dictionary.card(id);}
+    String bookName(){return WordIndex.NAMES[scope()];}
+    boolean inCollection(Card c){
+        return scope()==0?c.level>0:state.dictionary.contains(scope(),c.id);
+    }
+    View bookSwitch(){
+        LinearLayout picker=dropdown(bookName(),this::chooseCollection,AQUA);
+        picker.setContentDescription("切换词书，当前"+bookName());return picker;
+    }
+    void chooseCollection(){
+        pick("切换词书",WordIndex.NAMES,scope(),i->{
+            if(book!=i){book=i;selectTab(tab);}
+        });
+    }
+    void openBook(int id){book=id;selectTab(1);}
+    private int startupBook(){
+        int selected=prefs.getInt("startup",-1);
+        if(selected>0 && state.books.get(selected)==null){
+            prefs.edit().remove("startup").apply();selected=-1;
+        }
+        return selected<0?state.lastBook:selected;
+    }
+    private void openHome(){
+        int start=prefs.getInt("startup",-1);
+        book=startupBook();
+        if(start==-2){
+            int drawn=prefs.getInt("drawBook",scope());
+            book=drawn>=0 && drawn<Books.FIRST_CUSTOM?drawn:0;
+            if(collection().active!=null)resumeCard();else selectTab(0);
+        }else selectTab(1);
+    }
     boolean busy,animating;
     private Runnable backAction;
     private Runnable pendingFlip;
     @androidx.annotation.VisibleForTesting ValueAnimator motion;
-    private Screens screens;
+    Screens screens;
+    ReadAlong readAlong;
     private TextView homeTip;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final android.database.ContentObserver animationScale=new android.database.ContentObserver(main){
@@ -63,7 +97,7 @@ public final class MainActivity extends ComponentActivity {
         main.postDelayed(()->{
             if(!visible || busy || animating || revealed!=current || mode!=expectedMode
                     || !current.isAttachedToWindow() || current.getWidth()<1 || current.getHeight()<1)return;
-            WordSheet next=new WordSheet(u,state.card(pack.ids[pack.shown]),expectedMode,false,null);
+            WordSheet next=new WordSheet(u,collectedWord(pack.ids[pack.shown]),expectedMode,scope()!=0,null);
             next.measure(View.MeasureSpec.makeMeasureSpec(current.getWidth(),View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(current.getHeight(),View.MeasureSpec.EXACTLY));
             next.layout(0,0,current.getWidth(),current.getHeight());
@@ -79,7 +113,7 @@ public final class MainActivity extends ComponentActivity {
                         if(homeTip!=null)homeTip.setText(progressLabel());
                         screens.newDay();
                     });
-                }else if(tab==1 && backAction==null)screens.refreshCounts();
+                }else if(tab==1 && book==0 && backAction==null)screens.refreshCounts();
                 else screens.tick();
             }
             main.postDelayed(this,15000);
@@ -92,7 +126,7 @@ public final class MainActivity extends ComponentActivity {
         prefs=getSharedPreferences("preferences",MODE_PRIVATE);
         mode=prefs.getInt("mode",0);pool=prefs.getInt("pool",0);
         root=new FrameLayout(this);
-        u=new Ui(this,root);screens=new Screens(this);
+        u=new Ui(this,root);screens=new Screens(this);readAlong=new ReadAlong(this);
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setNavigationBarContrastEnforced(false);
         FrameLayout window=new FrameLayout(this);
@@ -128,7 +162,7 @@ public final class MainActivity extends ComponentActivity {
         navigation.setVisibility(View.GONE);root.addView(navigation,navSize);
         getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true) {
             @Override public void handleOnBackStarted(BackEventCompat event){
-                if(!busy && !animating && (backAction!=null || tab!=0))pageMotion.begin(event);
+                if(!busy && !animating && (backAction!=null || tab!=homeTab()))pageMotion.begin(event);
             }
             @Override public void handleOnBackProgressed(BackEventCompat event){pageMotion.drag(event);}
             @Override public void handleOnBackCancelled(){pageMotion.cancelBack();}
@@ -139,15 +173,18 @@ public final class MainActivity extends ComponentActivity {
         Motion.enter(u,loading,0,5,170,110);
         update(null,ignored->{
             if(openStudy)return;
-            int previous=saved==null?0:saved.getInt("tab",0);
-            int selection=saved==null?-1:saved.getInt("selected",-1);
-            if(state.active!=null && (saved==null || previous==0 && selection<0 && !saved.containsKey("route"))) {
+            if(saved==null){openHome();return;}
+            book=saved.getInt("activeBook");
+            if(book!=0 && state.books.get(book)==null)book=0;
+            int previous=saved.getInt("tab",0);
+            int selection=saved.getInt("selected",-1);
+            if(collection().active!=null && previous==0 && selection<0 && !saved.containsKey("route")) {
                 card(null,false,false,saved,-1);
             }
             else if(previous==0 && selection>=0) {
                 sealed(selection);
                 if(currentSeal!=null)currentSeal.restoreFront(saved.getFloat("front",0));
-            }else if(saved==null || !screens.restore(saved,previous)) selectTab(previous);
+            }else if(!screens.restore(saved,previous)) selectTab(previous);
             else pageMotion.restoreDetail(saved);
         });
     }
@@ -161,10 +198,11 @@ public final class MainActivity extends ComponentActivity {
         openStudy=false;
         finishMotion();
         if(u.modal!=null && u.modal.isShowing())u.modal.dismiss();
-        selectTab(1);
+        openBook(startupBook());
     }
     @Override protected void onSaveInstanceState(Bundle out){
         out.putInt("tab",tab);
+        out.putInt("activeBook",book);
         out.putBoolean("openStudy",openStudy);
         if(currentSeal!=null && !busy){
             out.putInt("selected",selectedPack);
@@ -189,7 +227,7 @@ public final class MainActivity extends ComponentActivity {
     }
     @Override protected void onPause(){
         getContentResolver().unregisterContentObserver(animationScale);
-        visible=false;u.haptics.pause();u.speech.pause();main.removeCallbacks(tick);highFps(false);
+        visible=false;readAlong.pause();u.haptics.pause();u.speech.pause();main.removeCallbacks(tick);highFps(false);
         finishMotion();
         super.onPause();
     }
@@ -217,9 +255,14 @@ public final class MainActivity extends ComponentActivity {
         navigation.settle();
     }
     @Override protected void onDestroy(){
-        u.haptics.close();u.speech.close();
+        readAlong.close();u.haptics.close();u.speech.close();
         if(u.modal!=null)u.modal.dismiss();
         main.removeCallbacksAndMessages(null);super.onDestroy();
+    }
+    void ensureBook(){
+        if(book>0 && state.books.get(book)==null)book=0;
+        int fixed=prefs.getInt("startup",-1);
+        if(fixed>0 && state.books.get(fixed)==null)prefs.edit().remove("startup").apply();
     }
     void update(Store.Action work,IntConsumer done){
         update(work,done,work!=null);
@@ -231,10 +274,12 @@ public final class MainActivity extends ComponentActivity {
         app.update(work,s->{
             if(isDestroyed()||isFinishing())return;
             State before=state;
-            busy=false;state=s;done.accept(session);
+            busy=false;state=s;
+            ensureBook();
+            done.accept(session);
             if(openStudy && !busy)showStudy();
             if(before!=null && userAction && visible){
-                Rewards previous=before.rewards,now=s.rewards;
+                Rewards previous=before.album(scope()).rewards,now=collection().rewards;
                 int medals=now.badges()-previous.badges();
                 String reward=now.gold>previous.gold?"解锁金卡":now.flash>previous.flash?"解锁闪卡":"";
                 if(medals>0)reward+=(reward.isEmpty()?"":"  ·  ")+"获得 "+medals+" 枚勋章";
@@ -292,18 +337,19 @@ public final class MainActivity extends ComponentActivity {
             a.preferredDisplayModeId=next;a.preferredRefreshRate=faster?best:0;getWindow().setAttributes(a);
         }
     }
+    private int homeTab(){return prefs.getInt("startup",-1)==-2?0:1;}
     void back(){
         if(busy||animating){pageMotion.cancelBack();return;}
         if(backAction!=null){returning=true;backAction.run();}
-        else if(tab!=0)selectTab(0);
+        else if(tab!=homeTab())selectTab(homeTab());
         else moveTaskToBack(true);
     }
     void selectTab(int index){
         if(busy||animating)return;
         tab=index;
         switch(index){
-            case 0:sealed(0);break;
-            case 1:screens.study();break;
+            case 0:prefs.edit().putInt("drawBook",scope()).apply();sealed(0);break;
+            case 1:if(book>0 && state.books.get(book)!=null)screens.books.open(book);else screens.study();break;
             case 2:screens.album();break;
             case 3:screens.profile();break;
         }
@@ -319,7 +365,7 @@ public final class MainActivity extends ComponentActivity {
     }
     void page(View body,Runnable back,boolean tabs){page(body,back,tabs,null,null);}
     void page(View body,Runnable back,boolean tabs,View origin,View sheet){
-        u.speech.stop();
+        readAlong.close();u.speech.stop();
         homeTip=null;
         main.removeCallbacks(settleDisplay);
         boolean flip="flip".equals(body.getTag()),pack="pack".equals(body.getTag());
@@ -428,19 +474,29 @@ public final class MainActivity extends ComponentActivity {
         Motion.bind(u,raised,20,top);
         return raised;
     }
-    private int poolAccent(){return pool==1?BLUE:pool==2?LILAC:MINT;}
+    private int wrapper(){return scope()==0?pool:2+scope();}
+    private int poolAccent(){
+        switch(scope()){
+            case 1:return 0xffffbba7;
+            case 2:return 0xffa8cbff;
+            case 3:return 0xffc3b3ff;
+            case 4:return 0xffffdf86;
+            default:return pool==1?BLUE:pool==2?LILAC:MINT;
+        }
+    }
     private String progressLabel(){
+        if(scope()!=0)return "已收集 "+collection().owned()+" / "+collection().cards.size()+"    ·    "+BookPages.progress(state.books.get(scope()));
         Learning.Overview o=state.learning;
         String task=o.achieved?"今日已打卡":o.reviewing()?"考前复习中":o.required==0?"新词已学完":"今日新词 "+o.fresh+" / "+o.required;
         return "已收集 "+state.owned+" / "+state.cards.length+"    ·    "+task;
     }
     private void sealed(int selected){
-        if(state.active!=null && selected>0){resumeCard();return;}
+        if(collection().active!=null && selected>0){resumeCard();return;}
         tab=0;
         boolean home=selected==0;
-        boolean pending=state.active!=null;
+        boolean pending=collection().active!=null;
         boolean wide=u.wide();
-        int count=pending?state.active.count:home?1:selected;
+        int count=pending?collection().active.count:home?1:selected;
         LinearLayout body=u.col();
         if(home) {
             boolean narrow=u.narrowSide();
@@ -448,36 +504,41 @@ public final class MainActivity extends ComponentActivity {
             LinearLayout head=u.row();u.pad(head,inset,0);
             TextView wordmark=u.txt("拆词记",narrow?22:28,INK,true);
             u.add(head,wordmark,WRAP,MATCH);u.gap(head,narrow?6:9);
-            u.add(head,u.chip("CET",MINT,INK),WRAP,25);u.grow(head);
+            LinearLayout selector=dropdown(bookName(),this::chooseCollection,AQUA);
+            selector.setContentDescription("切换抽卡词书，当前"+bookName());
+            u.add(head,selector,94,41);u.grow(head);
             u.add(head,u.tool(HISTORY,"抽卡记录",screens::history),42,42);
             u.add(body,head,MATCH,narrow?60:70);
             LinearLayout filter=u.row();u.pad(filter,inset,0);
-            u.add(filter,u.segment(POOLS,pool,i->{
-                pool=i;prefs.edit().putInt("pool",i).apply();paper.accent(poolAccent(),!reduced());
-                if(!pending && currentSeal!=null)currentSeal.changePool(i);
-            }),0,44,1);
-            u.gap(filter,narrow?8:13);
-            TextView label=u.fit(MODES[mode],10,14,INK,true);
-            LinearLayout picker=dropdown(label,()->chooseMode(()->{
-                Motion.text(u,label,MODES[mode]);
-            }),WHITE);
-            u.add(filter,picker,WRAP,44);
+            if(scope()==0){
+                u.add(filter,u.segment(POOLS,pool,i->{
+                    pool=i;prefs.edit().putInt("pool",i).apply();paper.accent(poolAccent(),!reduced());
+                    if(!pending && currentSeal!=null)currentSeal.changePool(i);
+                }),0,44,1);
+                u.gap(filter,narrow?8:13);
+                TextView label=u.fit(MODES[mode],10,14,INK,true);
+                LinearLayout picker=dropdown(label,()->chooseMode(()->Motion.text(u,label,MODES[mode])),WHITE);
+                u.add(filter,picker,WRAP,44);
+            }else{
+                u.add(filter,u.fitStart(bookName()+"词书  ·  独立收藏",10,16,INK,true),0,44,1);
+                u.add(filter,u.button("去学习",WHITE,TEAL,()->openTab(1)),86,41);
+            }
             u.add(body,filter,MATCH,50);
         } else {
-            u.add(body,bar(count==1?"单抽":"五连抽",true,u.chip(POOLS[pool]+" · "+MODES[mode],AQUA,TEAL)),MATCH,66);
+            u.add(body,bar(count==1?"单抽":"五连抽",true,u.chip(scope()==0?POOLS[pool]+" · "+MODES[mode]:bookName()+" · 词卡",AQUA,TEAL)),MATCH,66);
         }
         TextView tip=u.fit("",8,14,SUB,true);
         FrameLayout frame=new FrameLayout(this);
-        PackStage hero=new PackStage(this,pending?state.active.pool:pool,count,reduced(),new PackStage.Listener(){
+        PackStage hero=new PackStage(this,pending && scope()==0?collection().active.pool:wrapper(),count,reduced(),new PackStage.Listener(){
             @Override public void notch(){
                 if(!busy && currentSeal==frame.getChildAt(0))u.haptics.fire(Cue.TICK);
             }
             @Override public void torn(){
                 if(busy)return;
-                if(state.active!=null){resumeCard();u.pageFeedback(Cue.SELECT);return;}
+                if(collection().active!=null){resumeCard();u.pageFeedback(Cue.SELECT);return;}
                 if(!reduced())u.haptics.fire(Cue.CONFIRM);
-                int selectedPool=pool, selectedMode=mode;
-                update(db->db.open(selectedPool,count,selectedMode),session->{
+                int selectedPool=pool, selectedMode=mode,volume=scope();
+                update(db->{if(volume==0)db.open(selectedPool,count,selectedMode);else Album.open(db,volume,count);},session->{
                     PackStage old=(PackStage)frame.getChildAt(0);
                     frame.removeView(old);card(old,true,true,null,session);
                 });
@@ -497,7 +558,7 @@ public final class MainActivity extends ComponentActivity {
             if(!pending)u.click(tip,12,()->openTab(1));
             u.add(body,tip,MATCH,31);u.gap(body,12);
             LinearLayout controls=u.row();u.pad(controls,u.narrowSide()?12:22,0);
-            if(pending)u.add(controls,drawButton("继续拆卡  "+state.active.shown+" / "+state.active.count,STACK,MINT,this::resumeCard),MATCH,62);
+            if(pending)u.add(controls,drawButton("继续拆卡  "+collection().active.shown+" / "+collection().active.count,STACK,MINT,this::resumeCard),MATCH,62);
             else {
                 u.add(controls,drawButton("单抽",CARD,MINT,()->sealed(1)),0,62,1);
                 u.gap(controls,u.narrowSide()?9:14);
@@ -529,18 +590,19 @@ public final class MainActivity extends ComponentActivity {
         selectedPack=selected;currentSeal=hero;
         sealFrameRate(false);
     }
-    private void resumeCard(){card(null,false,false,null,-1);}
+    void resumeCard(){tab=0;prefs.edit().putInt("drawBook",scope()).apply();card(null,false,false,null,-1);}
     private void card(PackStage prior,boolean animate,boolean first,Bundle restored,int session){
         tab=0;
-        Pack pack=state.active;
+        Pack pack=collection().active;
         if(pack==null){selectTab(0);return;}
-        Card word=state.card(pack.ids[pack.shown-1]);
+        int volume=scope();
+        Card word=collectedWord(pack.ids[pack.shown-1]);
         boolean wide=u.wide();
         LinearLayout body=u.col();
         LinearLayout header=bar(pack.count==1?"单抽":("五连抽   "+pack.shown+" / 5"),true,
-                dropdown(MODES[mode],()->{if(!animating&&!busy)chooseMode(this::resumeCard);},WHITE));
+                volume==0?dropdown(MODES[mode],()->{if(!animating&&!busy)chooseMode(this::resumeCard);},WHITE):u.chip(bookName(),AQUA,TEAL));
         u.add(body,header,MATCH,68);
-        PackStage glow=prior==null?new PackStage(this,pack.pool,0,reduced(),null):prior;
+        PackStage glow=prior==null?new PackStage(this,volume==0?pack.pool:wrapper(),0,reduced(),null):prior;
         FrameLayout shell=new FrameLayout(this);shell.setCameraDistance(8200*u.density);
         Motion.FoilSweep sweep=new Motion.FoilSweep(u,word.tier);
         Motion.Deck deck=new Motion.Deck(u,pack.count-pack.shown);
@@ -583,15 +645,15 @@ public final class MainActivity extends ComponentActivity {
         WordSheet cached=reuse?prepared:null;
         scene.addView(shell,box);
         if(wide)u.gap(body,16);else u.add(body,scene,MATCH,0,1);
-        boolean repeated=state.copies[word.id]>1;
-        String note=!word.active?"已下架 · 暂停学习":
+        boolean repeated=collection().copies(word.id)>1;
+        String note=volume!=0?bookName()+" · "+(state.books.get(volume).learned.containsKey(word.id)?"已学习":"优先待学"):!word.active?"已下架 · 暂停学习":
                 state.modes.get(mode).containsKey(word.id)?"已加入"+MODES[mode]+"学习":"此模式尚未加入";
-        String countLabel=(repeated?"累计获得 "+state.copies[word.id]+" 次":"首次收集")+"  ·  ";
+        String countLabel=(repeated?"累计获得 "+collection().copies(word.id)+" 次":"首次收集")+"  ·  ";
         TextView collected=u.fit(countLabel+note,10,14,TEAL,true);
         u.add(body,collected,MATCH,wide?48:u.compact()?27:34);
         LinearLayout actions=u.row();u.pad(actions,22,0);
         boolean last=pack.shown==pack.count;
-        if(word.active && !state.modes.get(mode).containsKey(word.id)){
+        if(volume==0 && word.active && !state.modes.get(mode).containsKey(word.id)){
             u.add(actions,u.button("加入"+MODES[mode],AQUA,INK,()->{
                 if(animating||busy || currentGlow!=glow)return;
                 int m=mode;
@@ -607,18 +669,18 @@ public final class MainActivity extends ComponentActivity {
         }
         u.add(actions,u.button(last?(pack.count==5?"本包一览":"收下卡片"):"下一张",INK,WHITE,()->{
             if(animating||busy || currentGlow!=glow)return;
-            u.speech.stop();
+            readAlong.close();u.speech.stop();
             int m=mode;
             if(!last && !reduced())highFps(true);
-            update(db->db.advance(pack.id,pack.shown,m),action->{
+            update(db->{if(volume==0)db.advance(pack.id,pack.shown,m);else Album.advance(db,volume,pack.id,pack.shown);},action->{
                 if(!last){
-                    Pack next=state.active;
+                    Pack next=collection().active;
                     boolean advanced=next!=null && next.id==pack.id && next.shown==pack.shown+1;
                     card(null,true,false,null,advanced?action:-1);
                 }
                 else if(pack.count==5)screens.summary(pack);
                 else selectTab(0);
-                if(last && state.active==null && u.haptics.current(action))u.pageFeedback(Cue.CONFIRM);
+                if(last && collection().active==null && u.haptics.current(action))u.pageFeedback(Cue.CONFIRM);
             });
         }),0,54,1.5f);
         u.add(body,actions,MATCH,64);u.gap(body,18);
@@ -631,7 +693,7 @@ public final class MainActivity extends ComponentActivity {
         currentGlow=glow;
         Runnable attachFace=()->{
             if(currentGlow!=glow || revealed!=null)return;
-            revealed=cached!=null?cached:new WordSheet(u,word,mode,same && restored.getBoolean("openAnswer"),null);
+            revealed=cached!=null?cached:new WordSheet(u,word,mode,volume!=0 || same && restored.getBoolean("openAnswer"),null);
             if(same && restored.getBoolean("openHint"))revealed.showHint();
             if(play)revealed.setVisibility(View.INVISIBLE);
             shell.addView(revealed,new FrameLayout.LayoutParams(MATCH,MATCH));
@@ -640,7 +702,7 @@ public final class MainActivity extends ComponentActivity {
         if(!play){
             glow.reveal(word.tier,null);
             shell.getChildAt(0).setVisibility(View.GONE);
-            if(animate && u.haptics.current(session))u.haptics.reveal(pack.id,pack.shown,word.tier);
+            if(animate && u.haptics.current(session))u.haptics.reveal(scope(),pack.id,pack.shown,word.tier);
             revealed.present(animate && !same);
             prepareNext(revealed,pack);
             return;
@@ -678,7 +740,7 @@ public final class MainActivity extends ComponentActivity {
                     reverse.setVisibility(View.INVISIBLE);
                     paper.setVisibility(View.VISIBLE);
                     glow.turn();
-                    if(u.haptics.current(session))u.haptics.reveal(pack.id,pack.shown,word.tier);
+                    if(u.haptics.current(session))u.haptics.reveal(scope(),pack.id,pack.shown,word.tier);
                 }else if(inside && turn.extraction>=1 && u.haptics.current(session) && !reduced()){
                     u.haptics.fire(Cue.SELECT);
                 }

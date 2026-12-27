@@ -133,7 +133,11 @@ final class FoilArt {
         c=new Canvas(art);c.scale(w/(float)W,h/(float)H);
         Path edge=outline();
         c.save();c.clipPath(edge);
-        int[] foil=pool==2 ? new int[]{0xff9173ec,0xffc5b2ff,0xffd7dafe,0xfffcddff,0xffcda6ff,0xff9b9cf6,0xffe6baff,0xffa393ed} :
+        int[] foil=pool==3 ? new int[]{0xffc85951,0xffff9584,0xffffe4b8,0xfffff3db,0xffffad9a,0xffff987d,0xffffdf8c,0xffef7569} :
+            pool==4 ? new int[]{0xff345cc0,0xff719dff,0xffd1ddff,0xffdef7ff,0xff83c6ff,0xff5290dd,0xffb0cfff,0xff648bdc} :
+            pool==5 ? new int[]{0xff7745bf,0xffc98eff,0xffe6c4ff,0xffffedfa,0xffd9b9ff,0xffb584fc,0xfff9c5ec,0xff9976d9} :
+            pool==6 ? new int[]{0xffcf8731,0xfff4c45f,0xfffff0c4,0xfffffbd4,0xffffd371,0xfff3b85d,0xffffdb8e,0xffefaa43} :
+            pool==2 ? new int[]{0xff9173ec,0xffc5b2ff,0xffd7dafe,0xfffcddff,0xffcda6ff,0xff9b9cf6,0xffe6baff,0xffa393ed} :
             pool==1 ? new int[]{0xff268bc4,0xff77c8f6,0xffcaf8ff,0xffc5f6e8,0xff71cdf1,0xff70a8ff,0xff80e6ee,0xff60b0ff} :
             new int[]{0xff159c92,0xff51dac1,0xffb4ffe0,0xffb7f6fe,0xff7be9cc,0xff40ceba,0xff81ebe2,0xff66ceb9};
         gradient(foil,null,0,10,295,317);c.drawRect(0,0,W,H,p);
@@ -172,7 +176,7 @@ final class FoilArt {
         if(night){
             // Tint only the foil substrate. Leave the printed mascot and
             // instructions bright, and keep the tear line visible in shadow.
-            int shade=pool==1?0xff0a2751:pool==2?0xff331950:0xff063e39;
+            int shade=new int[]{0xff063e39,0xff0a2751,0xff331950,0xff6f2020,0xff152d59,0xff421c5b,0xff5e3a12}[pool];
             gradient(new int[]{Glass.alpha(shade,149),Glass.alpha(shade,87),Glass.alpha(shade,168)},
                     null,0,22,W,H);
             c.drawRect(0,0,W,H,p);
@@ -196,7 +200,7 @@ final class FoilArt {
         star(56,269,16,SUN,2.5f);star(254,184,12,MILK,2.5f);star(243,289,10,MILK,2);
         c.drawCircle(46,206,6,fill(0xffff9163));c.drawCircle(46,206,6,pen(INK,1.8f));
         round(30,333,137,361,14,MILK,2);
-        write(new String[]{"CET-4 / 6","CET-4","CET-6"}[pool],83.5f,352.5f,15,PETROL,HEAVY,.04f);
+        write(new String[]{"CET-4 / 6","CET-4","CET-6","高考","考研","IELTS","TOEFL"}[pool],83.5f,352.5f,15,PETROL,HEAVY,.04f);
         round(147,333,270,361,14,count==5?SUN:PETROL,2);
         write(count==5?"5 CARDS":"1 CARD",208.5f,352.5f,15,count==5?PETROL:MILK,HEAVY,.08f);
         c.restore();

@@ -34,7 +34,8 @@ final class ReportPages {
         month=YearMonth.parse(b.getString("statsMonth",YearMonth.now().toString()));
         load("scores".equals(route));return true;
     }
-    void open(){book=ALL_BOOKS;scope=-1;span=7;month=YearMonth.now();load(false);}
+    void open(){open(ALL_BOOKS);}
+    void open(int volume){book=volume;scope=-1;span=7;month=YearMonth.now();load(false);}
     void reload(){month=YearMonth.now();load(false);}
     private void load(boolean history){
         if(a.busy)return;
@@ -219,7 +220,7 @@ final class ReportPages {
         else u.add(view,s.list("scores/"+book+"/"+scope,r.rounds.size(),i->{
             Statistics.Result item=r.rounds.get(i);
             LinearLayout block=s.panel(WHITE),line=u.row();
-            String name=item.book==CET?(item.wrongOnly?"错词 · ":"")+Quiz.KINDS[item.kind]:title(item.book)+" · 词书测试";
+            String name=(item.book==CET?(item.wrongOnly?"错词 · ":""):title(item.book)+" · ")+item.practice();
             TextView round=u.fitStart(name,9,16,INK,true);
             round.setEllipsize(android.text.TextUtils.TruncateAt.END);
             u.add(line,round,0,29,1);

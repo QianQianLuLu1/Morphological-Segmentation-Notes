@@ -12,7 +12,7 @@ import static com.chaiciji.app.Store.*;
 
 /** Logical, versioned archive. A document provides values only, never SQL, paths or a database. */
 final class Backup {
-    private static final int FORMAT=3, V2_TABLES=16;
+    private static final int FORMAT=4, V3_TABLES=23, V2_TABLES=16;
     private static final int LEGACY_TABLES=11;
     static final long MAX_BYTES=128L*1024*1024;
     private static final long MAX_ROWS=5_000_000;
@@ -35,13 +35,18 @@ final class Backup {
         new Table("daily_rounds","isii"),new Table("daily_questions","iiiiis"),
         new Table("early_reviews","iiisi"),new Table("books","isini"),new Table("book_terms","iislli"),
         new Table("book_progress","iiiiini"),new Table("book_reviews","iiiiiiii"),
-        new Table("book_answers","iiisiiiiis"),new Table("book_days","iiii")
+        new Table("book_answers","iiisiiiiis"),new Table("book_days","iiii"),
+        new Table("book_owned","iiiii"),new Table("book_finishes","iiiiin"),
+        new Table("book_packs","iiiiii"),new Table("book_draws","iiin"),new Table("priority","iiii"),
+        new Table("book_goal_days","ii"),new Table("play_rounds","siiiiii"),new Table("play_questions","siiiisis"),
+        new Table("book_themes","ii")
     };
     static final class Report {
         final String digest;
         final long created,owned,reviews,answers,mistakes,packs,target,achievements;
         final long flash,gold;
-        final long customBooks,terms,bookLearned,bookReviews,bookAnswers;
+        final long customBooks,terms,bookLearned,bookReviews,bookAnswers,queued,stars,bookPacks,bookFlash,bookGold;
+        final int[] ownedByBook=new int[5];
         final String plan;
         private final BitSet cards=new BitSet(),learned=new BitSet();
         Report(SQLiteDatabase db,long created,String digest){
@@ -66,6 +71,14 @@ final class Backup {
             bookAnswers=longForQuery(db,"SELECT COUNT(*) FROM book_answers",null);
             flash=longForQuery(db,"SELECT COUNT(*) FROM finishes",null);
             gold=longForQuery(db,"SELECT COUNT(*) FROM finishes WHERE hits=2",null);
+            queued=longForQuery(db,"SELECT COUNT(*) FROM priority",null);
+            stars=longForQuery(db,"SELECT COUNT(*) FROM play_rounds WHERE won=1",null);
+            bookPacks=longForQuery(db,"SELECT COUNT(*) FROM book_packs",null);
+            bookFlash=longForQuery(db,"SELECT COUNT(*) FROM book_finishes",null);
+            bookGold=longForQuery(db,"SELECT COUNT(*) FROM book_finishes WHERE hits=2",null);
+            try(Cursor c=db.rawQuery("SELECT book,count(*) FROM book_owned GROUP BY book",null)){
+                while(c.moveToNext())ownedByBook[c.getInt(0)]=c.getInt(1);
+            }
             ExamPlan p=Learning.savedPlan(db,Learning.day(System.currentTimeMillis()));
             plan=p==null?"未启用":ExamPlan.POOLS[p.pool]+" "+java.time.LocalDate.ofEpochDay(p.exam);
         }
@@ -155,7 +168,7 @@ final class Backup {
             int cards=in.readInt();byte[] expected=new byte[32];in.readFully(expected);
             if(!MessageDigest.isEqual(identity(catalog,cards),expected))throw new IOException("备份中的词卡编号与当前词库不一致");
             for(int i=TABLES.length-1;i>=0;i--)db.delete(TABLES[i].name,null,null);
-            for(int i=0;i<(format==1?LEGACY_TABLES:format==2?V2_TABLES:TABLES.length);i++){
+            for(int i=0;i<(format==1?LEGACY_TABLES:format==2?V2_TABLES:format==3?V3_TABLES:TABLES.length);i++){
                 Table table=TABLES[i];
                 if(!table.name.equals(in.readUTF()))throw invalid();
                 long count=in.readLong();
@@ -181,11 +194,71 @@ final class Backup {
             validateBooks(db,catalog.dictionary);
             if(format==1)Rewards.backfill(db);
             else validateFinishes(db);
+            if(format<4){Album.backfill(db);Games.backfill(db);}
+            validateGames(db,catalog.dictionary);
+            validateAlbums(db,catalog.dictionary);
             return created;
         }
     }
     private static void reject(SQLiteDatabase db,String select) throws IOException {
         try(Cursor c=db.rawQuery(select,null)){if(c.moveToFirst())throw invalid();}
+    }
+    private static void validateGames(SQLiteDatabase db,WordIndex dictionary) throws IOException {
+        reject(db,"SELECT 0,day FROM achievements UNION ALL SELECT book,day FROM book_days WHERE book<5 "+
+            "EXCEPT SELECT book,day FROM book_goal_days");
+        reject(db,"SELECT day FROM book_goal_days EXCEPT SELECT day FROM checkins");
+        reject(db,"SELECT day FROM book_goal_days WHERE book=0 EXCEPT SELECT day FROM review_info");
+        reject(db,"SELECT book,day FROM book_goal_days WHERE book>0 EXCEPT SELECT book,day FROM book_reviews");
+        reject(db,"SELECT 1 FROM play_rounds r LEFT JOIN play_questions q USING(uid) GROUP BY r.uid "+
+            "HAVING count(slot)=0 OR max(slot)+1<>count(slot) OR (daily=1 AND attempt<>0) OR "+
+            "coalesce(max(CASE WHEN submitted=1 THEN slot+1 END),0)<>sum(submitted) LIMIT 1");
+        reject(db,"SELECT 1 FROM play_rounds WHERE daily=0 GROUP BY book HAVING count(*)<>max(number) "+
+            "OR sum(1-won)>1 OR max(CASE WHEN won=0 THEN number END)<>max(number)");
+        reject(db,"SELECT 1 FROM play_questions WHERE (submitted=0 AND response<>'') OR (hint=1 AND kind<>0) LIMIT 1");
+        reject(db,"SELECT 1 FROM play_rounds r JOIN play_questions q USING(uid) WHERE r.daily=0 "+
+            "GROUP BY r.uid HAVING count(DISTINCT q.kind)>1 OR (r.number>1 AND min(q.kind)=4) OR "+
+            "(r.number>2 AND min(q.kind)<>0)");
+        reject(db,"SELECT 1 FROM play_rounds r JOIN daily_rounds d USING(uid) LIMIT 1");
+        reject(db,"SELECT 1 FROM play_rounds r JOIN quizzes q ON r.uid=q.id WHERE r.book<>0 OR q.scope<>-1 "+
+            "OR q.kind<>2 OR q.wrong_only<>0 OR q.started<>r.started OR q.total<>"+
+            "(SELECT COUNT(*) FROM play_questions WHERE uid=r.uid) LIMIT 1");
+        for(String table:new String[]{"answers","book_answers"}){
+            boolean cet=table.equals("answers");
+            reject(db,"SELECT 1 FROM "+table+" a LEFT JOIN play_rounds r ON r.uid=a.quiz WHERE a.kind IN(4,5) AND r.uid IS NULL LIMIT 1");
+            reject(db,"SELECT 1 FROM play_questions q JOIN play_rounds r USING(uid) LEFT JOIN "+table+
+                    " a ON a.quiz=r.uid AND a.slot=q.slot WHERE "+(cet?"r.book=0":"r.book>0")+
+                    " AND ((a.quiz IS NULL)<>(q.submitted=0 AND r.attempt=0) OR a.card<>q.card OR a.kind<>q.kind "+
+                    (cet?"":"OR a.book<>r.book ")+"OR (r.attempt=0 AND q.response<>a.response)) LIMIT 1");
+            reject(db,"SELECT 1 FROM "+table+" a JOIN play_rounds r ON r.uid=a.quiz LEFT JOIN play_questions q "+
+                    "ON r.uid=q.uid AND q.slot=a.slot WHERE q.slot IS NULL OR "+(cet?"r.book<>0":"r.book<>a.book")+" LIMIT 1");
+        }
+        Map<Integer,Set<Integer>> known=new HashMap<>();
+        try(Cursor c=db.rawQuery("SELECT 0,card FROM word_stats UNION ALL SELECT book,card FROM book_progress WHERE book<5",null)){
+            while(c.moveToNext())known.computeIfAbsent(c.getInt(0),k->new HashSet<>()).add(c.getInt(1));
+        }
+        try(Cursor c=db.rawQuery("SELECT uid FROM play_rounds",null)){
+            while(c.moveToNext()){
+                Games.Round r=Games.load(db,dictionary,c.getString(0));
+                Set<Integer> studied=known.getOrDefault(r.book,Collections.emptySet());
+                Set<String> used=new HashSet<>();
+                for(Quiz.Question q:r.quiz.questions){
+                    if(q.word==null || !studied.contains(q.word.id) || !used.add(q.word.spell))throw invalid();
+                    if((r.daily && q.kind>3) || (!r.daily && (q.kind==1 || q.kind==3)) ||
+                            q.kind==Quiz.CLOZE && Quiz.mask(q.word).isEmpty() ||
+                            q.kind==Quiz.SPELL && q.word.primaryReading()==null ||
+                            q.kind==Quiz.ARRANGE && !Games.arrangeable(q.word))throw invalid();
+                    if(q.kind==Quiz.CHOICE){
+                        if(q.options.size()<2 || q.options.size()>4 || !q.options.contains(q.word))throw invalid();
+                        Set<String> labels=new HashSet<>();
+                        for(Rules.Card word:q.options)if(word==null || !studied.contains(word.id) || !labels.add(word.spell))throw invalid();
+                    }else if(!q.options.isEmpty())throw invalid();
+                }
+                if(r.won!=r.passed())throw invalid();
+            }
+        }catch(NumberFormatException e){throw invalid();}
+        try(Cursor c=db.rawQuery("SELECT book,theme FROM book_themes",null)){
+            while(c.moveToNext())if(!Games.unlocked(db,c.getInt(0),c.getInt(1)))throw invalid();
+        }
     }
     private static void validate(SQLiteDatabase db,int cards) throws IOException {
         if(longForQuery(db,"SELECT COUNT(*) FROM goals",null)!=1)throw invalid();
@@ -223,12 +296,12 @@ final class Backup {
                 "OR forgotten NOT BETWEEN 0 AND 5000000 OR errors NOT BETWEEN 0 AND 5000000 OR last_error<0 "+
                 "OR active NOT IN (0,1) OR correct NOT BETWEEN 0 AND active LIMIT 1");
         reject(db,"SELECT 1 FROM achievements WHERE target NOT BETWEEN 0 AND "+Math.max(999,cards)+" OR day NOT IN (SELECT day FROM review_info) LIMIT 1");
-        reject(db,"SELECT 1 FROM quizzes WHERE length(id)<>36 OR started<0 OR kind NOT BETWEEN 0 AND 2 OR "+
+        reject(db,"SELECT 1 FROM quizzes WHERE length(id)<>36 OR started<0 OR kind NOT BETWEEN 0 AND 3 OR "+
                 "scope NOT BETWEEN -1 AND 2 OR total NOT BETWEEN 1 AND 20 OR wrong_only NOT IN (0,1) LIMIT 1");
         reject(db,"SELECT 1 FROM quizzes q LEFT JOIN answers a ON a.quiz=q.id GROUP BY q.id "+
                 "HAVING COUNT(a.slot)=0 OR MIN(a.slot)<>0 OR MAX(a.slot)<>COUNT(a.slot)-1 OR COUNT(a.slot)>q.total LIMIT 1");
         reject(db,"SELECT 1 FROM answers a JOIN quizzes q ON q.id=a.quiz WHERE a.mode NOT BETWEEN 0 AND 2 "+
-                "OR (q.scope<>-1 AND a.mode<>q.scope) OR a.kind NOT IN (0,1) OR (q.kind<>2 AND a.kind<>q.kind) "+
+                "OR (q.scope<>-1 AND a.mode<>q.scope) OR a.kind NOT IN (0,1,3,4,5) OR (q.kind<>2 AND a.kind<>q.kind) "+
                 "OR a.at<0 OR a.day NOT BETWEEN -1000000 AND 1000000 OR a.correct NOT IN (0,1) OR "+
                 "length(a.response)>80 OR NOT EXISTS (SELECT 1 FROM progress p WHERE p.card=a.card AND p.mode=a.mode AND p.reviews>0) LIMIT 1");
         reject(db,"SELECT 1 FROM early_reviews e JOIN answers a USING(quiz,slot) JOIN progress p "+
@@ -301,6 +374,54 @@ final class Backup {
         reject(db,"SELECT 1 FROM book_progress p JOIN book_reviews r ON r.id=(SELECT max(id) FROM book_reviews "+
                 "WHERE book=p.book AND card=p.card) WHERE r.next_at<>p.due OR (p.early IS NOT NULL AND NOT EXISTS "+
                 "(SELECT 1 FROM book_answers a WHERE a.book=p.book AND a.card=p.card AND a.correct=0)) LIMIT 1");
+    }
+    private static void validateAlbums(SQLiteDatabase db,WordIndex index) throws IOException {
+        try(Cursor c=db.rawQuery("SELECT book,card FROM priority",null)){
+            while(c.moveToNext()){
+                int b=c.getInt(0),id=c.getInt(1);
+                if(b==0?(index.card(id)==null || index.card(id).level==0):!index.contains(b,id))throw invalid();
+            }
+        }
+        reject(db,"SELECT 1 FROM book_packs p WHERE shown<1 OR (closed=1 AND shown<>count) OR "+
+            "count<>(SELECT COUNT(*) FROM book_draws d WHERE d.pack=p.id) LIMIT 1");
+        reject(db,"SELECT 1 FROM book_draws d JOIN book_packs p ON p.id=d.pack WHERE slot>=count OR (slot<shown)<>(shown_at IS NOT NULL) LIMIT 1");
+        try(Cursor c=db.rawQuery("SELECT p.id,book,card FROM book_draws d JOIN book_packs p ON p.id=d.pack ORDER BY p.id",null)){
+            Set<String> seen=new HashSet<>();long last=0;
+            while(c.moveToNext()){
+                if(c.getLong(0)!=last){last=c.getLong(0);seen.clear();}
+                int card=c.getInt(2);
+                if(!index.contains(c.getInt(1),card) || !seen.add(index.card(card).spell))throw invalid();
+            }
+        }
+        reject(db,"SELECT book,card FROM book_progress WHERE book<5 EXCEPT SELECT book,card FROM book_owned");
+        reject(db,"SELECT book,card FROM book_packs p JOIN book_draws d ON p.id=d.pack WHERE shown_at IS NOT NULL EXCEPT SELECT book,card FROM book_owned");
+        reject(db,"WITH seen AS (SELECT book,card,COUNT(*) AS n FROM book_packs p JOIN book_draws d ON p.id=d.pack "+
+            "WHERE shown_at IS NOT NULL GROUP BY book,card) SELECT 1 FROM book_owned o LEFT JOIN seen USING(book,card) "+
+            "WHERE copies<>learned+coalesce(n,0) OR (learned=1 AND NOT EXISTS (SELECT 1 FROM book_reviews r "+
+            "WHERE r.book=o.book AND r.card=o.card AND r.first=1 AND r.at=o.first_at)) LIMIT 1");
+        reject(db,"WITH ratings AS (SELECT id,book,card,grade,LAG(grade) OVER (PARTITION BY book,card ORDER BY id) AS prior "+
+            "FROM book_reviews WHERE book<5), unlocks AS (SELECT MIN(id) AS id FROM ratings WHERE grade=2 AND prior=2 GROUP BY book,card), "+
+            "earned AS (SELECT book,card,day FROM unlocks JOIN book_reviews USING(id)) "+
+            "SELECT 1 FROM earned e LEFT JOIN book_finishes f USING(book,card) WHERE f.card IS NULL OR e.day<>f.flash_day "+
+            "UNION ALL SELECT 1 FROM book_finishes f LEFT JOIN earned e USING(book,card) WHERE e.card IS NULL LIMIT 1");
+        reject(db,"SELECT 1 FROM book_finishes f WHERE after_answer>0 AND NOT EXISTS (SELECT 1 FROM book_answers a WHERE "+
+            "a.id=f.after_answer AND a.book=f.book AND a.card=f.card) LIMIT 1");
+        try(Cursor c=db.rawQuery("SELECT f.book,f.card,f.hits,f.gold_day,a.correct,a.day FROM book_finishes f LEFT JOIN "+
+                "book_answers a ON a.book=f.book AND a.card=f.card AND a.id>f.after_answer ORDER BY f.book,f.card,a.id",null)){
+            long last=-1;int hits=0,expected=0;
+            while(c.moveToNext()){
+                long key=(c.getLong(0)<<32)|c.getLong(1);
+                if(last!=key){
+                    if(expected!=hits)throw invalid();
+                    hits=0;expected=c.getInt(2);last=key;
+                }
+                if(hits<2){
+                    hits=c.getInt(4)==1?hits+1:0;
+                    if(hits==2 && c.getLong(3)!=c.getLong(5))throw invalid();
+                }
+            }
+            if(expected!=hits)throw invalid();
+        }
     }
     private static void validateFinishes(SQLiteDatabase db) throws IOException {
         // The first qualifying consecutive pair is permanent, even if the learner

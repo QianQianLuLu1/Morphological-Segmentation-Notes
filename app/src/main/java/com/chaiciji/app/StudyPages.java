@@ -35,7 +35,7 @@ final class StudyPages {
         u.add(top,u.icon(o.achieved?CHECK:TARGET,MINT),22,22);u.gap(top,7);
         u.add(top,u.fitStart("每日目标",10,17,WHITE,true),0,MATCH,1);
         String streak="连续 "+o.streak+" 天";
-        u.add(top,u.fit((o.achieved?"已打卡  ·  ":"")+streak,9,13,MINT,true),0,MATCH,1.3f);
+        u.add(top,u.fit((a.collection().goalToday?"本书达标  ·  ":o.achieved?"已打卡  ·  ":"")+streak,9,13,MINT,true),0,MATCH,1.3f);
         u.add(top,u.icon(RIGHT,MINT),16,16);u.add(header,top,MATCH,26);
         if(o.plan!=null)u.add(header,u.fitStart(ExamPlan.POOLS[o.pool()]+"  ·  "+
                 (o.date==o.plan.exam?"今天考试":"距考试 "+(o.plan.exam-o.date)+" 天")+
@@ -48,11 +48,18 @@ final class StudyPages {
         u.click(header,13,()->goals(null));u.add(block,header,MATCH,WRAP);
         u.gap(block,compact?7:12);
         u.add(actions,u.button("开始今日学习",MINT,INK,s::startToday),0,compact?45:51,1.6f);u.gap(actions,10);
-        u.add(actions,u.button("自己拆包",0xff3a5a52,WHITE,this::manualPack),0,compact?45:51,1);
+        u.add(actions,u.button(a.state.active==null?"自己拆包":"继续拆卡",0xff3a5a52,WHITE,this::manualPack),0,compact?45:51,1);
         u.add(block,actions,MATCH,WRAP);
         u.add(body,block,MATCH,WRAP);u.gap(body,compact?9:16);
     }
+    void extras(LinearLayout body){
+        LinearLayout games=u.row();
+        u.add(games,u.button("每日挑战",AQUA,TEAL,()->s.games.open(true)),0,48,1);u.gap(games,10);
+        u.add(games,u.button("拼写闯关",SOFT[2],INK,()->s.games.open(false)),0,48,1);
+        u.add(body,games,MATCH,WRAP);u.gap(body,13);
+    }
     private void manualPack(){
+        if(a.collection().active!=null){a.resumeCard();return;}
         Learning.Overview o=a.state.learning;
         if(o.plan!=null && a.state.active==null){
             a.pool=o.pool();a.prefs.edit().putInt("pool",a.pool).apply();

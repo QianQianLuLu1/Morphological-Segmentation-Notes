@@ -62,13 +62,27 @@ public final class HapticPolicyTest {
 
     @Test public void sameCardCannotRevealTwiceEvenWhenInterruptedOrRecycled(){
         HapticPolicy p=new HapticPolicy();
-        assertTrue(p.firstReveal(80,1));
+        assertTrue(p.firstReveal(0,80,1));
         p.clear();
-        assertFalse(p.firstReveal(80,1));
-        assertTrue(p.firstReveal(80,2));
-        assertFalse(p.firstReveal(80,1));
-        assertTrue(p.firstReveal(81,1));
-        assertFalse(p.firstReveal(80,3));
+        assertFalse(p.firstReveal(0,80,1));
+        assertTrue(p.firstReveal(0,80,2));
+        assertFalse(p.firstReveal(0,80,1));
+        assertTrue(p.firstReveal(0,81,1));
+        assertFalse(p.firstReveal(0,80,3));
+    }
+
+    @Test public void revealHistoryIsIndependentForInterleavedBooks(){
+        HapticPolicy p=new HapticPolicy();
+        assertTrue(p.firstReveal(0,200,1));
+        assertTrue(p.firstReveal(1,1,1));
+        assertTrue(p.firstReveal(4,2,1));
+        assertTrue(p.firstReveal(1,1,2));
+        assertFalse(p.firstReveal(0,200,1));
+        assertFalse(p.firstReveal(1,1,1));
+        assertTrue(p.firstReveal(0,200,2));
+        p.resetReveals();
+        assertTrue(p.firstReveal(0,1,1));
+        assertTrue(p.firstReveal(1,1,1));
     }
 
     @Test public void vibrateOnlyIsAllowedButSilentOffUnknownAndEveryDndModeAreQuiet(){

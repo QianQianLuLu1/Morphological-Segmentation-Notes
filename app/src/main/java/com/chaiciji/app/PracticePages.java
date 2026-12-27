@@ -53,7 +53,7 @@ final class PracticePages {
         }
         update.run();
         s.label(body,"选择题型");
-        final String[] descriptions={"听离线发音写单词，可随时重听。","根据中文释义选择正确的英文单词。","交替练习听音拼写和看中文选英文。"};
+        final String[] descriptions={"听离线发音写单词，可随时重听。","根据中文释义选择正确的英文单词。","交替练习听音拼写和看中文选英文。","根据例句和中文释义填入单词。仅选用有例句的已学词。"};
         TextView hint=u.txt(descriptions[kind],14,SUB,false);
         u.add(body,u.segment(KINDS,kind,n->{kind=n;Motion.text(u,hint,descriptions[n]);}),MATCH,49);
         u.gap(body,9);u.add(body,hint,MATCH,WRAP);
@@ -132,7 +132,8 @@ final class PracticePages {
             built.addAll(Quiz.draw(pool,all,Arrays.asList(snapshot.cards),format,limit,new Random()));
         },session->{
             if(built.isEmpty()){
-                if(format==CHOICE && !learned(a.state,filter,mistakes).isEmpty())
+                if(format==CLOZE)new Popups(u,"暂无可用例句").message("当前范围内没有带例句的已学词，可以换个范围再试。","知道了");
+                else if(format==CHOICE && !learned(a.state,filter,mistakes).isEmpty())
                     new Popups(u,"选项不足").message("当前范围内没有足够的不同词义可组成选项。","改用听写",
                             ()->{kind=SPELL;start(retry);},"返回",null,true);
                 else new Popups(u,"暂无可测单词",Cue.WARNING).message(mistakes?"当前没有待巩固的错词。":"完成新词自评后就能参加测试。可以切换范围或先去学习。",
@@ -147,7 +148,7 @@ final class PracticePages {
     }
     private LinearLayout top(Question q){
         LinearLayout view=u.col();
-        String title=daily?"随堂小测":q.kind==SPELL?"听音拼写":"看中文选英文";
+        String title=daily?"随堂小测":q.kind==CHOICE?"看中文选英文":KINDS[q.kind];
         u.add(view,a.bar(title,true,u.chip((index+1)+" / "+round.questions.size(),AQUA,TEAL)),MATCH,63);
         LinearLayout track=u.col();u.pad(track,20,4);
         u.add(track,u.track(responses.size(),round.questions.size(),TEAL,LINE),MATCH,7);
@@ -160,7 +161,7 @@ final class PracticePages {
         LinearLayout view=top(q),body=u.col(),prompt=u.wide()?u.col():body;
         u.pad(body,u.wide()?12:20,u.wide()?6:14);
         Runnable play;
-        if(q.kind==SPELL)play=spelling(prompt,body,q,draft);
+        if(q.kind!=CHOICE)play=spelling(prompt,body,q,draft);
         else{choices(prompt,body,q);play=null;}
         LinearLayout skip=q.kind==CHOICE?prompt:body;
         u.gap(skip,14);
@@ -185,6 +186,13 @@ final class PracticePages {
         }));
     }
     private Runnable spelling(LinearLayout prompt,LinearLayout body,Question q,String draft){
+        if(q.kind==CLOZE){
+            LinearLayout box=s.panel(WHITE);
+            u.add(box,u.txt(Quiz.mask(q.word),21,INK,true),MATCH,WRAP);u.gap(box,12);
+            u.add(box,u.txt(Quiz.definition(q.word),15,TEAL,false),MATCH,WRAP);
+            u.add(prompt,box,MATCH,WRAP);if(!u.wide())u.gap(body,17);
+            spellingInput(body,q,draft);return null;
+        }
         LinearLayout panel=s.panel(WHITE),control=u.row();
         panel.setGravity(CENTER);
         boolean us=a.prefs.getBoolean(PronunciationPanel.US,true);
@@ -206,6 +214,10 @@ final class PracticePages {
         u.click(control,32,play);u.add(panel,control,u.narrowSide()?153:178,66);u.gap(panel,15);
         u.add(panel,u.mid(q.hint?"同音词提示 · "+Quiz.clue(q.word):"听发音，写出这个单词",15,SUB,false),MATCH,WRAP);
         u.add(prompt,panel,MATCH,WRAP);if(!u.wide())u.gap(body,17);
+        spellingInput(body,q,draft);
+        return play;
+    }
+    private void spellingInput(LinearLayout body,Question q,String draft){
         EditText edit=u.field("输入英文单词",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS|
                 InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,80);input=edit;
         edit.setContentDescription("拼写答案");
@@ -217,7 +229,6 @@ final class PracticePages {
         };
         edit.setOnEditorActionListener((v,action,event)->{check.run();return true;});
         u.add(body,u.button("提交答案",INK,WHITE,check),MATCH,54);
-        return play;
     }
     private void choices(LinearLayout question,LinearLayout body,Question q){
         LinearLayout prompt=s.panel(INK);u.gap(prompt,12);
@@ -261,6 +272,7 @@ final class PracticePages {
         else if(round.wrongOnly)message="已移出错词本";
         u.add(status,u.fitStart(message,7,13,INK,false),MATCH,23);
         WordSheet sheet=new WordSheet(u,q.word,0,true,null);
+        if(q.kind==CLOZE)sheet.showTranslation();
         u.add(body,sheet,MATCH,0,1);
         boolean last=index+1==round.questions.size();
         View next=u.button(last?(daily?"查看今日总结":"查看成绩"):"下一题",INK,WHITE,()->{

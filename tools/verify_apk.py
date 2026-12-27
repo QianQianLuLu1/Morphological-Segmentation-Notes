@@ -35,6 +35,11 @@ V130_ASSETS = {
     "cet.sha256": "725d6f4f092681369ab45f65cd78e0651aaa988ea3b795dca2ad0c02928d82b5",
     "credits.txt": "811492feafe93ff2f40838716479620fe01b9ef42ca963d6151640688e40f87c",
 }
+V140_ASSETS = {
+    "cet.sqlite": "f7bf839d348d98d7ca588199956e88651f0a43d106359d8af14244f0375ab350",
+    "cet.sha256": "00cdbf8cba5acfb8b071a822bbc4674f93bdf3560f5f8415773a01bbf72f29c3",
+    "credits.txt": "dc0dad3d669713530c543a9baadc24ac3488f9a74b57f68972997859aeeef66d",
+}
 LEGAL_TEXTS = {
     "Creative Commons Legal Code\n\nCC0 1.0 Universal": "6d489af6292662d9e36d34ce49423784984a5f6e41d7b58f49b01264df59fa03",
     "Paternité - 2.0": "4d4b1942075e20c8d74ea44916a1b0edf065be02a206a2d232679297222fda8b",
@@ -94,17 +99,19 @@ def verify(apk, sdk, expected, debug=False):
                    "targetSdkVersion:'35'", "launchable-activity: name='" + PACKAGE + ".MainActivity'"]:
         require(marker in badging, "Missing " + marker)
     require(("application-debuggable" in badging) == debug, "Debuggable flag does not match the requested build")
-    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0", "1.3.0", "1.4.0"), 1)
+    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"), 1)
                     if f"versionCode='{i}' versionName='{v}'" in badging), None)
     require(version, "Unexpected app version")
     required = {"android.permission.VIBRATE"}
-    if version == "1.4.0":
+    if version in ("1.4.0","1.5.0"):
         required.update({"android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"})
+    if version == "1.5.0":
+        required.add("android.permission.RECORD_AUDIO")
     require(required <= used, "Missing permission: " + repr(required - used))
     allowed = required | {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
     require(used <= allowed, "Unexpected permission: " + repr(used - allowed))
     historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS, "1.1.0": V110_ASSETS,
-                  "1.2.0": V120_ASSETS, "1.3.0": V130_ASSETS}.get(version)
+                  "1.2.0": V120_ASSETS, "1.3.0": V130_ASSETS, "1.4.0": V140_ASSETS}.get(version)
     with zipfile.ZipFile(apk) as z:
         require(len(set(z.namelist())) == len(z.namelist()), "Duplicate APK entry")
         require(z.testzip() is None, "APK ZIP CRC failure")

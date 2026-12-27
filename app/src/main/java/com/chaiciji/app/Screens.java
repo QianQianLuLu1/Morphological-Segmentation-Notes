@@ -42,6 +42,7 @@ final class Screens {
     final Topics topics;
     final BookPages books;
     final ReminderPage reminder;
+    final GamePages games;
     private WordSheet currentSheet;
     private Pack lastPack;
     private int detailsId;
@@ -63,7 +64,7 @@ final class Screens {
         route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;detailLocation=null;
     }
     void save(android.os.Bundle out){
-        reminder.save(out);
+        reminder.save(out);games.save(out);
         books.save(out);topics.save(out);lookup.save(out);practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
         if(dailySession())out.putLong("sessionDay",a.state.learning.date);
         saveReading();
@@ -95,7 +96,7 @@ final class Screens {
         studyPages.restore(bundle);
         // A restored Activity is not a request to open new packs for a different day.
         if(bundle.containsKey("sessionDay") && bundle.getLong("sessionDay")!=a.state.learning.date)return false;
-        if(books.restore(bundle,route) || topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
+        if(games.restore(bundle,route) || books.restore(bundle,route) || topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
         switch(route){
             case "reminder":reminder.open(bundle.getBundle("reminderPicker"));break;
             case "medals":RewardPages.open(this);break;
@@ -113,14 +114,14 @@ final class Screens {
             case "summary":if(pack==null)return false;summary(pack);break;
             case "detail":
                 int id=bundle.getInt("details");
-                if(id<=0||id>=a.state.copies.length||a.state.copies[id]==0)return false;
+                if(id<=0||a.collection().copies(id)==0)return false;
                 String from=bundle.getString("detailsFrom","album");
                 Runnable back=this::album;
                 if("summary".equals(from)&&pack!=null)back=()->summary(pack);
                 if("enrolled".equals(from))back=this::enrolled;
                 if("history".equals(from))back=()->history(false);
                 if("mistakes".equals(from))back=studyPages::mistakes;
-                detail(a.state.card(id),back,from,pack);
+                detail(a.collectedWord(id),back,from,pack);
                 detailLocation=bundle.getBundle("detailLocation");break;
             default:return false;
         }
@@ -140,15 +141,16 @@ final class Screens {
         exam=new ExamPages(this);
         practice=new PracticePages(this);backup=new BackupPages(this);
         books=new BookPages(this);
-        reminder=new ReminderPage(this);
+        reminder=new ReminderPage(this);games=new GamePages(this);
     }
     private boolean dailySession(){
         return "today".equals(route) || "todaySummary".equals(route) || practice.inDailyQuiz();
     }
-    boolean dated(){return books.dated() || "goals".equals(route) || "report".equals(route) || "exam".equals(route) || dailySession();}
+    boolean dated(){return games.active() || books.dated() || "goals".equals(route) || "report".equals(route) || "exam".equals(route) || dailySession();}
     void tick(){books.tick();if("goals".equals(route))studyPages.refreshGoals();}
     void newDay(){
-        if(books.dated())books.newDay();
+        if(games.active())games.newDay();
+        else if(books.dated())books.newDay();
         else if(dailySession()){
             if(practice.inDailyQuiz())practice.leave();else study();
         }
@@ -159,7 +161,7 @@ final class Screens {
             exam.open(draft);
         }
         else if("goals".equals(route))studyPages.goals(studyPages.draft());
-        else if(a.tab==1)study();
+        else if(a.tab==1)a.selectTab(1);
         else if(a.tab==3)profile();
     }
     void line(LinearLayout box){
@@ -190,13 +192,17 @@ final class Screens {
         u.add(row,u.icon(icon,TEAL),21,21);u.gap(row,11);
         u.add(row,u.txt(text,16,INK,true),0,WRAP,1);
         TextView value=null;
-        if(!tail.isEmpty()){value=u.add(row,u.txt(tail,13,SUB,false),WRAP,WRAP);u.gap(row,9);}
+        if(!tail.isEmpty()){
+            value=u.add(row,u.txt(tail,13,SUB,false),WRAP,WRAP);
+            value.setMaxWidth(u.dp(132));value.setMaxLines(2);value.setEllipsize(TextUtils.TruncateAt.END);u.gap(row,9);
+        }
         row.setMinimumHeight(u.dp(55));
         u.add(row,u.icon(RIGHT,SUB),16,16);u.click(row,tap);u.add(parent,row,MATCH,WRAP);
         return value;
     }
 
     void study(){
+        a.book=0;
         LinearLayout view=u.col(),body=u.col();
         WindowMetrics metrics=a.getSystemService(WindowManager.class).getCurrentWindowMetrics();
         Insets insets=metrics.getWindowInsets().getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
@@ -208,7 +214,7 @@ final class Screens {
         u.gap(toolbar,6);
         u.add(toolbar,lookup.button(),42,42);
         u.add(toolbar,u.tool(INFO,"复习规则",this::rules),42,42);
-        u.add(view,a.bar("学习",false,toolbar),MATCH,shortPage?60:68);
+        u.add(view,a.bar("四六级",false,toolbar),MATCH,shortPage?60:68);
         body.setPadding(u.dp(20),u.dp(4),u.dp(20),u.dp(28));
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
         TextView note=u.fitStart("",7,14,SUB,false),totals=u.txt("",14,SUB,false);
@@ -250,6 +256,7 @@ final class Screens {
         upcoming=u.fitStart("",8,13,SUB,false);u.add(body,upcoming,MATCH,25);
         u.gap(body,compact?6:13);
         studyPages.shortcuts(body);
+        studyPages.extras(body);
         int recent=a.prefs.getInt("recentBook",0);
         Books.Volume last=a.state.books.get(recent);
         if(last!=null){line(stats);entry(stats,BOOK,"继续学「"+last.name+"」","",()->books.open(recent));}
@@ -486,9 +493,21 @@ final class Screens {
         }),MATCH,0,1);
         a.page(view,()->a.selectTab(a.tab),false);route="enrolled";
     }
+    private String albumKey(String key){return a.scope()==0?key:key+"/"+a.scope();}
+    private int filterBook=-1;
+    private void loadFilters(){
+        if(filterBook!=-1 && filterBook!=a.scope())albumAnchor=albumOffset=0;
+        filterBook=a.scope();
+        course=a.scope()==0?a.prefs.getInt("albumPool",0):0;
+        frequency=a.scope()==0?a.prefs.getInt("albumFrequency",0):0;
+        rarity=a.prefs.getInt(albumKey("albumTier"),0);
+        status=a.prefs.getInt(albumKey("albumStatus"),0);
+        hasParts=a.prefs.getBoolean(albumKey("albumParts"),false);
+    }
     private void saveFilters(){
-        a.prefs.edit().putInt("albumPool",course).putInt("albumTier",rarity)
-                .putInt("albumStatus",status).putBoolean("albumParts",hasParts).putInt("albumFrequency",frequency).apply();
+        a.prefs.edit().putInt(albumKey("albumPool"),course).putInt(albumKey("albumTier"),rarity)
+                .putInt(albumKey("albumStatus"),status).putBoolean(albumKey("albumParts"),hasParts)
+                .putInt(albumKey("albumFrequency"),frequency).apply();
     }
     private void saveAlbumPosition(){
         // An empty result or a second tap before layout must not erase the last real viewport.
@@ -501,7 +520,7 @@ final class Screens {
         albumAnchor=(int)album.getChildItemId(first);
         albumOffset=layout.getDecoratedTop(first)-album.getPaddingTop();
     }
-    void album(){new Gallery().show();}
+    void album(){loadFilters();new Gallery().show();}
 
     /** Keep the controls and the recycler attached when just the results change. */
     private final class Gallery {
@@ -517,7 +536,8 @@ final class Screens {
         final ChoiceBar courses=u.segment(POOLS,course,this::changeCourse);
         final LinearLayout[] tiers=new LinearLayout[4];
         final TileAdapter cards=new TileAdapter();
-        final int[] rank=new int[a.state.copies.length];
+        final Map<Integer,Integer> rank=new HashMap<>();
+        final Album volume=a.collection();
         final RecyclerView grid=new RecyclerView(a){
             @Override protected void onMeasure(int widthSpec,int heightSpec){
                 int usable=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();
@@ -534,7 +554,7 @@ final class Screens {
         void show(){
             LinearLayout view=u.col();
             LinearLayout toolbar=u.row();toolbar.setGravity(CENTER_VERTICAL);
-            u.add(toolbar,u.chip(a.state.owned+" / "+a.state.cards.length,AQUA,TEAL),WRAP,34);
+            u.add(toolbar,a.bookSwitch(),94,42);
             u.gap(toolbar,6);u.add(toolbar,lookup.button(),42,42);
             u.add(view,a.bar("收藏图鉴",false,toolbar),MATCH,68);
             u.pad(controls,u.narrowSide()?12:18,0);
@@ -542,13 +562,14 @@ final class Screens {
                 int t=j;
                 LinearLayout box=tiers[j]=u.col();box.setGravity(CENTER);
                 u.add(box,u.mid(TIERS[j],13,DARK[j],true),MATCH,22);
-                u.add(box,u.fit(a.state.tiers[j]+" / "+a.state.totals[j],7,12,DARK[j],true),MATCH,21);
+                u.add(box,u.fit(volume.tiers[j]+" / "+volume.totals[j],7,12,DARK[j],true),MATCH,21);
                 if(j!=0)u.gap(meters,7);
                 u.click(box,14,()->{rarity=rarity==t+1?0:t+1;filter(box);u.pageFeedback(Cue.SELECT);});
                 u.add(meters,box,0,60,1);
             }
             u.add(controls,meters,MATCH,62);u.gap(controls,13);
-            u.add(controls,courses,MATCH,44);u.gap(controls,10);
+            if(a.scope()==0){u.add(controls,courses,MATCH,44);u.gap(controls,10);}
+            else{u.add(controls,u.fitStart("已收集 "+volume.owned()+" / "+volume.cards.size()+" 张",10,15,TEAL,true),MATCH,35);u.gap(controls,5);}
             LinearLayout filter=u.row();
             u.add(filter,a.dropdown(tierLabel,()->a.pick("按稀有度筛选",tierNames,rarity,i->{
                 if(rarity!=i){rarity=i;filter((View)tierLabel.getParent());}
@@ -563,7 +584,7 @@ final class Screens {
             u.click(freq,14,()->a.pick("按词频筛选",Frequency.FILTER,frequency,i->{
                 if(i!=frequency){frequency=i;filter(freq);}
             }));
-            u.add(line,freq,0,38,.95f);u.gap(line,5);
+            if(a.scope()==0){u.add(line,freq,0,38,.95f);u.gap(line,5);}
             u.add(line,parts,0,38,.73f);u.gap(line,4);
             TextView reset=u.fit("清除筛选",9,13,TEAL,true);
             u.click(reset,()->{
@@ -622,13 +643,13 @@ final class Screens {
             ArrayList<Card> shown=new ArrayList<>();
             int ordinal=0;
             for(int owned=1;owned>=0;owned--){
-                for(Card w:a.state.cards) {
-                    int copies=a.state.copies[w.id];
+                for(Card w:volume.cards) {
+                    int copies=a.collection().copies(w.id);
                     if((copies>0?1:0)!=owned)continue;
-                    rank[w.id]=ordinal++;
+                    rank.put(w.id,ordinal++);
                     if(hasParts && w.morphology==null)continue;
                     if(frequency!=0 && w.frequency.score(frequency)==0)continue;
-                    if(status>=3 && a.state.rewards.tier(w.id)<status-2)continue;
+                    if(status>=3 && a.collection().rewards.tier(w.id)<status-2)continue;
                     if(matches(w,course,rarity,status>=3?1:status,copies))shown.add(w);
                 }
             }
@@ -638,10 +659,10 @@ final class Screens {
             grid.setVisibility(shown.isEmpty()?View.GONE:View.VISIBLE);
             if(placeholder)Motion.enter(u,empty,0,8,Motion.SWAP,0);
             int target=0;
-            if(albumAnchor>0 && albumAnchor<rank.length && !shown.isEmpty()){
+            if(rank.containsKey(albumAnchor) && !shown.isEmpty()){
                 int best=Integer.MAX_VALUE;
                 for(int i=0;i<shown.size();i++){
-                    int distance=Math.abs(rank[shown.get(i).id]-rank[albumAnchor]);
+                    int distance=Math.abs(rank.get(shown.get(i).id)-rank.get(albumAnchor));
                     if(distance>best)break;
                     best=distance;target=i; // Later neighbor wins a tie.
                 }
@@ -742,15 +763,15 @@ final class Screens {
             u.add(inner,word,MATCH,0,1);level=u.fit("",8,11,SUB,false);u.add(inner,level,MATCH,20);
             meta=u.fit("",9,11,SUB,true);u.add(inner,meta,MATCH,20);
             u.click(inner,15,()->{
-                if(a.state.copies[data.id]==0){a.toast("尚未获得 · "+data.detail());u.haptics.fire(Cue.WARNING);return;}
+                if(a.collection().copies(data.id)==0){a.toast("尚未获得 · "+(a.scope()==0?data.detail():a.bookName()+" · "+TIERS[data.tier]));u.haptics.fire(Cue.WARNING);return;}
                 detail(data,Screens.this::album,"album",null,inner);
             });
         }
         void bind(Card w){
-            data=w;boolean has=a.state.copies[w.id]>0;
+            data=w;boolean has=a.collection().copies(w.id)>0;
             getChildAt(0).setTag("album/"+w.id);
             int ink=has?DARK[w.tier]:0xff808c88;
-            int finish=has?a.state.rewards.tier(w.id):0;
+            int finish=has?a.collection().rewards.tier(w.id):0;
             int locked=u.colors.night?0xff192a27:0xffeeefeb;
             getChildAt(0).setBackground(finish==0?u.shape(has?SOFT[w.tier]:locked,15,has?ink:u.colors.night?LINE:0xffdee1dc,has?1.5f:1)
                     :RewardArt.rim(u,finish,15));
@@ -758,8 +779,8 @@ final class Screens {
             serial.setText(a.getString(R.string.card_number,w.number()));serial.setTextColor(ink);
             state.type=has?CHECK:LOCK;state.color=ink;state.invalidate();
             word.setText(w.word);word.setTextColor(finish!=0?INK:u.colors.foreground(has?INK:0xff89928d));
-            level.setText(a.getString(R.string.album_caption,w.level,TIERS[w.tier]));level.setTextColor(ink);
-            String copies=has?a.getString(R.string.owned_count,a.state.copies[w.id]):a.getString(R.string.locked);
+            level.setText(a.scope()==0?a.getString(R.string.album_caption,w.level,TIERS[w.tier]):a.bookName()+" · "+TIERS[w.tier]);level.setTextColor(ink);
+            String copies=has?a.getString(R.string.owned_count,a.collection().copies(w.id)):a.getString(R.string.locked);
             meta.setText(finish==0?copies:Rewards.FINISH[finish]+" · "+copies);meta.setTextColor(ink);
             getChildAt(0).setContentDescription(w.word+" "+level.getText()+" "+meta.getText());
         }
@@ -800,7 +821,7 @@ final class Screens {
     void detail(Card w,Runnable back,String origin,Pack pack,View source){
         boolean wide=u.wide();
         LinearLayout view=u.col();
-        u.add(view,a.bar("单词详情",true,u.chip("已获得 ×"+a.state.copies[w.id],SOFT[w.tier],DARK[w.tier])),MATCH,66);
+        u.add(view,a.bar("单词详情",true,u.chip(a.collection().copies(w.id)==0?"优先新词":"已获得 ×"+a.collection().copies(w.id),SOFT[w.tier],DARK[w.tier])),MATCH,66);
         LinearLayout block=u.col();u.pad(block,21,12);block.setClipToPadding(false);
         WordSheet sheet=new WordSheet(u,w,0,true,null);
         u.add(block,sheet,MATCH,0,1);
@@ -810,12 +831,19 @@ final class Screens {
         Learning.Word data=a.state.learning.words.get(w.id);
         String progress=data==null?"待学习":data.remembered>=2?"已掌握":"学习中";
         if(data!=null && data.active)progress+=" · 错词本";
-        if(a.state.rewards.tier(w.id)==1)progress+=" · 升金 "+(a.state.rewards.halfway(w.id)?"1":"0")+"/2";
-        TextView status=u.fitStart(w.active?progress+"    /    加入学习":"已下架 · 暂停学习，原有进度已保留",9,15,INK,true);
+        if(a.scope()!=0){
+            Books.Volume v=a.state.books.get(a.scope());
+            Progress p=v.learned.get(w.id);
+            progress=v.name+"  ·  "+(p==null?"待学习":p.streak>=2?"已掌握":"学习中");
+            if(v.mistakes.contains(w.id))progress+=" · 错词本";
+        }
+        if(a.collection().rewards.tier(w.id)==1)progress+=" · 升金 "+(a.collection().rewards.halfway(w.id)?"1":"0")+"/2";
+        TextView status=u.fitStart(w.active?progress+(a.scope()==0 && a.collection().copies(w.id)>0?"    /    加入学习":""):"已下架 · 暂停学习，原有进度已保留",9,15,INK,true);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         u.add(panel,status,MATCH,35);u.gap(panel,4);
         LinearLayout modes=wide?u.col():u.row();
-        for(int i=0;i<3;i++){
+        if(a.scope()!=0 || a.collection().copies(w.id)==0)u.add(modes,priorityButton(w),wide?MATCH:0,49,wide?0:1);
+        else for(int i=0;i<3;i++){
             int m=i; boolean exists=a.state.modes.get(i).containsKey(w.id);
             if(i!=0)u.gap(modes,8);
             boolean disabled=exists || !w.active;
@@ -846,29 +874,71 @@ final class Screens {
         route="detail";detailsId=w.id;detailsOrigin=origin;lastPack=pack;
         if(source!=null)u.pageFeedback(Cue.SELECT);
     }
+    TextView priorityButton(Card word){return priorityButton(word,null);}
+    TextView priorityButton(Card word,Runnable changed){
+        int volume=a.scope();
+        boolean queued=a.collection().queued.containsKey(word.id);
+        TextView button=u.button(queued?"取消复习":"加入复习",AQUA,TEAL,()->{});
+        button.setOnClickListener(v->{
+            if(a.busy || !v.isAttachedToWindow() || volume!=a.scope())return;
+            boolean on=!a.collection().queued.containsKey(word.id);
+            int mode=a.mode;
+            a.update(db->Priority.set(db,volume,word.id,mode,on,System.currentTimeMillis()),session->{
+                if(changed!=null)changed.run();else button.setText(on?"取消复习":"加入复习");
+                boolean learned=learned(word.id);
+                a.toast(!on?"已取消优先安排":learned?"已提前到本书的到期复习":"已加入本书的优先新词，完成自评后计入进度");
+                if(u.haptics.current(session))u.haptics.fire(Cue.CONFIRM);
+            });
+        });
+        return button;
+    }
+    boolean learned(int id){
+        return a.scope()==0?a.state.learning.words.containsKey(id):a.state.books.get(a.scope()).learned.containsKey(id);
+    }
+    private void startup(LinearLayout links){
+        List<Integer> ids=new ArrayList<>(Arrays.asList(-1,-2,0));
+        List<String> titles=new ArrayList<>(Arrays.asList("上次学习的词书","抽卡首页","四六级"));
+        for(Books.Volume b:a.state.books.all.values()){ids.add(b.id);titles.add(b.name);}
+        int current=Math.max(0,ids.indexOf(a.prefs.getInt("startup",-1)));
+        entry(links,CARD,"启动首页",titles.get(current),()->a.pick("启动首页",titles.toArray(new String[0]),current,i->{
+            a.prefs.edit().putInt("startup",ids.get(i)).apply();
+            profile();a.toast("下次启动进入"+titles.get(i));
+        }));
+    }
     void profile(){
         LinearLayout view=u.col(),body=u.col();
-        u.add(view,a.bar("我的",false,null),MATCH,67);u.pad(body,20,4);
+        LinearLayout picker=u.row();u.add(picker,a.bookSwitch(),100,42);
+        u.add(view,a.bar("我的",false,picker),MATCH,67);u.pad(body,20,4);
         LinearLayout hero=panel(MINT);
         LinearLayout pair=u.row();
         u.add(pair,u.txt("收集进度",16,INK,true),0,WRAP,1);
         u.add(pair,u.icon(SPARK,INK),25,25);u.add(hero,pair,MATCH,33);
-        float progress=a.state.owned/(float)a.state.cards.length;
+        float progress=a.collection().owned()/(float)a.collection().cards.size();
         u.add(hero,new CollectionMeter(u,lastCollection,progress),MATCH,72);
         lastCollection=progress;
         u.gap(hero,14);
-        u.add(hero,u.fitStart("已收集 "+a.state.owned+" 张    ·    累计抽取 "+a.state.draws+" 张",9,14,INK,true),MATCH,27);
+        u.add(hero,u.fitStart("已收集 "+a.collection().owned()+" 张    ·    累计获得 "+a.collection().draws+" 张",9,14,INK,true),MATCH,27);
         u.add(body,hero,MATCH,WRAP);
         u.gap(body,13);LinearLayout links=panel(WHITE);u.pad(links,16,4);
-        entry(links,STAR,"成就中心",a.state.rewards.badges()+" / 12",()->{
+        entry(links,STAR,"成就中心",a.collection().rewards.badges()+" / 12",()->{
             RewardPages.open(this);u.pageFeedback(Cue.SELECT);
         });line(links);
-        entry(links,HISTORY,"抽卡记录",a.state.packCount+" 包",this::history);line(links);
-        entry(links,BOOK,"我的学习列表",MODES[a.mode],this::openEnrolled);line(links);
+        entry(links,HISTORY,"抽卡记录",a.collection().packs+" 包",this::history);line(links);
+        if(a.book==0)entry(links,BOOK,"我的学习列表",MODES[a.mode],this::openEnrolled);
+        else entry(links,BOOK,"我的学习列表",a.state.books.get(a.book).name,books::showList);
+        line(links);
         entry(links,STACK,"我的词书","备考与自定义",books::shelf);line(links);
         Learning.Overview o=a.state.learning;
-        entry(links,TARGET,"每日目标",o.plan==null?o.target+" 词":ExamPlan.POOLS[o.pool()]+"备考",()->studyPages.goals(null));line(links);
-        entry(links,GRAPH,"学习统计","连续 "+a.state.learning.streak+" 天",reports::open);line(links);
+        if(a.book==0){
+            entry(links,TARGET,"每日目标",o.plan==null?o.target+" 词":ExamPlan.POOLS[o.pool()]+"备考",()->studyPages.goals(null));line(links);
+            entry(links,GRAPH,"学习统计","连续 "+o.streak+" 天",reports::open);
+        }else{
+            Books.Volume v=a.state.books.get(a.book);
+            entry(links,TARGET,"每日目标",v.target+" 词",books::showPlan);line(links);
+            entry(links,GRAPH,"学习统计",v.days+" 天",()->reports.open(v.id));
+        }
+        line(links);
+        startup(links);line(links);
         entry(links,CLOCK,"学习提醒",Reminders.status(a),()->reminder.open(null));line(links);
         entry(links,ARCHIVE,"数据备份与恢复","",backup::open);line(links);
         entry(links,CLOCK,"复习规则","",this::rules);u.add(body,links,MATCH,WRAP);
@@ -914,7 +984,7 @@ final class Screens {
             int basic=0;
             for(Card w:a.state.cards)if(w.level==4)basic++;
             String totals=String.format(Locale.CHINA,"四级 %,d 张，六级新增 %,d 张。",basic,a.state.cards.length-basic);
-            notice("拆词记 "+version,"在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。"+totals+"稀有度取决于词频、级别、拼写和学习价值。\n\n学习记录保存在本机。卸载、清除数据或换机前，请先到「数据备份与恢复」导出备份。");
+            notice("拆词记 "+version,"在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。"+totals+"稀有度取决于词频、级别、拼写和学习价值。\n\n五本内置词书分别收集卡片和解锁成就。自定义词书可用普通学习和测试。跟读录音只在练习期间临时保留。\n\n学习记录保存在本机。卸载、清除数据或换机前，请先到「数据备份与恢复」导出备份。");
         });
         line(about);entry(about,BOOK,"词库来源与开源许可","",()->credits(true));u.add(body,about,MATCH,WRAP);u.gap(body,20);
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
@@ -1022,24 +1092,24 @@ final class Screens {
     void history(){history(true);}
     private void history(boolean fromTap){
         ArrayList<Pack> records=new ArrayList<>();
-        int previous=a.tab;
-        a.update(db->records.addAll(db.history()),session->{
+        int previous=a.tab,volume=a.scope();
+        a.update(db->records.addAll(volume==0?db.history():Album.history(db.getReadableDatabase(),volume,false)),session->{
             LinearLayout root=u.col();
             u.add(root,a.bar("抽卡记录",true,u.chip(records.size()+" 包",AQUA,TEAL)),MATCH,66);
             if(records.isEmpty())u.add(root,u.placeholder(HISTORY,"还没有记录，去拆第一包吧"),MATCH,0,1);
             else u.add(root,list("history",records.size(),pos->{
                 Pack p=records.get(pos);
                 LinearLayout group=panel(WHITE);LinearLayout header=u.row();
-                u.add(header,u.fitStart((p.automatic?"自动补 "+p.count+" 词":p.count==5?"五连抽":"单抽")+" · "+POOLS[p.pool],9,15,INK,true),0,29,1);
+                u.add(header,u.fitStart((p.automatic?"自动补 "+p.count+" 词":p.count==5?"五连抽":"单抽")+" · "+(volume==0?POOLS[p.pool]:a.bookName()),9,15,INK,true),0,29,1);
                 u.add(header,u.txt(stamp.format(new Date(p.created)),12,SUB,false),WRAP,WRAP);
                 u.add(group,header,MATCH,29);u.gap(group,6);line(group);
                 for(int n=0;n<p.shown;n++){
-                    Card w=a.state.card(p.ids[n]);
+                    Card w=a.collectedWord(p.ids[n]);
                     LinearLayout line=u.row();
                     line.setTag("history/"+p.id+"/"+w.id);
                     u.add(line,u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]),WRAP,26);u.gap(line,10);
                     TextView name=u.txt(w.word,16,INK,true);name.setMaxLines(2);name.setEllipsize(TextUtils.TruncateAt.END);
-                    u.add(line,name,0,WRAP,1);u.add(line,u.txt(w.active?"CET-"+w.level:"已下架",12,SUB,false),WRAP,WRAP);
+                    u.add(line,name,0,WRAP,1);u.add(line,u.txt(w.active?(volume==0?"CET-"+w.level:a.bookName()):"已下架",12,SUB,false),WRAP,WRAP);
                     u.click(line,()->detail(w,()->history(false),"history",null,line));u.add(group,line,MATCH,44);
                 }
                 if(p.shown<p.count)u.add(group,u.txt("还有 "+(p.count-p.shown)+" 张待揭晓",13,TEAL,true),MATCH,32);
@@ -1053,12 +1123,12 @@ final class Screens {
         LinearLayout root=u.col();
         u.add(root,a.bar("本包一览",true,u.chip("5 / 5",AQUA,TEAL)),MATCH,67);
         int fresh=0;
-        for(int id:p.ids)if(a.state.copies[id]==1)fresh++;
+        for(int id:p.ids)if(a.collection().copies(id)==1)fresh++;
         u.add(root,u.mid("本次收集 "+fresh+" 张新卡",17,TEAL,true),MATCH,58);
         if(p.id!=0 && lastPack!=p)listPositions.remove("summary");
         View collected=list("summary",p.count,i->{
-            Card w=a.state.card(p.ids[i]);
-            return row(w,"CET-"+w.level+"  ·  "+(!w.active?"已下架":a.state.copies[w.id]==1?"新卡":"已获得"),
+            Card w=a.collectedWord(p.ids[i]);
+            return row(w,(a.scope()==0?"CET-"+w.level:a.bookName())+"  ·  "+(!w.active?"已下架":a.collection().copies(w.id)==1?"新卡":"已获得"),
                     source->detail(w,()->summary(p),"summary",p,source));
         });
         if(!u.wide())u.add(root,collected,MATCH,0,1);

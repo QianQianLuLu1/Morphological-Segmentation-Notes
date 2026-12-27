@@ -54,9 +54,9 @@ final class BackupPages {
         LinearLayout body=u.col(),intro=s.panel(INK),head=u.row();
         u.add(head,u.icon(ARCHIVE,MINT),24,24);u.gap(head,9);
         u.add(head,u.fitStart("学习数据",10,18,WHITE,true),0,31,1);u.add(intro,head,MATCH,31);u.gap(intro,10);
-        u.add(intro,u.fitStart("已收集 "+a.state.owned+" 张   ·   已学 "+a.state.learning.words.size()+" 词",9,18,WHITE,true),MATCH,33);
+        u.add(intro,u.fitStart(a.bookName()+"已收集 "+a.collection().owned()+" 张   ·   累计 "+a.collection().stars+" 颗星",9,18,WHITE,true),MATCH,33);
         u.gap(intro,6);
-        u.add(intro,u.txt("保留卡包、收藏、词书、自填释义、学习进度、打卡、备考计划、成就与卡面，以及小测、测试和错词记录。",14,0xffc9e9df,false),MATCH,WRAP);
+        u.add(intro,u.txt("保留卡包、收藏、词书、自填释义、学习进度、打卡、备考计划、成就、卡面、优先复习、挑战和闯关进度，以及测试和错词记录。跟读录音不会写入备份。",14,0xffc9e9df,false),MATCH,WRAP);
         u.add(body,intro,MATCH,WRAP);u.gap(body,16);
         LinearLayout send=s.panel(WHITE);
         u.add(send,u.txt("导出到文件",17,INK,true),MATCH,WRAP);u.gap(send,8);
@@ -117,14 +117,16 @@ final class BackupPages {
             transfer.incoming=Backup.inspect(db,transfer.source);
         });
     }
-    private void run(String label,Store.Action action){
+    private void run(String label,Store.Action action){run(label,action,false);}
+    private void run(String label,Store.Action action,boolean replacing){
         if(a.busy)return;
         a.busy=true;
         a.page(u.placeholder(ARCHIVE,label),()->{},false);s.route="backup";
         int session=u.haptics.session();
         a.app.update(action,state->{
             if(a.isFinishing()||a.isDestroyed())return;
-            a.state=state;a.busy=false;render();
+            if(replacing)u.haptics.resetReveals();
+            a.state=state;a.busy=false;a.ensureBook();render();
             if(u.haptics.current(session))u.pageFeedback(transfer.incoming==null?Cue.SUCCESS:Cue.SELECT);
         },error->{
             if(a.isFinishing()||a.isDestroyed())return;
@@ -148,13 +150,19 @@ final class BackupPages {
         String date=DATE.format(Instant.ofEpochMilli(r.created).atZone(ZoneId.systemDefault()));
         u.add(body,u.txt((transfer.undo?"本机副本":"备份时间")+"  "+date,15,TEAL,true),MATCH,WRAP);
         u.gap(body,12);compare(block,"数据","本机","恢复后");s.line(block);
-        compare(block,"卡包",""+l.packs,""+r.packs);compare(block,"收藏词卡",""+l.owned,""+r.owned);
+        compare(block,"四六级卡包",""+l.packs,""+r.packs);compare(block,"四六级收藏",""+l.owned,""+r.owned);
         compare(block,"已学词卡",""+l.learned(),""+r.learned());
         compare(block,"自评次数",""+l.reviews,""+r.reviews);compare(block,"测试答题",""+l.answers,""+r.answers);
         compare(block,"错词",""+l.mistakes,""+r.mistakes);compare(block,"达标天数",""+l.achievements,""+r.achievements);
         compare(block,"手动目标",""+l.target,""+r.target);
         compare(block,"备考计划",l.plan,r.plan);
         compare(block,"闪卡 / 金卡",l.flash+" / "+l.gold,r.flash+" / "+r.gold);
+        s.line(block);
+        for(int i=1;i<=4;i++)compare(block,WordIndex.NAMES[i]+"收藏",""+l.ownedByBook[i],""+r.ownedByBook[i]);
+        compare(block,"备考词书卡包",""+l.bookPacks,""+r.bookPacks);
+        compare(block,"备考闪卡 / 金卡",l.bookFlash+" / "+l.bookGold,r.bookFlash+" / "+r.bookGold);
+        compare(block,"优先复习",""+l.queued,""+r.queued);
+        compare(block,"累计星星",""+l.stars,""+r.stars);
         s.line(block);
         compare(block,"自定义词书",""+l.customBooks,""+r.customBooks);
         compare(block,"自定义词条",""+l.terms,""+r.terms);
@@ -164,7 +172,7 @@ final class BackupPages {
         u.add(body,block,MATCH,WRAP);u.gap(body,14);
         int add=r.extraCards(l),drop=l.extraCards(r),lost=l.extraLearned(r);
         if(add+drop+lost>0){
-            String change=add+drop>0?"收藏将新增 "+add+" 张，移除 "+drop+" 张。":"";
+            String change=add+drop>0?"四六级收藏将新增 "+add+" 张，移除 "+drop+" 张。":"";
             if(lost>0)change+="备份中没有本机 "+lost+" 张已学词卡的学习记录。";
             u.add(body,u.txt(change,14,drop+lost>0?0xff943909:TEAL,true),MATCH,WRAP);u.gap(body,10);
         }
@@ -179,6 +187,6 @@ final class BackupPages {
         run("正在保存本机副本并恢复…",db->{
             Backup.replace(db,transfer.source,transfer.incoming.digest);
             transfer.clear();transfer.message="已恢复学习数据";
-        });
+        },true);
     }
 }
