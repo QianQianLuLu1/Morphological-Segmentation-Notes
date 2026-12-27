@@ -9,6 +9,14 @@ import static com.chaiciji.app.Rules.Card;
 final class Lookup {
     private static final Pattern EXTRA=Pattern.compile("[\\p{M}\\s'’‐‑–-]+");
     static String normalize(String value){
+        // Most built-in keys are empty or already lowercase ASCII. Avoid a
+        // Unicode normalization and regex allocation for each at cold start.
+        boolean ready=true;
+        for(int i=0;i<value.length();i++){
+            char ch=value.charAt(i);
+            if(ch<'a' || ch>'z'){ready=false;break;}
+        }
+        if(ready)return value;
         return EXTRA.matcher(Normalizer.normalize(value,Normalizer.Form.NFKD).toLowerCase(Locale.ROOT)).replaceAll("");
     }
     static final class Key {

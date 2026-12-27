@@ -12,7 +12,6 @@ final class WordIndex {
     final List<Card> all;
     private final Map<Integer,Card> byId=new HashMap<>();
     private final Map<String,Card> spellings=new HashMap<>();
-    private final Map<Integer,String> labels=new HashMap<>();
     private final Map<Integer,Integer> membership=new HashMap<>();
     WordIndex(List<Card> cet,SQLiteDatabase db){
         for(int i=1;i<NAMES.length;i++)books.put(i,new ArrayList<>());
@@ -41,7 +40,6 @@ final class WordIndex {
                     if(card==null)continue;
                     books.get(book).add(card);
                     membership.merge(id,1<<book,(a,b)->a|b);
-                    labels.merge(id,NAMES[book],(a,b)->a+" · "+b);
                 }
             }
         }
@@ -60,5 +58,11 @@ final class WordIndex {
         return book>=1 && book<NAMES.length && (membership.getOrDefault(id,0)&(1<<book))!=0;
     }
     Card exact(String word){return spellings.get(Lookup.normalize(word));}
-    String label(Card card){return labels.getOrDefault(card.id,card.id<0?"自定义词书":"");}
+    String label(Card card){
+        if(card.id<0)return "自定义词书";
+        int mask=membership.getOrDefault(card.id,0);
+        StringJoiner names=new StringJoiner(" · ");
+        for(int i=1;i<NAMES.length;i++)if((mask & (1<<i))!=0)names.add(NAMES[i]);
+        return names.toString();
+    }
 }
