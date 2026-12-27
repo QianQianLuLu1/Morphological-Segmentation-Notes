@@ -30,6 +30,11 @@ V110_ASSETS = {
 }
 V120_ASSETS = V110_ASSETS.copy()
 V120_ASSETS["credits.txt"] = "e3d899b156ca363a61969c8e5935188eca9ef2504b542ecfdd4055ee0779ccd5"
+V130_ASSETS = {
+    "cet.sqlite": "d07f5137c142a887bbd304f0bc5985034d9a2ccba7d4743f40b913fef337c454",
+    "cet.sha256": "725d6f4f092681369ab45f65cd78e0651aaa988ea3b795dca2ad0c02928d82b5",
+    "credits.txt": "811492feafe93ff2f40838716479620fe01b9ef42ca963d6151640688e40f87c",
+}
 LEGAL_TEXTS = {
     "Creative Commons Legal Code\n\nCC0 1.0 Universal": "6d489af6292662d9e36d34ce49423784984a5f6e41d7b58f49b01264df59fa03",
     "Paternité - 2.0": "4d4b1942075e20c8d74ea44916a1b0edf065be02a206a2d232679297222fda8b",
@@ -84,18 +89,22 @@ def verify(apk, sdk, expected, debug=False):
     run("zipalign", "-c", "-P", "16", "4")
     permissions = run("aapt2", "dump", "permissions")
     used = set(re.findall(r"uses-permission(?:-sdk-\d+)?: name='([^']+)'", permissions))
-    require("android.permission.VIBRATE" in used, "Missing vibration permission")
-    require(used <= {"android.permission.VIBRATE", package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"},
-            "Unexpected permission: " + repr(used))
     badging = run("aapt2", "dump", "badging")
     for marker in ["package: name='" + package + "'", "minSdkVersion:'31'",
                    "targetSdkVersion:'35'", "launchable-activity: name='" + PACKAGE + ".MainActivity'"]:
         require(marker in badging, "Missing " + marker)
     require(("application-debuggable" in badging) == debug, "Debuggable flag does not match the requested build")
-    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0", "1.3.0"), 1)
+    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0", "1.3.0", "1.4.0"), 1)
                     if f"versionCode='{i}' versionName='{v}'" in badging), None)
     require(version, "Unexpected app version")
-    historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS, "1.1.0": V110_ASSETS, "1.2.0": V120_ASSETS}.get(version)
+    required = {"android.permission.VIBRATE"}
+    if version == "1.4.0":
+        required.update({"android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"})
+    require(required <= used, "Missing permission: " + repr(required - used))
+    allowed = required | {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
+    require(used <= allowed, "Unexpected permission: " + repr(used - allowed))
+    historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS, "1.1.0": V110_ASSETS,
+                  "1.2.0": V120_ASSETS, "1.3.0": V130_ASSETS}.get(version)
     with zipfile.ZipFile(apk) as z:
         require(len(set(z.namelist())) == len(z.namelist()), "Duplicate APK entry")
         require(z.testzip() is None, "APK ZIP CRC failure")
