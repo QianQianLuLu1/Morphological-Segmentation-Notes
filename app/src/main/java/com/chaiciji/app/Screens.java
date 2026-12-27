@@ -41,6 +41,7 @@ final class Screens {
     final LookupPages lookup;
     final Topics topics;
     final BookPages books;
+    final ReminderPage reminder;
     private WordSheet currentSheet;
     private Pack lastPack;
     private int detailsId;
@@ -62,6 +63,7 @@ final class Screens {
         route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;detailLocation=null;
     }
     void save(android.os.Bundle out){
+        reminder.save(out);
         books.save(out);topics.save(out);lookup.save(out);practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
         if(dailySession())out.putLong("sessionDay",a.state.learning.date);
         saveReading();
@@ -95,6 +97,7 @@ final class Screens {
         if(bundle.containsKey("sessionDay") && bundle.getLong("sessionDay")!=a.state.learning.date)return false;
         if(books.restore(bundle,route) || topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
         switch(route){
+            case "reminder":reminder.open(bundle.getBundle("reminderPicker"));break;
             case "medals":RewardPages.open(this);break;
             case "today":new ReviewSession(false,true).advance(false,bundle);break;
             case "todaySummary":practice.today();break;
@@ -137,6 +140,7 @@ final class Screens {
         exam=new ExamPages(this);
         practice=new PracticePages(this);backup=new BackupPages(this);
         books=new BookPages(this);
+        reminder=new ReminderPage(this);
     }
     private boolean dailySession(){
         return "today".equals(route) || "todaySummary".equals(route) || practice.inDailyQuiz();
@@ -863,6 +867,7 @@ final class Screens {
         Learning.Overview o=a.state.learning;
         entry(links,TARGET,"每日目标",o.plan==null?o.target+" 词":ExamPlan.POOLS[o.pool()]+"备考",()->studyPages.goals(null));line(links);
         entry(links,GRAPH,"学习统计","连续 "+a.state.learning.streak+" 天",reports::open);line(links);
+        entry(links,CLOCK,"学习提醒",Reminders.status(a),()->reminder.open(null));line(links);
         entry(links,ARCHIVE,"数据备份与恢复","",backup::open);line(links);
         entry(links,CLOCK,"复习规则","",this::rules);u.add(body,links,MATCH,WRAP);
         label(body,"高级材质");
@@ -912,9 +917,8 @@ final class Screens {
         a.page(view,null,true);
         resumeReading(scroll,"profileScroll");
     }
-    private void toggle(LinearLayout parent,String label,String key,boolean def) {
+    Switch preferenceSwitch(LinearLayout parent,String label,boolean checked){
         Switch sw=new Switch(a);sw.setText(label);sw.setTextSize(16);sw.setTypeface(BOLD);sw.setTextColor(INK);
-        if("touchLight".equals(key))u.pad(sw,15,0);
         android.graphics.drawable.GradientDrawable on=u.shape(TEAL,18),off=u.shape(0xffc9d4cf,18);
         on.setSize(u.dp(48),u.dp(29));off.setSize(u.dp(48),u.dp(29));
         android.graphics.drawable.StateListDrawable track=new android.graphics.drawable.StateListDrawable();
@@ -925,18 +929,22 @@ final class Screens {
         sw.setTrackTintList(null);sw.setThumbTintList(null);
         sw.setTrackDrawable(track);sw.setThumbDrawable(new android.graphics.drawable.InsetDrawable(thumb,u.dp(2.5f)));
         sw.setSplitTrack(false);sw.setSwitchMinWidth(u.dp(48));sw.setSwitchPadding(u.dp(8));sw.setShowText(false);
-        sw.setChecked(a.prefs.getBoolean(key,def));
+        sw.setChecked(checked);
         // Only one output for click, thumb drag and accessibility, even on vendor switches.
         sw.setHapticFeedbackEnabled(false);
         sw.setBackground(null);Motion.bind(u,sw,12,null);
+        sw.setMinimumHeight(u.dp(55));
+        return u.add(parent,sw,MATCH,WRAP);
+    }
+    private void toggle(LinearLayout parent,String label,String key,boolean def) {
+        Switch sw=preferenceSwitch(parent,label,a.prefs.getBoolean(key,def));
+        if("touchLight".equals(key))u.pad(sw,15,0);
         sw.setOnCheckedChangeListener((v,b)->{
             a.prefs.edit().putBoolean(key,b).apply();
             if("reduced".equals(key))a.motionPreferenceChanged();
             if(a.reduced()){Motion.reset(sw);sw.post(sw::jumpDrawablesToCurrentState);}
             if(sw.isAttachedToWindow())u.haptics.fire(b?Cue.ON:Cue.OFF);
         });
-        sw.setMinimumHeight(u.dp(55));
-        u.add(parent,sw,MATCH,WRAP);
     }
     private void credits(){credits(false);}
     private void credits(boolean fromTap){

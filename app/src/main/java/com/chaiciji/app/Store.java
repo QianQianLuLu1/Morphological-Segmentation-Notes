@@ -24,14 +24,38 @@ public final class Store extends Application {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private Local db;
+    private long dismissedDay=Long.MIN_VALUE;
 
     interface Action { void run(Local data) throws Exception; }
+    // Serialize the check with grading. A cold broadcast needs only the
+    // learning file, never the vocabulary, UI or the speech engine.
+    void remind(long day,Runnable finish){
+        worker.execute(()->{
+            try{
+                String sql="SELECT EXISTS(SELECT 1 FROM checkins WHERE day=?)";
+                String[] args={Long.toString(day)};
+                long checked;
+                if(db!=null)checked=android.database.DatabaseUtils.longForQuery(db.getReadableDatabase(),sql,args);
+                else try(SQLiteDatabase file=SQLiteDatabase.openDatabase(getDatabasePath("learning.db").getPath(),
+                        null,SQLiteDatabase.OPEN_READONLY)){
+                    checked=android.database.DatabaseUtils.longForQuery(file,sql,args);
+                }
+                Reminders.deliver(this,checked!=0,day);
+            }catch(SQLiteException e){
+                Log.w("Chaiciji","Cannot check today's progress, skipping reminder",e);
+            }finally{finish.run();}
+        });
+    }
     void update(Action action, Consumer<State> result, Consumer<Exception> failed) {
         worker.execute(()->{
             try {
                 if(db==null) db=new Local(this,readLibrary(this),"learning.db");
                 if(action!=null) action.run(db);
                 State s=db.state();
+                if(s.learning.achieved && dismissedDay!=s.learning.date && Reminders.enabled(this)){
+                    Reminders.dismiss(this);
+                    dismissedDay=s.learning.date;
+                }
                 ui.post(()->result.accept(s));
             } catch(Exception e) {
                 Log.e("Chaiciji","Database operation failed",e);

@@ -44,7 +44,7 @@ public final class MainActivity extends ComponentActivity {
     private final android.database.ContentObserver animationScale=new android.database.ContentObserver(main){
         @Override public void onChange(boolean selfChange){motionPreferenceChanged();}
     };
-    private boolean visible,stageActive;
+    private boolean visible,stageActive,openStudy;
     private final Runnable settleDisplay=()->{stageActive=false;highFps(false);};
     private void sealFrameRate(boolean pressed){
         main.removeCallbacks(settleDisplay);
@@ -88,6 +88,7 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
         app=(Store)getApplication();
+        openStudy=saved==null?Reminders.OPEN.equals(getIntent().getAction()):saved.getBoolean("openStudy");
         prefs=getSharedPreferences("preferences",MODE_PRIVATE);
         mode=prefs.getInt("mode",0);pool=prefs.getInt("pool",0);
         root=new FrameLayout(this);
@@ -135,6 +136,7 @@ public final class MainActivity extends ComponentActivity {
         pages.addView(loading,new FrameLayout.LayoutParams(MATCH,MATCH));
         Motion.enter(u,loading,0,5,170,110);
         update(null,ignored->{
+            if(openStudy)return;
             int previous=saved==null?0:saved.getInt("tab",0);
             int selection=saved==null?-1:saved.getInt("selected",-1);
             if(state.active!=null && (saved==null || previous==0 && selection<0 && !saved.containsKey("route"))) {
@@ -147,8 +149,21 @@ public final class MainActivity extends ComponentActivity {
             else pageMotion.restoreDetail(saved);
         });
     }
+    @Override protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        if(!Reminders.OPEN.equals(intent.getAction()))return;
+        openStudy=true;
+        if(!busy && state!=null)showStudy();
+    }
+    private void showStudy(){
+        openStudy=false;
+        finishMotion();
+        if(u.modal!=null && u.modal.isShowing())u.modal.dismiss();
+        selectTab(1);
+    }
     @Override protected void onSaveInstanceState(Bundle out){
         out.putInt("tab",tab);
+        out.putBoolean("openStudy",openStudy);
         if(currentSeal!=null && !busy){
             out.putInt("selected",selectedPack);
             out.putFloat("front",currentSeal.tearProgress());
@@ -164,6 +179,8 @@ public final class MainActivity extends ComponentActivity {
     }
     @Override protected void onResume(){
         super.onResume();visible=true;u.haptics.resume();u.speech.resume();
+        if(Reminders.enabled(this) && Reminders.scheduled(this)!=Reminders.allowed(this))Reminders.schedule(this);
+        screens.reminder.refresh();
         getContentResolver().registerContentObserver(Settings.Global.getUriFor(
                 Settings.Global.ANIMATOR_DURATION_SCALE),false,animationScale);
         motionPreferenceChanged();tick.run();
@@ -213,6 +230,7 @@ public final class MainActivity extends ComponentActivity {
             if(isDestroyed()||isFinishing())return;
             State before=state;
             busy=false;state=s;done.accept(session);
+            if(openStudy && !busy)showStudy();
             if(before!=null && userAction && visible){
                 Rewards previous=before.rewards,now=s.rewards;
                 int medals=now.badges()-previous.badges();
