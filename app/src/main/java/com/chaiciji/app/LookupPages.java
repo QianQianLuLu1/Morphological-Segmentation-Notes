@@ -20,14 +20,21 @@ final class LookupPages {
         query="";s.resetPosition("lookupRows");open();u.pageFeedback(HapticPolicy.Cue.SELECT);
     });}
     void save(Bundle b){
-        if("lookup".equals(s.route) || "lookupDetail".equals(s.route)){
+        if("lookup".equals(s.route) || "lookupDetail".equals(s.route) || "bookName".equals(s.route)){
             b.putString("lookupQuery",query);b.putInt("lookupWord",selected);
         }
     }
+    void restoreContext(Bundle b){
+        query=b.getString("lookupQuery","");selected=b.getInt("lookupWord");
+    }
+    void returnToWord(int id){
+        Card card=a.state.word(id);
+        if(card!=null)preview(card,false);else open();
+    }
     boolean restore(Bundle b,String route){
         if(!route.equals("lookup") && !route.equals("lookupDetail"))return false;
-        query=b.getString("lookupQuery","");selected=b.getInt("lookupWord");
-        Card card=a.state.dictionary.card(selected);
+        restoreContext(b);
+        Card card=a.state.word(selected);
         if(route.equals("lookupDetail") && card!=null)preview(card,false);
         else open();
         return true;
@@ -62,7 +69,15 @@ final class LookupPages {
                 results.addView(u.scroll(samples));
                 return;
             }
-            List<Card> hits=Lookup.find(a.state.dictionary.all,query);
+            List<Card> source=a.state.dictionary.all;
+            if(!a.state.books.terms.isEmpty()){
+                source=new ArrayList<>(source);
+                for(Card c:a.state.books.terms.values()){
+                    Card original=a.state.dictionary.exact(c.word);
+                    if(original==null || !original.meaning.equals(c.meaning))source.add(c);
+                }
+            }
+            List<Card> hits=Lookup.find(source,query);
             label.setText(hits.isEmpty()?"没有匹配的单词，试试更短的拼写或中文释义。":"找到 "+hits.size()+" 条结果");
             if(!hits.isEmpty())results.addView(s.list("lookupRows",hits.size(),i->
                     result(hits.get(i),()->{u.dismissKeyboard(input);preview(hits.get(i),true);})));
@@ -98,7 +113,9 @@ final class LookupPages {
         u.add(view,a.bar("词典详情",true,u.chip(status,AQUA,TEAL)),MATCH,59);
         LinearLayout box=u.col();u.pad(box,17,8);
         WordSheet face=new WordSheet(u,card,0,true,null);
-        u.add(box,face,MATCH,MATCH);u.add(view,box,MATCH,0,1);
+        u.add(box,face,MATCH,0,1);u.gap(box,10);
+        u.add(box,u.button("加入单词本",MINT,INK,()->s.books.notebooks.offer(card)),MATCH,49);
+        u.add(view,box,MATCH,0,1);
         a.page(view,this::open,false);s.route="lookupDetail";face.present(fresh);
     }
 }

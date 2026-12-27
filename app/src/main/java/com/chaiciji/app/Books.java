@@ -61,6 +61,7 @@ final class Books {
         final Map<Integer,Progress> learned=new LinkedHashMap<>();
         final Set<Integer> mistakes=new LinkedHashSet<>();
         final Map<Integer,Card> user=new HashMap<>();
+        final Map<Integer,String> overrides=new HashMap<>();
         final ExamPlan plan;
         final long date;
         int required,fresh,repeated,answered,right,mastered,days;
@@ -103,6 +104,7 @@ final class Books {
                 Volume v=shelf.get(c.getInt(1));
                 Card card=customCard(-c.getInt(0),c.getString(2),c.getString(3),index.card(c.getInt(4)));
                 v.words.add(card);v.user.put(card.id,card);shelf.terms.put(card.id,card);
+                v.overrides.put(card.id,c.getString(3));
             }
         }
         try(Cursor c=db.rawQuery("SELECT book,card,reviews,streak,coalesce(early,due),wrong FROM book_progress ORDER BY 5,card",null)){

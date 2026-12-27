@@ -53,13 +53,17 @@ final class ReportPages {
         u.add(body,u.segment(Quiz.SCOPES,scope+1,i->{if(!a.busy){scope=i-1;load(false);}}),MATCH,46);u.gap(body,14);
         LinearLayout hero=s.panel(INK),head=u.row();
         u.add(head,u.icon(SPARK,SUN),21,21);u.gap(head,6);
-        u.add(head,u.fitStart("今日学习",9,17,WHITE,true),0,MATCH,1);
+        u.add(head,u.fitStart("今日四六级",9,17,WHITE,true),0,MATCH,1);
         u.add(head,u.chip("连续 "+r.current+" 天",MINT,INK),103,27);
         u.add(hero,head,MATCH,29);u.gap(hero,13);
         LinearLayout counts=u.row();
         metric(counts,""+today.fresh,"新词",true);metric(counts,""+today.repeats,"复习次数",true);
         metric(counts,today.right+" / "+today.answered,"测试答对",true);
-        u.add(hero,counts,MATCH,56);u.add(body,hero,MATCH,WRAP);
+        u.add(hero,counts,MATCH,56);
+        if(scope<0 && today.bookNew+today.bookReview+today.bookQuestions>0){
+            u.gap(hero,11);u.add(hero,u.txt(otherBooks(today),14,MINT,true),MATCH,WRAP);
+        }
+        u.add(body,hero,MATCH,WRAP);
         u.gap(body,14);
         LinearLayout summary=s.panel(WHITE),totals=u.row();
         metric(totals,""+r.learned,"累计已学",false);metric(totals,""+r.repeats,"累计复习",false);
@@ -94,11 +98,15 @@ final class ReportPages {
         s.entry(marks,HISTORY,"历史成绩",r.rounds.size()+" 轮",this::history);
         u.add(body,marks,MATCH,WRAP);
         s.subpage("report","学习统计",body,u.tool(INFO,"统计规则",()->s.notice("统计规则",
-                "有正式自评的日期计为学习日。完成新词目标并清空当时的到期任务后记录达标。升级前的自评也会计入学习天数。\n\n全部模式按卡号合并新词，单个模式按该模式首次自评计算。复习只计后续自评。连续两次「记住了」视为已掌握，掌握率按已学词计算。待学习仅含已加入列表的在架词。\n\n测试单独统计，全部范围的答题按该卡最近自评的模式归属。中途离开保留已提交的成绩。")),()->a.selectTab(a.tab));
+                "「全部」中的学习天数和打卡日历跨词书合并，任意一本完成当日任务即可打卡。四六级词量和测验独立统计。其他词书的累计成绩可到「我的词书」内查看。\n\n全部模式按卡号合并新词，单个模式按该模式首次自评计算。复习只计后续自评。连续两次「记住了」视为已掌握，掌握率按已学词计算。待学习仅含已加入列表的在架词。\n\n测试单独统计，全部范围的答题按该卡最近自评的模式归属。中途离开保留已提交的成绩。")),()->a.selectTab(a.tab));
     }
     private String caption(long date){
         Statistics.Day d=report.days.getOrDefault(date,new Statistics.Day());
-        return DATE.format(LocalDate.ofEpochDay(date))+"   新词 "+d.fresh+"   复习 "+d.repeats+"   测试 "+d.right+"/"+d.answered;
+        String extra=d.bookNew+d.bookReview+d.bookQuestions>0?"\n"+otherBooks(d):"";
+        return DATE.format(LocalDate.ofEpochDay(date))+"   新词 "+d.fresh+"   复习 "+d.repeats+"   测试 "+d.right+"/"+d.answered+extra;
+    }
+    private String otherBooks(Statistics.Day d){
+        return "其他词书 · 新词 "+d.bookNew+"  复习 "+d.bookReview+"  测试 "+d.bookRight+"/"+d.bookQuestions;
     }
     private void bars(LinearLayout box){
         box.removeAllViews();

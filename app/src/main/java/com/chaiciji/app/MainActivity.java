@@ -410,7 +410,7 @@ public final class MainActivity extends ComponentActivity {
     private int poolAccent(){return pool==1?BLUE:pool==2?LILAC:MINT;}
     private String progressLabel(){
         Learning.Overview o=state.learning;
-        String task=o.achieved?"今日已达标":o.reviewing()?"考前复习中":o.required==0?"新词已学完":"今日新词 "+o.fresh+" / "+o.required;
+        String task=o.achieved?"今日已打卡":o.reviewing()?"考前复习中":o.required==0?"新词已学完":"今日新词 "+o.fresh+" / "+o.required;
         return "已收集 "+state.owned+" / "+state.cards.length+"    ·    "+task;
     }
     private void sealed(int selected){

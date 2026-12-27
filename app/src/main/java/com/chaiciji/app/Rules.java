@@ -113,6 +113,7 @@ final class Rules {
             if(meaning.startsWith("情态"))return "情态动词";
             if(meaning.startsWith("vt.vi."))return "vt.vi.";
             int end=meaning.indexOf('.');
+            if(level==0 && (end<1 || end>8 || !meaning.substring(0,end).matches("[a-z]+")))return "";
             return end<0?"":meaning.substring(0,end+1);
         }
         String intermediateHint(){

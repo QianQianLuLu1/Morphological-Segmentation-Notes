@@ -83,7 +83,8 @@ public class BooksTest {
         State s=store.state();
         assertEquals(0,s.owned);assertEquals(0,s.draws);assertTrue(s.learning.words.isEmpty());
         assertEquals(0,s.rewards.tier(2778));
-        assertTrue(Statistics.read(db,-1,day).days.get(day).achieved);
+        Statistics.Day result=Statistics.read(db,-1,day).days.get(day);
+        assertTrue(result.achieved);assertEquals(2,result.bookNew);assertEquals(0,result.fresh);
         assertThrows(IllegalArgumentException.class,()->Books.grade(store,3,2778,0,2,now));
         assertEquals(0,longForQuery(db,"SELECT count(*) FROM progress",null));
     }

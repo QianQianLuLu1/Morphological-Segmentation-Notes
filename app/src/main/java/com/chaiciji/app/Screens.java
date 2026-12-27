@@ -40,6 +40,7 @@ final class Screens {
     final BackupPages backup;
     final LookupPages lookup;
     final Topics topics;
+    final BookPages books;
     private WordSheet currentSheet;
     private Pack lastPack;
     private int detailsId;
@@ -61,7 +62,7 @@ final class Screens {
         route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;detailLocation=null;
     }
     void save(android.os.Bundle out){
-        topics.save(out);lookup.save(out);practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
+        books.save(out);topics.save(out);lookup.save(out);practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
         if(dailySession())out.putLong("sessionDay",a.state.learning.date);
         saveReading();
         saveListPosition();out.putBundle("listPositions",listPositions);
@@ -92,7 +93,7 @@ final class Screens {
         studyPages.restore(bundle);
         // A restored Activity is not a request to open new packs for a different day.
         if(bundle.containsKey("sessionDay") && bundle.getLong("sessionDay")!=a.state.learning.date)return false;
-        if(topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
+        if(books.restore(bundle,route) || topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
         switch(route){
             case "medals":RewardPages.open(this);break;
             case "today":new ReviewSession(false,true).advance(false,bundle);break;
@@ -135,14 +136,16 @@ final class Screens {
         studyPages=new StudyPages(this);reports=new ReportPages(this);
         exam=new ExamPages(this);
         practice=new PracticePages(this);backup=new BackupPages(this);
+        books=new BookPages(this);
     }
     private boolean dailySession(){
         return "today".equals(route) || "todaySummary".equals(route) || practice.inDailyQuiz();
     }
-    boolean dated(){return "goals".equals(route) || "report".equals(route) || "exam".equals(route) || dailySession();}
-    void tick(){if("goals".equals(route))studyPages.refreshGoals();}
+    boolean dated(){return books.dated() || "goals".equals(route) || "report".equals(route) || "exam".equals(route) || dailySession();}
+    void tick(){books.tick();if("goals".equals(route))studyPages.refreshGoals();}
     void newDay(){
-        if(dailySession()){
+        if(books.dated())books.newDay();
+        else if(dailySession()){
             if(practice.inDailyQuiz())practice.leave();else study();
         }
         else if("report".equals(route))reports.reload();
@@ -196,6 +199,8 @@ final class Screens {
         boolean shortPage=!u.wide() && room<u.dp(825);
         boolean compact=!u.wide() && room<u.dp(705);
         LinearLayout toolbar=u.row();
+        u.add(toolbar,u.button("我的词书",AQUA,TEAL,books::shelf),94,42);
+        u.gap(toolbar,6);
         u.add(toolbar,lookup.button(),42,42);
         u.add(toolbar,u.tool(INFO,"复习规则",this::rules),42,42);
         u.add(view,a.bar("学习",false,toolbar),MATCH,shortPage?60:68);
@@ -240,6 +245,9 @@ final class Screens {
         upcoming=u.fitStart("",8,13,SUB,false);u.add(body,upcoming,MATCH,25);
         u.gap(body,compact?6:13);
         studyPages.shortcuts(body);
+        int recent=a.prefs.getInt("recentBook",0);
+        Books.Volume last=a.state.books.get(recent);
+        if(last!=null){line(stats);entry(stats,BOOK,"继续学「"+last.name+"」","",()->books.open(recent));}
         line(stats);entry(stats,BOOK,"词根词缀专题","拆词记忆",topics::open);
         u.add(body,stats,MATCH,WRAP);
         a.page(view,null,true);
@@ -851,6 +859,7 @@ final class Screens {
         });line(links);
         entry(links,HISTORY,"抽卡记录",a.state.packCount+" 包",this::history);line(links);
         entry(links,BOOK,"我的学习列表",MODES[a.mode],this::openEnrolled);line(links);
+        entry(links,STACK,"我的词书","备考与自定义",books::shelf);line(links);
         Learning.Overview o=a.state.learning;
         entry(links,TARGET,"每日目标",o.plan==null?o.target+" 词":ExamPlan.POOLS[o.pool()]+"备考",()->studyPages.goals(null));line(links);
         entry(links,GRAPH,"学习统计","连续 "+a.state.learning.streak+" 天",reports::open);line(links);

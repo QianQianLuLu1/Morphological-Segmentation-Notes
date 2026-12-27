@@ -19,6 +19,8 @@ import static com.chaiciji.app.Rules.*;
 /** The worker serializes changes and publishes read-only snapshots to the UI. */
 public final class Store extends Application {
     final BackupPages.Transfer transfer=new BackupPages.Transfer();
+    volatile BookImport pendingTerms;
+    int importBook;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private Local db;
@@ -105,6 +107,7 @@ public final class Store extends Application {
             for (Card c:cards) totals[c.tier]++;
         }
         Card card(int id) { return byId[id]; }
+        Card word(int id){return id<0?books.terms.get(id):dictionary.card(id);}
         int[] counts(int mode,long now) {
             int[] result=new int[3];
             for(Progress p:modes.get(mode).values()){

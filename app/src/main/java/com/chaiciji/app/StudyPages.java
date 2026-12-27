@@ -35,14 +35,14 @@ final class StudyPages {
         u.add(top,u.icon(o.achieved?CHECK:TARGET,MINT),22,22);u.gap(top,7);
         u.add(top,u.fitStart("每日目标",10,17,WHITE,true),0,MATCH,1);
         String streak="连续 "+o.streak+" 天";
-        u.add(top,u.fit((o.achieved?"已达标  ·  ":"")+streak,9,13,MINT,true),0,MATCH,1.3f);
+        u.add(top,u.fit((o.achieved?"已打卡  ·  ":"")+streak,9,13,MINT,true),0,MATCH,1.3f);
         u.add(top,u.icon(RIGHT,MINT),16,16);u.add(header,top,MATCH,26);
         if(o.plan!=null)u.add(header,u.fitStart(ExamPlan.POOLS[o.pool()]+"  ·  "+
                 (o.date==o.plan.exam?"今天考试":"距考试 "+(o.plan.exam-o.date)+" 天")+
                 (o.reviewing()?"":"  ·  剩余 "+o.remaining+" 词"),9,14,SUN,true),MATCH,26);
         u.gap(header,compact?5:10);
         u.add(header,u.track(o.fresh,o.required,MINT,0x44ffffff),MATCH,7);u.gap(header,5);
-        u.add(caption,u.fitStart(o.goalLabel(),8,14,WHITE,true),0,MATCH,1.2f);
+        u.add(caption,u.fitStart((o.plan==null?"四六级 · ":"")+o.goalLabel(),8,14,WHITE,true),0,MATCH,1.2f);
         due=u.fit("",8,13,0xffc9e9df,false);due.setGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
         u.add(caption,due,0,MATCH,1.2f);u.add(header,caption,MATCH,22);
         u.click(header,13,()->goals(null));u.add(block,header,MATCH,WRAP);
@@ -143,7 +143,7 @@ final class StudyPages {
         }
         u.add(body,queue,MATCH,WRAP);refreshGoals();
         u.gap(body,13);
-        u.add(body,u.txt("复习量随到期任务变化，各模式独立完成。新词达到目标并清空当前到期任务后自动打卡。之后有词到期，仍会保留当天的达标记录。",14,SUB,false),MATCH,WRAP);
+        u.add(body,u.txt("这里设置四六级学习目标。学满新词并清空当前到期任务后自动打卡。其他词书单独安排任务，任意一本达标即可打卡，每天只记一次。",14,SUB,false),MATCH,WRAP);
         BitSet available=new BitSet();
         for(Card c:a.state.cards)if(a.state.copies[c.id]>0 && !o.words.containsKey(c.id) &&
                 matches(c,o.pool(),0,0,a.state.copies[c.id]))available.set(c.id);

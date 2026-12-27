@@ -56,7 +56,7 @@ final class BackupPages {
         u.add(head,u.fitStart("学习数据",10,18,WHITE,true),0,31,1);u.add(intro,head,MATCH,31);u.gap(intro,10);
         u.add(intro,u.fitStart("已收集 "+a.state.owned+" 张   ·   已学 "+a.state.learning.words.size()+" 词",9,18,WHITE,true),MATCH,33);
         u.gap(intro,6);
-        u.add(intro,u.txt("保留卡包、收藏、学习进度、打卡、备考计划、成就与卡面，以及小测、测试和错词记录。",14,0xffc9e9df,false),MATCH,WRAP);
+        u.add(intro,u.txt("保留卡包、收藏、词书、自填释义、学习进度、打卡、备考计划、成就与卡面，以及小测、测试和错词记录。",14,0xffc9e9df,false),MATCH,WRAP);
         u.add(body,intro,MATCH,WRAP);u.gap(body,16);
         LinearLayout send=s.panel(WHITE);
         u.add(send,u.txt("导出到文件",17,INK,true),MATCH,WRAP);u.gap(send,8);

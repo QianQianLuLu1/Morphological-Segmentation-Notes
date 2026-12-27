@@ -168,7 +168,7 @@ final class WordSheet extends LinearLayout {
         } else {
             LinearLayout clue=u.col();u.gap(clue,9);
             u.add(clue,u.mid(hint?"词性提示   "+w.partOfSpeech():"先试着用中文解释这个词",16,INK,true),MATCH,WRAP);
-            if(!hint){
+            if(!hint && (!w.partOfSpeech().isEmpty() || !w.readings.isEmpty())){
                 u.gap(clue,14);
                 u.add(clue,u.button("给我提示",SOFT[w.tier],INK,()->{
                     if(showHint())u.haptics.fire(this,HapticPolicy.Cue.SELECT);

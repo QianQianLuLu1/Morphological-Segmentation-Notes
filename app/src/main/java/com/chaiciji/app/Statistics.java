@@ -9,6 +9,7 @@ import static android.database.DatabaseUtils.longForQuery;
 final class Statistics {
     static final class Day {
         int fresh,repeats,answered,right;
+        int bookNew,bookReview,bookQuestions,bookRight;
         boolean studied,achieved;
     }
     static final class Result {
@@ -50,6 +51,18 @@ final class Statistics {
             while(c.moveToNext()){
                 Day d=s.day(c.getLong(0));
                 d.studied=true;d.achieved=c.getInt(1)!=0;
+            }
+        }
+        if(all){
+            try(Cursor c=db.rawQuery("SELECT day,SUM(first),SUM(1-first) FROM book_reviews GROUP BY day",null)){
+                while(c.moveToNext()){
+                    Day d=s.day(c.getLong(0));d.bookNew=c.getInt(1);d.bookReview=c.getInt(2);
+                }
+            }
+            try(Cursor c=db.rawQuery("SELECT day,COUNT(*),SUM(correct) FROM book_answers GROUP BY day",null)){
+                while(c.moveToNext()){
+                    Day d=s.day(c.getLong(0));d.bookQuestions=c.getInt(1);d.bookRight=c.getInt(2);
+                }
             }
         }
         long prior=Long.MIN_VALUE;
