@@ -39,6 +39,7 @@ public final class MainActivity extends ComponentActivity {
     private Runnable pendingFlip;
     private ValueAnimator motion;
     private Screens screens;
+    private TextView homeTip;
     private final Handler main=new Handler(Looper.getMainLooper());
     private final android.database.ContentObserver animationScale=new android.database.ContentObserver(main){
         @Override public void onChange(boolean selfChange){motionPreferenceChanged();}
@@ -72,7 +73,15 @@ public final class MainActivity extends ComponentActivity {
     private final Runnable tick=new Runnable(){
         @Override public void run(){
             if(!visible)return;
-            if(state!=null && tab==1 && backAction==null && !busy) screens.refreshCounts();
+            if(state!=null && !busy && !animating){
+                if(state.learning.date!=Learning.day(System.currentTimeMillis()) && (backAction==null || screens.dated())){
+                    update(null,ignored->{
+                        if(homeTip!=null)homeTip.setText(progressLabel());
+                        screens.newDay();
+                    });
+                }else if(tab==1 && backAction==null)screens.refreshCounts();
+                else screens.tick();
+            }
             main.postDelayed(this,15000);
         }
     };
@@ -88,7 +97,7 @@ public final class MainActivity extends ComponentActivity {
         FrameLayout window=new FrameLayout(this);
         window.setBackgroundColor(PAPER);
         root.setOnApplyWindowInsetsListener((v,insets)->{
-            android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+            android.graphics.Insets s=insets.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.ime());
             v.setPadding(s.left,s.top,s.right,s.bottom);return insets;
         });
         setContentView(window);
@@ -208,6 +217,8 @@ public final class MainActivity extends ComponentActivity {
             busy=false;returning=false;pageMotion.cancelBack();
             String reason=e instanceof Store.CatalogException?
                     "词库与已有卡号不匹配，更新已撤销。学习记录已保留，请使用兼容的词库版本重试。":
+                    e instanceof Learning.HistoryException?
+                    "旧版学习记录中存在无效的评分或复习安排，升级已撤销。原记录已保留，请勿卸载或清除数据。":
                     "请检查设备的可用空间，再试一次。已有学习记录会保留。";
             new Popups(u,"本地读写未完成",userAction && u.haptics.current(session)?Cue.WARNING:null).message(
                     reason,
@@ -281,6 +292,7 @@ public final class MainActivity extends ComponentActivity {
     void page(View body,Runnable back,boolean tabs){page(body,back,tabs,null,null);}
     void page(View body,Runnable back,boolean tabs,View origin,View sheet){
         u.speech.stop();
+        homeTip=null;
         main.removeCallbacks(settleDisplay);
         boolean flip="flip".equals(body.getTag()),pack="pack".equals(body.getTag());
         stageActive=(pack||flip)&&!reduced();
@@ -327,9 +339,8 @@ public final class MainActivity extends ComponentActivity {
             back();
             if(accepted)u.pageFeedback(Cue.SELECT);
         }),42,42);u.gap(line,u.narrowSide()?6:12);}
-        TextView text=u.txt(title,child?21:27,INK,true);
-        text.setMaxLines(1);text.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        text.setAutoSizeTextTypeUniformWithConfiguration(13,child?21:27,1,android.util.TypedValue.COMPLEX_UNIT_SP);
+        TextView text=u.fitStart(title,13,child?21:27,INK,true);
+        text.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if(tool!=null)text.setPadding(0,0,u.dp(8),0);
         u.add(line,text,0,MATCH,1);
         if(tool!=null)line.addView(tool,new LinearLayout.LayoutParams(WRAP, u.dp(42)));
@@ -389,6 +400,11 @@ public final class MainActivity extends ComponentActivity {
         return raised;
     }
     private int poolAccent(){return pool==1?BLUE:pool==2?LILAC:MINT;}
+    private String progressLabel(){
+        Learning.Overview o=state.learning;
+        String task=o.achieved?"今日已达标":o.required==0?"新词已学完":"今日新词 "+o.fresh+" / "+o.required;
+        return "已收集 "+state.owned+" / "+state.cards.length+"    ·    "+task;
+    }
     private void sealed(int selected){
         if(state.active!=null && selected>0){resumeCard();return;}
         tab=0;
@@ -421,7 +437,7 @@ public final class MainActivity extends ComponentActivity {
         } else {
             u.add(body,bar(count==1?"单抽":"五连抽",true,u.chip(POOLS[pool]+" · "+MODES[mode],AQUA,TEAL)),MATCH,66);
         }
-        TextView tip=u.mid("",14,SUB,true);
+        TextView tip=u.fit("",8,14,SUB,true);
         FrameLayout frame=new FrameLayout(this);
         PackStage hero=new PackStage(this,pending?state.active.pool:pool,count,reduced(),new PackStage.Listener(){
             @Override public void notch(){
@@ -448,8 +464,8 @@ public final class MainActivity extends ComponentActivity {
         if(wide)u.gap(body,home?16:22);
         else u.add(body,frame,MATCH,0,1);
         if(home){
-            String amount="已收集  "+state.owned+" / "+state.cards.length;
-            tip.setText(pending?"上次拆卡尚未完成":amount);
+            tip.setText(pending?"上次拆卡尚未完成":progressLabel());
+            if(!pending)u.click(tip,12,()->openTab(1));
             u.add(body,tip,MATCH,31);u.gap(body,12);
             LinearLayout controls=u.row();u.pad(controls,u.narrowSide()?12:22,0);
             if(pending)u.add(controls,drawButton("继续拆卡  "+state.active.shown+" / "+state.active.count,STACK,MINT,this::resumeCard),MATCH,62);
@@ -480,6 +496,7 @@ public final class MainActivity extends ComponentActivity {
         }
         layout.setTag("pack");
         page(layout,home?null:()->selectTab(0),home);
+        if(home && !pending)homeTip=tip;
         selectedPack=selected;currentSeal=hero;
         sealFrameRate(false);
     }

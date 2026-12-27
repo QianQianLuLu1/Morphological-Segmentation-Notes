@@ -1,6 +1,54 @@
 # 验收与测试记录
 
-## 验收状态
+## 1.2.0 学习升级调试版
+
+2026 年 12 月 27 日构建，版本号 4，包名 `com.chaiciji.app.debug`。交付目录为 `release/学习升级/`。[图文指南](GUIDE.md)中的学习记录为模拟器样本。没有在实体手机上操作个人数据，也没有生成新的签名正式版。
+
+| 检查项 | 结果 |
+| --- | --- |
+| 调试 APK | 151,668,788 字节，SHA-256 为 `52ad853f299c9c2ca472cbdb0e28df82d0a2a12e6a93d080e95880cf0c2ce0bb` |
+| 调试签名 | 与 1.1.0 一致，证书 SHA-256 为 `cea86d148a8078a52a5ca584188f3b95ec7932990ace6114a22003cc183f2446` |
+| 完整离线构建 | 执行 73 个 Gradle 任务，21 项 JVM 测试通过，Android Lint 未发现问题。保留项目路径检查设置和 Gradle 弃用提示 |
+| 词库与离线发音 | 9 项 Python 测试通过。5,377 张词卡、5,515 种读法、11,030 组英美读音。词库 SHA-256 与 1.1.0 相同 |
+| APK 校验 | 新旧两版签名、版本、依赖资产和对齐检查通过。系统权限只有震动，另有 AndroidX 的同签名内部权限 |
+
+### 离线升级与完整回归
+
+两台专用 x86_64 模拟器均开启飞行模式，检查时无默认网络。安装同签名的 1.1.0 调试版，完成一包五连抽与 5 次自评，第二包揭到第 2 张。直接覆盖安装 1.2.0 后，两台设备的 `base.apk` 摘要都与交付包一致。最终运行均为 0 失败、0 跳过。
+
+| 设备 | 第二包原顺序 | 恢复到的主词 | 完整设备测试 |
+| --- | --- | --- | --- |
+| Android 12 · API 31 · 720 × 1520 | 2083、4505、5257、2690、4555 | spring | 78 / 78，142.372 秒 |
+| Android 15 · API 35 · 810 × 1800 | 1959、1602、3494、0947、1940 | dump | 78 / 78，151.866 秒 |
+
+两台设备在升级前和升级后首次冷启动时，卡包、抽卡、收藏、学习进度、评分五张表逐行一致，分别有 2、10、7、7、5 条记录。学习库版本从 2 升为 3，旧评分对应的 5 条学习日记录已补齐。再次冷启动后收完卡包，收藏和学习进度各增至 10 条。原卡序、评分及到期时间保持不变。每个阶段均通过数据库完整性与外键检查。
+
+两台设备另各通过 5 项小屏大字号检查和 1 项横屏听写检查。小屏测试采用 640 × 1280、320 dpi、200% 字号。横屏测试检查输入草稿、提交、旋转、已答题反馈和错词专项入口。上述用例属于额外复测，未重复计入 78 项。
+
+### 功能验证
+
+- [每日学习与测试](../app/src/androidTest/java/com/chaiciji/app/LearningTest.java)覆盖跨模式重复收录、评分防重、到期阻止打卡、当天再次到期、跨日、词库末尾调整目标、手动移出后重新收录、连续答对自动移出。测试前后的复习到期时间、评分数和自评连续次数保持一致。
+- [八天学习样本](../app/src/androidTest/java/com/chaiciji/app/StudyHistoryTest.java)使用独立数据库，包含 90 张收藏、84 张已学、6 张待学、5 个达标日、10 次答题和 3 张错词。按模式核对统计，切换天数范围、查看单日和历史成绩。样本只用于验证和截图。
+- [出题](../app/src/test/java/com/chaiciji/app/QuizTest.java)验证同拼写去重、常见拼写变体、同音提示、中文限定词和选项词义重合。扫描在架词库的每个题干并校验主词拼写。实操一轮 5 道选词，答对 2 道，结果页显示 40%，可重练 3 道错题。
+- [学习页面](../app/src/androidTest/java/com/chaiciji/app/StudyFlowTest.java)验证旋转后保留目标草稿、测试题目、已提交结果及图表范围。横屏改用左右两栏，检查提交按钮完整可见。额外检查 640 × 1280、320 dpi、200% 字号，修复快捷目标单位及统计标签截断。
+- [备份](../app/src/androidTest/java/com/chaiciji/app/BackupTest.java)验证预览不写入、同数量不同卡号、备份内容被修改、截短、数据关联错误、插入中断回滚、重新打开应用后仍能撤销。用 Android 15 系统文件选择器导出并导入 `.ccj`，在预览中旋转屏幕，再两次确认替换。样本从 93 张收藏、87 张已学变为 37 张收藏、15 张已学，撤销后回到 93 张收藏、87 张已学。备份文件未加密。
+- [迁移](../app/src/androidTest/java/com/chaiciji/app/MigrationTest.java)检查旧版本 1、2 迁移到版本 3、无效评分与未知卡号回滚、重试、上下架及顺序变化。Android 12 首轮测试发现达标时的成功反馈和原先只预期普通评分的用例冲突。更新用例后，点击前独立判断这次是否会达标，并校验连续点击仍只触发一次对应反馈。
+
+### 复测方式
+
+在专用模拟器或测试设备上运行。完整测试会真实抽卡、打分和播放读音。先收下未完成的卡包，打开系统动画，关闭应用内「减少动态效果」。以下命令假定只有一台设备在线。使用多台设备时，请先明确指定测试设备的 `ANDROID_SERIAL`。
+
+```powershell
+.\gradlew.bat --offline :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
+python -B -X utf8 tools/test_build_lexicon.py
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb shell am instrument -w -e motionProfile true com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+在验证记录 ZIP 解压目录运行 `python -B check_records.py` 可核对记录文件摘要、测试结果和升级前后数据。也可以在命令末尾提供调试 APK 路径来比对安装包摘要。签名及内置资源的独立校验见[构建文档](BUILD.md)。
+
+## 历史验收状态
 
 | 项目 | 状态 | 已记录的事实与范围 |
 | --- | --- | --- |

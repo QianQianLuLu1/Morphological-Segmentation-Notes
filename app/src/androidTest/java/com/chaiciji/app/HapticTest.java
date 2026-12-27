@@ -341,12 +341,21 @@ public final class HapticTest {
                 });
                 output.expect("CONFIRM");output.quiet();
                 String grade=grades[i%3];
+                boolean[] reachesGoal={false};
                 scene.onActivity(a->{
+                    long now=System.currentTimeMillis();
+                    Learning.Overview day=a.state.learning;
+                    Rules.Progress next=a.state.next(2,true,now);
+                    assertNotNull(next);
+                    int increase=day.words.containsKey(next.id)?0:1;
+                    reachesGoal[0]=!day.achieved && day.fresh+increase>=day.required && a.state.dueAll(now)==0;
                     View option=control(a,grade);
                     option.performClick();option.performClick();
                 });
-                output.expect(i+1==pending[0]?"SUCCESS":"CONFIRM");
+                // The first daily check-in and the final card share a single success cue.
+                output.expect(reachesGoal[0] || i+1==pending[0]?"SUCCESS":"CONFIRM");
                 output.quiet();
+                if(reachesGoal[0])scene.onActivity(a->assertTrue(a.state.learning.achieved));
             }
             if(pending[0]<=6){
                 ready(scene,"学习新词");

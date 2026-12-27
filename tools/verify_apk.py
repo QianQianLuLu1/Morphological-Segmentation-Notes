@@ -23,6 +23,11 @@ V101_ASSETS = {
     "cet.sha256": "d20cde4f80e037f25ef3cbce3d446ddbccb13a1b74e11a4f3916bf7ad7b83354",
     "credits.txt": "866bbd5da3014b52899b81097bea2820d3b2fb6cf4c099aff0fac052815525fc",
 }
+V110_ASSETS = {
+    "cet.sqlite": "132c934e1d1fdc8005049847946994ae3966a6cf6a36c3d5d871243b23b7b2f0",
+    "cet.sha256": "12cd22283fa3a09b027e32737e543395aa130d70b656e6e8966f11ee4eb3eccd",
+    "credits.txt": "e8f2ed05add996c8a863cf0d7b8667cac3a35d9cadc66ff4c24e6fc21a377775",
+}
 LEGAL_TEXTS = {
     "Creative Commons Legal Code\n\nCC0 1.0 Universal": "6d489af6292662d9e36d34ce49423784984a5f6e41d7b58f49b01264df59fa03",
     "Paternité - 2.0": "4d4b1942075e20c8d74ea44916a1b0edf065be02a206a2d232679297222fda8b",
@@ -85,10 +90,10 @@ def verify(apk, sdk, expected, debug=False):
                    "targetSdkVersion:'35'", "launchable-activity: name='" + PACKAGE + ".MainActivity'"]:
         require(marker in badging, "Missing " + marker)
     require(("application-debuggable" in badging) == debug, "Debuggable flag does not match the requested build")
-    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0"), 1)
+    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0"), 1)
                     if f"versionCode='{i}' versionName='{v}'" in badging), None)
     require(version, "Unexpected app version")
-    historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS}.get(version)
+    historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS, "1.1.0": V110_ASSETS}.get(version)
     with zipfile.ZipFile(apk) as z:
         require(len(set(z.namelist())) == len(z.namelist()), "Duplicate APK entry")
         require(z.testzip() is None, "APK ZIP CRC failure")
@@ -104,7 +109,7 @@ def verify(apk, sdk, expected, debug=False):
                 require(sha256(section.encode()).hexdigest() == legal_hash, "Incomplete legal text: " + header)
         require(sha256(z.read("assets/cet.sqlite")).hexdigest() ==
                 z.read("assets/cet.sha256").decode("ascii").strip(), "Bad embedded lexicon digest")
-        if historical:
+        if version in ("1.0.0", "1.0.1"):
             require(not any(s.endswith(".so") for s in z.namelist()), "Unexpected native dependency")
         else:
             verify_speech(z)

@@ -123,7 +123,12 @@ final class Ui {
     TextView fit(String label,int min,int max,int color,boolean bold){
         TextView t=mid(label,max,color,bold);
         t.setMaxLines(1);
-        t.setAutoSizeTextTypeUniformWithConfiguration(min,max,1,TypedValue.COMPLEX_UNIT_SP);
+        // Prefer the requested font scale. A fixed-size control must still fit the entire
+        // label at 200%, even when a scaled minimum would exceed its bounds.
+        android.util.DisplayMetrics metrics=ctx.getResources().getDisplayMetrics();
+        int ceiling=Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,max,metrics));
+        int floor=Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP,min,metrics));
+        t.setAutoSizeTextTypeUniformWithConfiguration(Math.min(dp(min),floor),ceiling,Math.max(1,dp(1)),TypedValue.COMPLEX_UNIT_PX);
         return t;
     }
     TextView fitStart(String label,int min,int max,int color,boolean bold){
@@ -145,13 +150,41 @@ final class Ui {
         Motion.bind(this,v,radius,null);
     }
     TextView chip(String label,int bg,int fg){
-        TextView t=mid(label,12,fg,true);
-        t.setMaxLines(1);t.setEllipsize(TextUtils.TruncateAt.END);pad(t,10,5);
+        TextView t=fit(label,9,12,fg,true);
+        t.setEllipsize(TextUtils.TruncateAt.END);pad(t,10,2);
         t.setBackground(shape(bg,10));return t;
     }
     TextView button(String label,int bg,int fg,Runnable action){
         TextView t=fit(label,11,16,fg,true);pad(t,10,3);
         glass.finish(t,16,bg);click(t,16,action);return t;
+    }
+    EditText field(String hint,int type,int length){
+        EditText field=new EditText(ctx);
+        field.setSingleLine(true);field.setInputType(type);
+        field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE |
+                android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+        field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(length)});
+        field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        field.setHint(hint);field.setTextSize(19);field.setTextColor(INK);field.setHintTextColor(SUB);
+        field.setBackground(shape(WHITE,15,TEAL,1.3f));pad(field,14,8);field.setGravity(CENTER);
+        field.setMinimumHeight(dp(56));
+        field.setOnFocusChangeListener((v,focused)->{
+            if(focused)v.postDelayed(()->{if(v.hasFocus())v.requestRectangleOnScreen(new Rect(0,0,v.getWidth(),v.getHeight()+dp(64)));},360);
+        });
+        return field;
+    }
+    void dismissKeyboard(View v){
+        if(v==null || !v.isAttachedToWindow())return;
+        ctx.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(v.getWindowToken(),0);
+        v.clearFocus();
+    }
+    View track(int done,int max,int color,int base){
+        LinearLayout track=row();track.setBackground(shape(base,6));
+        float f=max>0?Math.min(1,done/(float)max):1;
+        View bar=new View(ctx);bar.setBackground(shape(color,6));
+        if(f>0)add(track,bar,0,MATCH,f);
+        if(f<1)add(track,new Space(ctx),0,MATCH,1-f);
+        return track;
     }
     Icon icon(int type,int color){return new Icon(ctx,type,color);}
     FrameLayout tool(int type,String description,Runnable action){
@@ -186,7 +219,8 @@ final class Ui {
         return v;
     }
     static final int PACK=1, BOOK=2, GRID=3, ACCOUNT=4, HISTORY=5, BACK=6, RIGHT=7, DOWN=8, CHECK=9,
-        CARD=10, STACK=11, LOCK=12, STAR=13, CLOCK=14, CLOSE=15, PLUS=16, SPARK=17, EYE=18, ALERT=19, VIBE=20, INFO=21, REPLAY=22, ARROW=23;
+        CARD=10, STACK=11, LOCK=12, STAR=13, CLOCK=14, CLOSE=15, PLUS=16, SPARK=17, EYE=18, ALERT=19, VIBE=20, INFO=21, REPLAY=22, ARROW=23,
+        TARGET=24, GRAPH=25, QUIZ=26, MISTAKES=27, ARCHIVE=28, LEFT=29, AUDIO=30;
     @android.annotation.SuppressLint("ViewConstructor") // Only instantiated in Java.
     static final class Icon extends View {
         int type,color;
@@ -222,6 +256,15 @@ final class Ui {
                 case BACK:line(c,15,5,8,12,15,19);break;
                 case RIGHT:line(c,9,5,16,12,9,19);break;
                 case ARROW:line(c,4,12,20,12);line(c,13,5,20,12,13,19);break;
+                case LEFT:line(c,15,6,9,12,15,18);break;
+                case TARGET:c.drawCircle(11,13,9,p);c.drawCircle(11,13,5,p);line(c,11,13,21,3);line(c,18,2,17,7,22,6);break;
+                case GRAPH:box(c,3,13,4,8,1);box(c,10,8,4,13,1);box(c,17,3,4,18,1);break;
+                case QUIZ:box(c,4,4,16,18,3);p.setStyle(Paint.Style.FILL);box(c,8,1,8,5,2);
+                    p.setStyle(Paint.Style.STROKE);line(c,8,13,11,16,16,10);break;
+                case MISTAKES:box(c,4,3,16,18,2);line(c,5,17,20,17);line(c,10,8,15,13);line(c,10,13,15,8);break;
+                case ARCHIVE:box(c,2,3,20,5,2);line(c,4,8,4,20,20,20,20,8);line(c,10,12,14,12);break;
+                case AUDIO:line(c,3,10,7,10,12,5,12,19,7,14,3,14,3,10);
+                    c.drawArc(9,7,18,17,-48,96,false,p);c.drawArc(5,3,22,21,-48,96,false,p);break;
                 case DOWN:line(c,6,9,12,15,18,9);break;
                 case CHECK:line(c,4,12,10,18,20,6);break;
                 case STACK:line(c,5,19,2.5f,5,14,2.5f);c.rotate(8,13,13);box(c,8,6,13,15,2);line(c,12,12,17,12);line(c,12,15,15,15);break;

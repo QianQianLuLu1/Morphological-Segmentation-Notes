@@ -121,7 +121,7 @@ public final class InteractionTest {
         }
     }
 
-    private static void assertReadable(TextView label){
+    static void assertReadable(TextView label){
         assertNotNull(label);
         String title=label.getText().toString();
         android.text.Layout layout=label.getLayout();

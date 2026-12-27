@@ -1,0 +1,111 @@
+package com.chaiciji.app;
+
+import android.view.*;
+import android.widget.EditText;
+import android.widget.TextView;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.platform.app.InstrumentationRegistry;
+import org.junit.Test;
+import static org.junit.Assert.*;
+import static com.chaiciji.app.InteractionTest.*;
+
+public class StudyFlowTest {
+    @Test public void shortcutArtworkDoesNotClipAtCanvasEdges(){
+        for(int icon:new int[]{Ui.GRAPH,Ui.QUIZ,Ui.ARCHIVE,Ui.MISTAKES,Ui.TARGET,Ui.AUDIO}){
+            Ui.Icon view=new Ui.Icon(InstrumentationRegistry.getInstrumentation().getTargetContext(),icon,Ui.INK);
+            view.layout(0,0,96,96);
+            android.graphics.Bitmap pixels=android.graphics.Bitmap.createBitmap(96,96,android.graphics.Bitmap.Config.ARGB_8888);
+            view.draw(new android.graphics.Canvas(pixels));
+            for(int i=0;i<96;i++){
+                assertEquals("Icon "+icon+" exceeds bottom",0,pixels.getPixel(i,95));
+                assertEquals("Icon "+icon+" exceeds right",0,pixels.getPixel(95,i));
+            }
+            pixels.recycle();
+        }
+    }
+    private void click(ActivityScenario<MainActivity> scene,String label){
+        await(scene,label);scene.onActivity(a->control(a,label).performClick());
+    }
+    private void settle(){InstrumentationRegistry.getInstrumentation().waitForIdleSync();}
+    private void committed(ActivityScenario<MainActivity> scene){
+        long limit=android.os.SystemClock.uptimeMillis()+6000;
+        java.util.concurrent.atomic.AtomicBoolean idle=new java.util.concurrent.atomic.AtomicBoolean();
+        do{
+            scene.onActivity(a->idle.set(!a.busy));
+            if(idle.get())return;
+            android.os.SystemClock.sleep(30);
+        }while(android.os.SystemClock.uptimeMillis()<limit);
+        fail("Rating was not committed");
+    }
+    private void readable(ActivityScenario<MainActivity> scene,String... labels){
+        settle();
+        scene.onActivity(a->{
+            for(String label:labels)assertReadable((TextView)find(a.u.currentPage,label));
+        });
+    }
+    @Test public void reportAndGoalTextFitsSmallScreensAtLargeFontSizes(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");click(scene,"每日目标");await(scene,"保存目标");
+            readable(scene,"5 词","10 词","20 词","30 词","保存目标","入门","进阶","挑战");
+            scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
+            click(scene,"学习统计");await(scene,"打卡日历");
+            readable(scene,"累计已学","累计复习","学习天数","最长连续","新词","复习","测试答对","掌握程度");
+            scene.onActivity(a->{
+                assertReadable(textStartingWith(a.u.currentPage,"连续 "));
+                assertReadable(textStartingWith(a.u.currentPage,"达标 "));
+            });
+            click(scene,"近 30 天");readable(scene,"今天","近 30 天");
+            scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
+            click(scene,"单词测试");await(scene,"开始测试");
+            readable(scene,"5 题","20 题","听音拼写","中文选词","混合测试","开始测试");
+        }
+    }
+    @Test public void statsAndGoalSurviveRecreationAndKeyboardInput(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");click(scene,"每日目标");await(scene,"保存目标");
+            scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"每日新词目标")).setText("26"));
+            scene.recreate();await(scene,"保存目标");
+            scene.onActivity(a->{
+                assertNotNull(find(a.u.currentPage,"26"));
+                a.getOnBackPressedDispatcher().onBackPressed();
+            });
+            click(scene,"学习统计");click(scene,"近 30 天");await(scene,"打卡日历");
+            scene.recreate();await(scene,"学习趋势");settle();
+            scene.onActivity(a->assertTrue(control(a,"近 30 天").isSelected()));
+            click(scene,"历史成绩");await(scene,"历史成绩");
+        }
+    }
+    @Test public void oneWrongAnswerSurvivesRecreationAndOpensTargetedPractice(){
+        requireTestProfile();
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"单抽");scene.onActivity(a->a.mode=0);
+            collect(scene);
+            click(scene,"学习");click(scene,"入门");click(scene,"学习新词");click(scene,"记住了");
+            committed(scene);
+            scene.onActivity(a->{if(find(a.u.currentPage,"单词测试")==null)a.getOnBackPressedDispatcher().onBackPressed();});
+            click(scene,"单词测试");click(scene,"听音拼写");click(scene,"开始测试");await(scene,"提交答案");
+            scene.onActivity(a->{
+                EditText input=(EditText)findDescription(a.u.currentPage,"拼写答案");
+                assertNotNull(input);
+                if(a.u.wide() && a.getResources().getConfiguration().screenHeightDp>=320){
+                    View send=control(a,"提交答案");android.graphics.Rect visible=new android.graphics.Rect();
+                    assertTrue("Submission is reachable",send.getGlobalVisibleRect(visible));
+                    assertEquals("Show the whole submission control in landscape",send.getHeight(),visible.height());
+                }
+                assertNull(findDescription(a.u.currentPage,"播放英音，"));
+                input.setText("wrongwrongwrong");
+            });
+            scene.recreate();await(scene,"提交答案");
+            scene.onActivity(a->assertNotNull(find(a.u.currentPage,"wrongwrongwrong")));
+            click(scene,"提交答案");await(scene,"回答错误");settle();
+            scene.recreate();await(scene,"回答错误");
+            scene.onActivity(a->{
+                assertTrue(a.state.learning.mistakes>0);
+                a.getOnBackPressedDispatcher().onBackPressed();
+            });
+            await(scene,"开始测试");
+            scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
+            click(scene,"错词本");click(scene,"错词专项练习");await(scene,"开始测试");
+        }
+    }
+}

@@ -117,6 +117,36 @@ public class MigrationTest {
         }
     }
 
+    @Test public void v2UpgradeRollsBackInvalidRatingsAndCanRetryWithoutChangingSchedule() throws Exception {
+        Catalog original=readLibrary(context);
+        try(SQLiteDatabase db=context.openOrCreateDatabase(file,0,null)){
+            db.execSQL("CREATE TABLE library(id INTEGER PRIMARY KEY,digest TEXT NOT NULL)");
+            db.execSQL("INSERT INTO library VALUES(1,'old')");
+            db.execSQL("CREATE TABLE catalog(card INTEGER PRIMARY KEY,word TEXT NOT NULL,active INTEGER NOT NULL)");
+            db.execSQL("INSERT INTO catalog VALUES(2779,'lead',1)");
+            db.execSQL("UPDATE reviews SET grade=3");
+            db.setVersion(2);
+        }
+        try(Local store=new Local(context,original,file)){
+            assertThrows(SQLiteException.class,store::state);
+        }
+        try(SQLiteDatabase db=context.openOrCreateDatabase(file,0,null)){
+            assertEquals(2,db.getVersion());
+            assertEquals(1,DatabaseUtils.queryNumEntries(db,"catalog"));
+            assertEquals(0,DatabaseUtils.longForQuery(db,
+                    "SELECT COUNT(*) FROM sqlite_master WHERE name IN ('goals','word_stats','review_info')",null));
+            assertEquals(3,DatabaseUtils.longForQuery(db,"SELECT grade FROM reviews",null));
+            db.execSQL("UPDATE reviews SET grade=2");
+        }
+        try(Local store=new Local(context,original,file)){
+            State state=store.state();
+            assertEquals(3,store.getReadableDatabase().getVersion());
+            assertEquals(9000,state.modes.get(2).get(2779).due);
+            assertArrayEquals(PACK,state.active.ids);
+            assertEquals(1,state.learning.words.size());
+        }
+    }
+
     @Test public void reusedAndMissingNumbersAreRejectedBeforeAndAfterUpgrade() throws Exception {
         Catalog original=readLibrary(context);
         Card[] changed=original.cards.clone();
@@ -127,7 +157,7 @@ public class MigrationTest {
         assertThrows(CatalogException.class,()->new Catalog(Arrays.asList(original.cards).subList(1,original.cards.length),"missing"));
         changed[index]=new Card(old.id,"different",old.spell,old.ipa,old.meaning,old.example,
                 old.level,old.tier,old.aliases,old.family,old.source,old.author,old.license);
-        for(int version=1;version<=2;version++){
+        for(int version:new int[]{1,3}){
             try(Local invalid=new Local(context,new Catalog(Arrays.asList(changed),"reused"),file)){
                 assertThrows(SQLiteException.class,invalid::state);
             }
@@ -157,7 +187,10 @@ public class MigrationTest {
             assertEquals(2778,state.next(0,true,0).id);
             assertEquals(2779,state.next(1,true,0).id);
             assertEquals(1,state.next(2,false,9000).streak);
-            assertEquals(2,store.getReadableDatabase().getVersion());
+            assertEquals(3,store.getReadableDatabase().getVersion());
+            assertEquals(1,state.learning.words.size());
+            assertEquals(1,state.learning.words.get(2779).remembered);
+            assertEquals(0,DatabaseUtils.queryNumEntries(store.getReadableDatabase(),"achievements"));
         }
     }
 }

@@ -18,11 +18,12 @@ import static com.chaiciji.app.Rules.*;
 
 /** The worker serializes changes and publishes read-only snapshots to the UI. */
 public final class Store extends Application {
+    final BackupPages.Transfer transfer=new BackupPages.Transfer();
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
     private Local db;
 
-    interface Action { void run(Local data); }
+    interface Action { void run(Local data) throws Exception; }
     void update(Action action, Consumer<State> result, Consumer<Exception> failed) {
         worker.execute(()->{
             try {
@@ -85,6 +86,8 @@ public final class Store extends Application {
         final List<Pack> history=new ArrayList<>();
         final int[] tiers = new int[4], totals = new int[4];
         int owned,draws,packCount;
+        boolean hasUndo;
+        Learning.Overview learning=new Learning.Overview();
         Pack active;
         State(Catalog catalog,int[] copies) {
             cards=catalog.cards;byId=catalog.byId;this.copies=copies;
@@ -105,6 +108,11 @@ public final class Store extends Application {
             for(Progress p:modes.get(mode).values())
                 if(pending ? p.reviews==0 : p.reviews>0 && p.due<=now) return p;
             return null;
+        }
+        int dueAll(long now){
+            int n=0;
+            for(int m=0;m<3;m++)n+=counts(m,now)[1];
+            return n;
         }
     }
     static Catalog readLibrary(Context context) throws Exception {
@@ -164,11 +172,13 @@ public final class Store extends Application {
     }
 
     static final class Local extends SQLiteOpenHelper {
-        private final Catalog catalog;
+        final Catalog catalog;
+        final Context context;
         private final Random random=new Random();
         Local(Context context,Catalog catalog,String file) {
-            super(context,file,null,2);
+            super(context,file,null,3);
             this.catalog=catalog;
+            this.context=context.getApplicationContext();
             setWriteAheadLoggingEnabled(true);
         }
         @Override public void onConfigure(SQLiteDatabase db) { db.setForeignKeyConstraintsEnabled(true); }
@@ -181,12 +191,16 @@ public final class Store extends Application {
             db.execSQL("CREATE INDEX due_index ON progress(mode,due)");
             db.execSQL("CREATE TABLE reviews(id INTEGER PRIMARY KEY,card INTEGER,mode INTEGER,at INTEGER,grade INTEGER,next_at INTEGER)");
             installCatalog(db);
+            Learning.install(db);
         }
         @Override public void onUpgrade(SQLiteDatabase db,int oldV,int newV) {
-            if(oldV!=1 || newV!=2)throw new SQLiteException("Unsupported learning database version "+oldV);
-            // All v1 APKs shipped the same numbered rows. Fail before committing the version bump.
-            catalog.verifyOriginalNumbers();
-            installCatalog(db);
+            if(oldV<1 || oldV>2 || newV!=3)throw new SQLiteException("Unsupported learning database version "+oldV);
+            // Verify the catalog within the version change, including direct 1 -> 3 upgrades.
+            if(oldV==1){
+                catalog.verifyOriginalNumbers();
+                installCatalog(db);
+            }else syncCatalog(db);
+            Learning.install(db);
         }
         // SQLiteOpenHelper wraps onCreate and onUpgrade in a transaction.
         private void installCatalog(SQLiteDatabase db){
@@ -196,6 +210,8 @@ public final class Store extends Application {
         }
         @Override public void onOpen(SQLiteDatabase db){
             super.onOpen(db);
+            // The undo pointer belongs to this device only. Never include it in exported data.
+            db.execSQL("CREATE TABLE IF NOT EXISTS restore_undo(id INTEGER PRIMARY KEY CHECK(id=1),name TEXT NOT NULL)");
             if(catalog.digest.equals(android.database.DatabaseUtils.stringForQuery(db,
                     "SELECT digest FROM library WHERE id=1",null)))return;
             // A vocabulary release can change independently of the learning schema.
@@ -283,7 +299,14 @@ public final class Store extends Application {
                 Progress change=rate(old,mode,grade,now);
                 ContentValues v=new ContentValues();v.put("reviews",change.reviews);v.put("streak",change.streak);v.put("due",change.due);
                 int updated=db.update("progress",v,"mode=? AND card=? AND reviews=?",new String[]{""+mode,""+old.id,""+old.reviews});
-                if(updated==1) db.execSQL("INSERT INTO reviews(card,mode,at,grade,next_at) VALUES(?,?,?,?,?)",new Object[]{old.id,mode,now,grade,change.due});
+                if(updated==1) {
+                    ContentValues review=new ContentValues();
+                    review.put("card",old.id);review.put("mode",mode);review.put("at",now);
+                    review.put("grade",grade);review.put("next_at",change.due);
+                    long id=db.insertOrThrow("reviews",null,review);
+                    Learning.record(db,id,old.id,mode,now,grade,old.reviews==0);
+                    Learning.checkGoal(db,now);
+                }
                 db.setTransactionSuccessful();
             } finally {db.endTransaction();}
         }
@@ -317,6 +340,8 @@ public final class Store extends Application {
                     new Progress(c.getInt(1),c.getInt(2),c.getInt(3),c.getLong(4)));
             }
             s.active=active(db);
+            s.learning=Learning.overview(db,System.currentTimeMillis());
+            s.hasUndo=Backup.previous(this)!=null;
             s.packCount=(int)android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM packs",null);
             return s;
         }

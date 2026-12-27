@@ -86,7 +86,7 @@
 | 四档新卡揭晓 | `front` 首次变为真，与 `glow.turn()` 同一回调发 `REVEAL`。首张约 56%，后续约 52.8%。无动画时在新正面就绪后只发对应波形 | `MainActivity.card` → `Haptics.reveal`、`HapticPolicy.firstReveal` | JVM 逐拍比对，两台系统各构建 8 条波形，核对实际抽卡并单独验证全部四档的[系统输出](TESTS.md#四档专项与返回手势) |
 | 收下卡片、本包一览、后续行动 | 关包写入完成后 `CONFIRM` 一次。再点「返回抽卡」「去学习」才 `SELECT` | `MainActivity.card`、`openTab`、[Screens](../app/src/main/java/com/chaiciji/app/Screens.java) 的 `summary` | 单抽、五连抽和减少动态效果设备用例 |
 | 给我提示、查看答案 | 提示首次出现时 `SELECT`，答案从隐藏变为可见时 `CONFIRM`。已显示、自动恢复和初始入门释义静默 | [WordSheet](../app/src/main/java/com/chaiciji/app/WordSheet.java) 的 `render`、`showHint`、`showAnswer` | 抽卡页和学习页设备用例，连续查看答案一次 |
-| 学习新词、到期复习、自评 | 实际进入练习时 `SELECT`。「忘了」「模糊」「记住了」均在写入后复习次数加一时 `CONFIRM`。最后一个改发一次 `SUCCESS` | `Screens.ReviewSession.advance`、`grades` | 设备用例覆盖三种评分、双击及完成。复习共用回调，间隔由规则和存储测试验证 |
+| 学习新词、到期复习、自评 | 实际进入练习时 `SELECT`。普通评分成功后 `CONFIRM`。最后一张或当天首次达标时发一次 `SUCCESS`，两者同时发生也只发一次 | `Screens.ReviewSession.advance`、`grades` | 设备用例覆盖三种评分、双击及完成。复习共用回调，间隔由规则和存储测试验证 |
 | 加入某模式 | 抽卡或详情手动加入且写入成功时 `SUCCESS`。自动入列、已有勾选和禁用按钮不震 | `MainActivity.card`、`Screens.detail` | 两个入口的设备用例，核对已加入状态 |
 | 标签、词池、学习模式、材质 | 用户实际改变选择后 `SELECT`。重复、忙碌时被拒的导航、初始化和程序设值不震 | [ChoiceBar](../app/src/main/java/com/chaiciji/app/ChoiceBar.java) 点击回调、`MainActivity.chooseMode`、`Popups.choices` | 标签、模式和材质设备用例。两台系统快速切换词池 12 次均合并为 3 次 |
 | 记录、学习列表、详情、许可、跨页入口和页面返回按钮 | 成功进入或主动返回时 `SELECT`。记录等待异步查询成功。系统页面返回与手势进度、取消和恢复焦点不加震 | `MainActivity.bar`、`openTab`、`Screens.history`、`openEnrolled`、`detail`、`credits` | 设备用例、手势与焦点回归，两版均实际边缘滑回首页。旧会话的记录查询不补震 |

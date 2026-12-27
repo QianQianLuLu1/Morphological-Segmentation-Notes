@@ -31,7 +31,11 @@ final class Screens {
     private ScrollView reading;
     private android.os.Bundle listPositions=new android.os.Bundle();
     private int course,rarity,status;
-    private String route;
+    String route;
+    final StudyPages studyPages;
+    final ReportPages reports;
+    final PracticePages practice;
+    final BackupPages backup;
     private WordSheet currentSheet;
     private Pack lastPack;
     private int detailsId;
@@ -53,6 +57,7 @@ final class Screens {
         route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;detailLocation=null;
     }
     void save(android.os.Bundle out){
+        practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);
         saveReading();
         saveListPosition();out.putBundle("listPositions",listPositions);
         if(route!=null)out.putString("route",route);
@@ -78,7 +83,11 @@ final class Screens {
         int[] ids=bundle.getIntArray("lastPack");
         Pack pack=ids==null?null:new Pack(0,0,0,ids.length,ids.length,ids);
         String route=bundle.getString("route","");
+        studyPages.restore(bundle);
+        if(practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
         switch(route){
+            case "goals":studyPages.goals(bundle.getString("draftGoal"));break;
+            case "mistakes":studyPages.mistakes();break;
             case "study":case "due":
                 review("study".equals(route),false,bundle);break;
             case "enrolled":enrolled();break;
@@ -94,6 +103,7 @@ final class Screens {
                 if("summary".equals(from)&&pack!=null)back=()->summary(pack);
                 if("enrolled".equals(from))back=this::enrolled;
                 if("history".equals(from))back=()->history(false);
+                if("mistakes".equals(from))back=studyPages::mistakes;
                 detail(a.state.card(id),back,from,pack);
                 detailLocation=bundle.getBundle("detailLocation");break;
             default:return false;
@@ -107,21 +117,39 @@ final class Screens {
     Screens(MainActivity owner) {
         a=owner;u=a.u;course=a.prefs.getInt("albumPool",0);
         rarity=a.prefs.getInt("albumTier",0);status=a.prefs.getInt("albumStatus",0);
+        studyPages=new StudyPages(this);reports=new ReportPages(this);
+        practice=new PracticePages(this);backup=new BackupPages(this);
     }
-    private void line(LinearLayout box){
+    boolean dated(){return "goals".equals(route) || "report".equals(route);}
+    void tick(){if("goals".equals(route))studyPages.refreshGoals();}
+    void newDay(){
+        if("report".equals(route))reports.reload();
+        else if("goals".equals(route))studyPages.goals(studyPages.draft());
+        else if(a.tab==1)study();
+    }
+    void line(LinearLayout box){
         View l=new View(a);l.setBackgroundColor(LINE);u.add(box,l,MATCH,1);
     }
-    private LinearLayout panel(int color){
+    LinearLayout panel(int color){
         LinearLayout block=u.col();u.pad(block,17,16);
         if(color==WHITE)block.setBackground(u.shape(0xe8ffffff,21,0xbcd8e4dc,1));
         else u.glass.control(block,21,color);
         return block;
     }
-    private void label(LinearLayout body,String title){u.add(body,u.txt(title,18,INK,true),MATCH,46);}
-    private void notice(String title,String msg){
+    void label(LinearLayout body,String title){u.add(body,u.txt(title,18,INK,true),MATCH,46);}
+    void subpage(String key,String title,LinearLayout body,View tool,Runnable back){
+        LinearLayout view=u.col();
+        u.add(view,a.bar(title,true,tool),MATCH,65);
+        body.setPadding(u.dp(19),u.dp(5),u.dp(19),u.dp(26));
+        ScrollView scroll=u.scroll(body);
+        u.add(view,scroll,MATCH,0,1);
+        a.page(view,back,false);route=key;
+        resumeReading(scroll,key+"Scroll");
+    }
+    void notice(String title,String msg){
         new Popups(u,title).message(msg,"知道了");
     }
-    private TextView entry(LinearLayout parent,int icon,String text,String tail,Runnable tap){
+    TextView entry(LinearLayout parent,int icon,String text,String tail,Runnable tap){
         LinearLayout row=u.row();
         u.add(row,u.icon(icon,TEAL),21,21);u.gap(row,11);
         u.add(row,u.txt(text,16,INK,true),0,WRAP,1);
@@ -134,7 +162,11 @@ final class Screens {
 
     void study(){
         LinearLayout view=u.col(),body=u.col();
-        boolean shortPage=!u.wide() && a.getResources().getConfiguration().screenHeightDp<690;
+        WindowMetrics metrics=a.getSystemService(WindowManager.class).getCurrentWindowMetrics();
+        Insets insets=metrics.getWindowInsets().getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
+        int room=metrics.getBounds().height()-insets.top-insets.bottom;
+        boolean shortPage=!u.wide() && room<u.dp(825);
+        boolean goalBelow=!u.wide() && room<u.dp(650);
         u.add(view,a.bar("学习",false,u.tool(INFO,"复习规则",this::rules)),MATCH,shortPage?60:68);
         body.setPadding(u.dp(20),u.dp(4),u.dp(20),u.dp(28));
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
@@ -145,6 +177,7 @@ final class Screens {
         TextView size=entry(stats,STACK,"我的学习列表","0 词",this::openEnrolled);
         line(stats);
         entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;saveFilters();a.openTab(2);});
+        if(!goalBelow)studyPages.daily(body);
         u.add(body,u.segment(MODES,a.mode,i->{
             a.mode=i;a.prefs.edit().putInt("mode",i).apply();
             refreshStudy(note,totals,size);
@@ -171,6 +204,8 @@ final class Screens {
         u.add(pending,strip,MATCH,shortPage?30:34);u.gap(pending,shortPage?7:12);
         u.add(pending,u.button("学习新词",SUN,INK,()->review(true,false)),MATCH,shortPage?48:50);
         u.add(body,pending,MATCH,WRAP);u.gap(body,14);
+        if(goalBelow)studyPages.daily(body);
+        studyPages.shortcuts(body);
         u.add(body,stats,MATCH,WRAP);
         a.page(view,null,true);
         resumeReading(scroll,"studyScroll");
@@ -192,6 +227,7 @@ final class Screens {
         if(dueCount==null)return;
         long now=System.currentTimeMillis();
         int[] count=a.state.counts(a.mode,now);
+        studyPages.refreshDaily(now);
         setCount(dueCount,count[1]);setCount(studyCount,count[0]);
         reviewText.setText(count[1]>0?"开始复习":"暂无到期单词");
         reviewText.setEnabled(count[1]>0);
@@ -204,6 +240,12 @@ final class Screens {
         notice("怎样安排复习","按「忘了 / 模糊 / 记住了」顺序，首次间隔为\n\n入门　5 分钟 / 2 小时 / 1 天\n进阶　15 分钟 / 6 小时 / 3 天\n挑战　30 分钟 / 12 小时 / 7 天\n\n连续记住会让间隔翻倍，最长 60 天。忘了或模糊会重新开始计算连续次数。三档独立记录，同一模式重复抽到不改变原定时间。");
     }
     private void review(boolean pending,boolean finishedOne){review(pending,finishedOne,null);}
+    void openDue(int mode){
+        if(a.busy)return;
+        a.tab=1;a.mode=mode;a.prefs.edit().putInt("mode",mode).apply();
+        if(a.state.counts(mode,System.currentTimeMillis())[1]>0)review(false,false);
+        else study();
+    }
     private void review(boolean pending,boolean finishedOne,android.os.Bundle restore){
         new ReviewSession(pending).advance(finishedOne,restore);
     }
@@ -279,11 +321,14 @@ final class Screens {
                     if(a.busy || currentSheet!=sheet || !sheet.answered || !option.isAttachedToWindow())return;
                     u.speech.stop();
                     long stamped=System.currentTimeMillis();
+                    boolean achieved=a.state.learning.achieved && a.state.learning.date==Learning.day(stamped);
                     a.update(db->db.grade(mode,current,grade,stamped),session->{
                         Progress result=a.state.modes.get(mode).get(current.id);
                         advance(true,null);
+                        boolean done=!achieved && a.state.learning.achieved;
+                        if(done)a.toast("今日目标已达成，打卡成功！");
                         if(result!=null && result.reviews==current.reviews+1 && u.haptics.current(session)){
-                            u.pageFeedback(currentSheet==null?Cue.SUCCESS:Cue.CONFIRM);
+                            u.pageFeedback(done || currentSheet==null?Cue.SUCCESS:Cue.CONFIRM);
                         }
                     });
                 });
@@ -305,13 +350,13 @@ final class Screens {
         if(reading!=null && reading.isLaidOut())
             listPositions.putInt((String)reading.getTag(),reading.getScrollY());
     }
-    private void resumeReading(ScrollView view,String key){
+    void resumeReading(ScrollView view,String key){
         reading=view;
         view.setTag(key);
         int y=listPositions.getInt(key,0);
         if(y>0)OneShotPreDrawListener.add(view,()->view.scrollTo(0,y));
     }
-    private RecyclerView list(String key,int count,java.util.function.IntFunction<View> factory) {
+    RecyclerView list(String key,int count,java.util.function.IntFunction<View> factory) {
         RecyclerView view=new RecyclerView(a);
         list=view;view.setTag(key);
         boolean deal=key.equals("summary") && !listPositions.containsKey(key) && !a.reduced();
@@ -651,7 +696,7 @@ final class Screens {
     private void detail(Card w,Runnable back,String origin,Pack pack){
         detail(w,back,origin,pack,null);
     }
-    private void detail(Card w,Runnable back,String origin,Pack pack,View source){
+    void detail(Card w,Runnable back,String origin,Pack pack,View source){
         boolean wide=u.wide();
         LinearLayout view=u.col();
         u.add(view,a.bar("单词详情",true,u.chip("已获得 ×"+a.state.copies[w.id],SOFT[w.tier],DARK[w.tier])),MATCH,66);
@@ -661,7 +706,10 @@ final class Screens {
         LinearLayout panel=block;
         if(wide){panel=u.col();u.pad(panel,20,6);u.add(view,panel,MATCH,WRAP);}
         else u.gap(block,18);
-        TextView status=u.fitStart(w.active?"加入学习":"已下架 · 暂停学习，原有进度已保留",11,16,INK,true);
+        Learning.Word data=a.state.learning.words.get(w.id);
+        String progress=data==null?"待学习":data.remembered>=2?"已掌握":"学习中";
+        if(data!=null && data.active)progress+=" · 错词本";
+        TextView status=u.fitStart(w.active?progress+"    /    加入学习":"已下架 · 暂停学习，原有进度已保留",9,15,INK,true);
         status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         u.add(panel,status,MATCH,35);u.gap(panel,4);
         LinearLayout modes=wide?u.col():u.row();
@@ -712,6 +760,9 @@ final class Screens {
         u.gap(body,13);LinearLayout links=panel(WHITE);u.pad(links,16,4);
         entry(links,HISTORY,"抽卡记录",a.state.packCount+" 包",this::history);line(links);
         entry(links,BOOK,"我的学习列表",MODES[a.mode],this::openEnrolled);line(links);
+        entry(links,TARGET,"每日目标",a.state.learning.target+" 词",()->studyPages.goals(null));line(links);
+        entry(links,GRAPH,"学习统计","连续 "+a.state.learning.streak+" 天",reports::open);line(links);
+        entry(links,ARCHIVE,"数据备份与恢复","",backup::open);line(links);
         entry(links,CLOCK,"复习规则","",this::rules);u.add(body,links,MATCH,WRAP);
         label(body,"高级材质");
         LinearLayout materials=panel(WHITE);u.pad(materials,10,10);
@@ -753,7 +804,7 @@ final class Screens {
             int basic=0;
             for(Card w:a.state.cards)if(w.level==4)basic++;
             String totals=String.format(Locale.CHINA,"四级 %,d 张，六级新增 %,d 张。",basic,a.state.cards.length-basic);
-            notice("拆词记 "+version,"在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。"+totals+"稀有度取决于词频、级别、拼写和学习价值。\n\n数据仅保存在本机，清除应用数据或卸载会丢失学习记录。");
+            notice("拆词记 "+version,"在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。"+totals+"稀有度取决于词频、级别、拼写和学习价值。\n\n学习记录保存在本机。卸载、清除数据或换机前，请先到「数据备份与恢复」导出备份。");
         });
         line(about);entry(about,BOOK,"词库来源与开源许可","",()->credits(true));u.add(body,about,MATCH,WRAP);u.gap(body,20);
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
