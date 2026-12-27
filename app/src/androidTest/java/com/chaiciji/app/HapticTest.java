@@ -155,7 +155,9 @@ public final class HapticTest {
     }
 
     private static Recorder observe(ActivityScenario<MainActivity> scene){
-        Recorder output=new Recorder();
+        return observe(scene,new Recorder());
+    }
+    private static Recorder observe(ActivityScenario<MainActivity> scene,Recorder output){
         scene.onActivity(a->{
             a.u.haptics.close();
             a.u.haptics=new Haptics(a.root,a.prefs,output);
@@ -518,9 +520,28 @@ public final class HapticTest {
         requireTestProfile();
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             ready(scene,"单抽");
-            Recorder output=observe(scene);
+            // A request to move to CREATED can take longer than the time from
+            // extraction to reveal. Hold the reverse on the extraction cue,
+            // then let the real onPause settle the turn and invalidate haptics.
+            MainActivity[] screen=new MainActivity[1];
+            scene.onActivity(a->screen[0]=a);
+            Recorder output=observe(scene,new Recorder(){
+                @Override public void feedback(View view,Cue cue){
+                    MainActivity a=screen[0];
+                    if(cue==Cue.SELECT && a.motion!=null)a.motion.pause();
+                    super.feedback(view,cue);
+                }
+            });
             click(scene,"单抽");output.expect("SELECT");output.quiet();
             open(scene);output.expect("CONFIRM");output.expect("SELECT");
+            scene.onActivity(a->{
+                assertNotNull(a.motion);
+                assertTrue(a.motion.isPaused());
+                CardTurn turn=new CardTurn(true,a.state.card(a.state.active.ids[0]).tier);
+                turn.sample(a.motion.getAnimatedFraction());
+                assertEquals(1f,turn.extraction,0f);
+                assertFalse(turn.front);
+            });
             scene.moveToState(androidx.lifecycle.Lifecycle.State.CREATED);
             scene.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED);
             ready(scene,"收下卡片");output.quiet();

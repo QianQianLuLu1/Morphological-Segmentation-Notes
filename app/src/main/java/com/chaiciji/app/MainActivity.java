@@ -37,7 +37,7 @@ public final class MainActivity extends ComponentActivity {
     boolean busy,animating;
     private Runnable backAction;
     private Runnable pendingFlip;
-    private ValueAnimator motion;
+    @androidx.annotation.VisibleForTesting ValueAnimator motion;
     private Screens screens;
     private TextView homeTip;
     private final Handler main=new Handler(Looper.getMainLooper());
