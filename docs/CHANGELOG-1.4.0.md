@@ -51,6 +51,8 @@
 
 同目录提供调试版 APK、源码 ZIP、验证记录 ZIP、功能截图及 `SHA256.txt`。在电脑上打开 `功能截图/index.html` 可按六组浏览 24 张原图，离线使用时请保留同目录的 PNG 文件。图文使用指南在源码包的 `Chaiciji/docs/GUIDE.md`。验证记录解压后，可用 Python 3.12 在 `Chaiciji-verify` 目录执行 `python -B check_records.py`，末尾可附本次 APK 路径。也可使用 `python -B check_records.py --release '实际路径/词书与学习体验升级'` 一次核对完整交付目录。
 
+本次安装、升级和设备测试使用的调试版 APK 摘要以 `48c7d2e4` 开头。解压源码独立构建时，编译器校验信息及文件顺序有变化，APK 摘要不同。已核对编译后的 Java 类文件和 DEX 指令一致，详细比对方法见源码包 `Chaiciji/docs/TESTS.md`。
+
 ## 本地提交记录
 
 | 阶段 | 提交 |
@@ -61,6 +63,6 @@
 | 提醒、深色模式、Lint 与版本校验 | `33b7b82`、`a0473bb`、`ea13239`、`7e5b53c` |
 | 学习快照、分书统计、暂停测试、导入与出题修正 | `ccec59f`、`9bb7331`、`84acfb9`、`02f4427`、`c3e10ea` |
 | 语音核验、专题预览和长书名适配 | `f7412a6`、`fbc8704` |
-| 图文指南、词库复核与升级说明 | `f2c0cfe`、`32f4d1c` |
+| 图文指南、升级说明与双系统验收 | `f2c0cfe`、`32f4d1c`、`3f380d4` |
 
 含最终验收提交在内的完整编号和说明，见验证记录包 `Chaiciji-verify/build/commits.txt`。
