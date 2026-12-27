@@ -80,11 +80,11 @@ final class BookPlanPage {
         catch(IllegalArgumentException e){return null;}
     }
     private void refresh(){
-        date.setText("考试日期  "+LocalDate.ofEpochDay(exam));
+        date.setText(a.getString(R.string.book_exam,LocalDate.ofEpochDay(exam).toString()));
         ExamPlan p=proposed();Books.Volume v=pages.book();
         if(p==null)preview.setText("请选择未来的考试日期并填写复习天数");
-        else preview.setText("还有 "+v.remaining()+" 词未学 · 预留 "+p.reserve+" 天复习\n"+
-                (p.days(v.date)==0?"已进入复习期":"今日新词目标 "+p.target(v.date,v.remaining(),v.fresh)+" 词"));
+        else preview.setText(a.getString(R.string.book_forecast,v.remaining(),p.reserve,
+                p.days(v.date)==0?"已进入复习期":a.getString(R.string.book_new_goal,p.target(v.date,v.remaining(),v.fresh))));
     }
     private void apply(ExamPlan plan){
         int target;

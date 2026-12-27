@@ -1,6 +1,11 @@
 <resources>
     <string name="app_name">拆词记</string>
     <string name="word_count">%1$d 词</string>
+    <string name="book_due">到期复习 %1$d 词</string>
+    <string name="book_matches">共 %1$d 条</string>
+    <string name="book_exam">考试日期\u0020\u0020%1$s</string>
+    <string name="book_forecast">还有 %1$d 词未学 · 预留 %2$d 天复习\n%3$s</string>
+    <string name="book_new_goal">今日新词目标 %1$d 词</string>
     <string name="remaining">本轮剩余 %1$d 词</string>
     <string name="today_phase">%1$s · %2$s</string>
     <string name="exam_picker">%1$s\u0020\u0020›</string>

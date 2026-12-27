@@ -76,7 +76,7 @@ final class BookPages {
     }
     void tick(){
         if("bookDashboard".equals(s.route) && dueLabel!=null && book()!=null)
-            dueLabel.setText("到期复习 "+book().due(System.currentTimeMillis())+" 词");
+            dueLabel.setText(a.getString(R.string.book_due,book().due(System.currentTimeMillis())));
     }
     void shelf(){
         LinearLayout body=u.col(),cet=s.panel(WHITE);
@@ -144,7 +144,7 @@ final class BookPages {
         u.gap(hero,6);LinearLayout row=u.row();
         String status=v.reviewing()?"今日复习":v.words.isEmpty()?"还没有单词":v.required==0?"新词已学完":"新词 "+v.fresh+" / "+v.required;
         u.add(row,u.fitStart(status,9,15,WHITE,true),0,29,1);
-        dueLabel=u.add(row,u.fit("到期复习 "+count+" 词",9,14,WHITE,false),0,29,1);
+        dueLabel=u.add(row,u.fit(a.getString(R.string.book_due,count),9,14,WHITE,false),0,29,1);
         dueLabel.setGravity(Gravity.END|Gravity.CENTER_VERTICAL);
         u.add(hero,row,MATCH,WRAP);u.gap(hero,11);
         boolean empty=v.words.isEmpty();
@@ -219,7 +219,7 @@ final class BookPages {
                 if(filter==0 || filter==1 && p==null || filter==2 && p!=null ||
                         filter==3 && p!=null && p.due<=now || filter==4 && v.mistakes.contains(card.id))found.add(card);
             }
-            count.setText("共 "+found.size()+" 条");hits.removeAllViews();
+            count.setText(a.getString(R.string.book_matches,found.size()));hits.removeAllViews();
             if(found.isEmpty())hits.addView(u.mid(filter==4?"没有匹配的错词":"没有匹配的单词",15,SUB,false));
             else hits.addView(s.list(key(),found.size(),i->{
                 Card card=found.get(i);Progress p=v.learned.get(card.id);
