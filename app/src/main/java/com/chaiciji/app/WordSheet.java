@@ -24,7 +24,7 @@ final class WordSheet extends LinearLayout {
     private final LinearLayout example,notes,attribution;
     private boolean soundShown,presented;
     private PronunciationPanel sounds;
-    private LinearLayout foot;
+    private LinearLayout foot,exampleBox;
     private final RewardArt foil;
     boolean answered,hint;
     WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer){
@@ -168,7 +168,7 @@ final class WordSheet extends LinearLayout {
         }
         if((answered || mode==1) && example.getChildCount()==0){
             u.gap(example,compact?12:18);
-            LinearLayout ex=u.col();u.pad(ex,compact?10:14,compact?8:13);
+            LinearLayout ex=exampleBox=u.col();u.pad(ex,compact?10:14,compact?8:13);
             ex.setBackground(u.shape(0xfff4f6f1,14));
             u.add(ex,u.txt("例句",12,TEAL,true),MATCH,WRAP);u.gap(ex,5);
             TextView line=u.txt(highlight(),16,INK,false);line.setLineSpacing(u.dp(3),1.08f);
@@ -176,6 +176,7 @@ final class WordSheet extends LinearLayout {
             if(isAttachedToWindow())Motion.enter(u,example,0,7,Motion.SWAP,34);
         }
         if(answered){
+            if(w.bilingual!=null && exampleBox!=null)exampleTools();
             if(w.morphology!=null)showParts(w.morphology,compact);
             if(!w.aliases.isEmpty()){
                 boolean nonstandard=w.word.equals("Celsius")||w.word.equals("sober");
@@ -191,13 +192,50 @@ final class WordSheet extends LinearLayout {
                 u.gap(attribution,16);
                 TextView src=u.txt("Tatoeba  #"+w.source+"  ·  "+w.author+"  ·  "+w.license,11,SUB,false);
                 u.click(src,()->new Popups(u,"例句来源").message(
-                        "Tatoeba  ·  "+w.author+"\nhttps://tatoeba.org/en/sentences/show/"+w.source+"\n\n"+w.license+"\n"+
+                        "Tatoeba  ·  "+w.author+"\nhttps://tatoeba.org/en/sentences/show/"+w.source+"\n\n中文由拆词记据英文翻译，朗读由设备离线合成。\n\n"+w.license+"\n"+
                         ("CC0".equals(w.license)?"https://creativecommons.org/publicdomain/zero/1.0/":"https://creativecommons.org/licenses/by/2.0/fr/"),
                         "关闭"));
                 src.setMinHeight(u.dp(44));
                 u.add(attribution,src,MATCH,WRAP);
                 if(isAttachedToWindow())Motion.enter(u,attribution,0,5,Motion.SWAP,68);
         }
+    }
+    private void exampleTools(){
+        LinearLayout tools=u.row();
+        u.gap(exampleBox,6);
+        TextView zh=u.txt(w.bilingual.translation,15,INK,false);
+        zh.setLineSpacing(u.dp(3),1.05f);
+        TextView toggle=u.fit("查看译文",10,14,TEAL,true);
+        toggle.setBackground(u.shape(AQUA,12));
+        u.click(toggle,()->{
+            boolean open=zh.getParent()!=null;
+            if(open)exampleBox.removeView(zh);
+            else u.add(exampleBox,zh,MATCH,WRAP);
+            toggle.setText(open?"查看译文":"收起译文");
+        });
+        u.add(tools,toggle,0,48,1);
+        for(boolean us:new boolean[]{false,true}){
+            u.gap(tools,4);
+            String label=us?"美音朗读":"英音朗读";
+            TextView play=u.fit(label,10,14,TEAL,true);
+            play.setContentDescription("播放例句，"+(us?"美音":"英音")+"，"+w.word);
+            play.setBackground(u.shape(WHITE,12));
+            u.click(play,()->{
+                if(!isShown() || !isAttachedToWindow() || u.ctx instanceof MainActivity && ((MainActivity)u.ctx).busy)return;
+                if(play.isSelected()){u.speech.stop();return;}
+                u.speech.play(w,w.bilingual.audio,us,PronunciationPanel.speed(u),status->{
+                    boolean loading=status==SpeechPlayer.Status.PREPARING,playing=status==SpeechPlayer.Status.PLAYING;
+                    play.setSelected(playing||loading);
+                    play.setText(loading?"准备中":playing?"停止朗读":label);
+                    play.setContentDescription((playing || loading?"停止":"播放")+"例句，"+(us?"美音":"英音")+"，"+w.word);
+                    play.setBackground(u.shape(playing||loading?AQUA:WHITE,12));
+                    if(status==SpeechPlayer.Status.FAILED && u.ctx instanceof MainActivity)
+                        ((MainActivity)u.ctx).toast("暂时无法朗读，请再次点按重试");
+                });
+            });
+            u.add(tools,play,0,48,1);
+        }
+        u.add(exampleBox,tools,MATCH,WRAP);
     }
     private static final Pattern PARTS=Pattern.compile("(?:^|　)((?:[a-z]+\\.)+|情态动词)");
     private void showParts(Morphology m,boolean compact){

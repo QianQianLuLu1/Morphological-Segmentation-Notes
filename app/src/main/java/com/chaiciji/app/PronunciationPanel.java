@@ -81,6 +81,10 @@ final class PronunciationPanel extends LinearLayout {
         }));
         postInvalidateOnAnimation();
     }
+    static float speed(Ui u){
+        int rate=u.glass.prefs.getInt(SPEED,1);
+        return rate>=0 && rate<RATES.length?RATES[rate]:1f;
+    }
     private boolean visiblePage(){
         if(!isAttachedToWindow() || !isShown())return false;
         for(ViewParent p=getParent();p!=null;p=p.getParent())if(p==u.currentPage)return true;
@@ -125,9 +129,7 @@ final class PronunciationPanel extends LinearLayout {
             // A graded card is still attached until the asynchronous save finishes.
             if(u.ctx instanceof MainActivity && ((MainActivity)u.ctx).busy)return;
             requested=true;
-            int rate=u.glass.prefs.getInt(SPEED,1);
-            float speed=rate>=0 && rate<RATES.length?RATES[rate]:1f;
-            u.speech.play(card,reading,us,speed,this::state);
+            u.speech.play(card,reading,us,speed(u),this::state);
         }
         void state(Status status){
             boolean playing=status==Status.PLAYING,loading=status==Status.PREPARING;

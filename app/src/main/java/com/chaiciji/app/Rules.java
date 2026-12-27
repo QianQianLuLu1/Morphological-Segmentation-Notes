@@ -21,6 +21,15 @@ final class Rules {
             this.ukIpa=ukIpa;this.usIpa=usIpa;this.ukTokens=ukTokens;this.usTokens=usTokens;
         }
     }
+    static final class Example {
+        final String translation;
+        final Reading audio;
+        Example(String translation,byte[] ukTokens,byte[] usTokens){
+            this.translation=translation;
+            // Word readings start at one. Zero keeps the example in its own cache entry.
+            audio=new Reading(0,"例句",false,"","",ukTokens,usTokens);
+        }
+    }
     static final class Morphology {
         final String[] parts,types,glosses;
         final String hint;
@@ -47,6 +56,7 @@ final class Rules {
         }
     }
     static final class Card {
+        final Example bilingual;
         final Frequency frequency;
         final Lookup.Key key;
         final int id, level, tier;
@@ -77,6 +87,13 @@ final class Rules {
         Card(int id, String word, String spell, String ipa, String meaning, String example,
              int level, int tier, String aliases, String family, String source, String author, String license,
              boolean active,String clue,List<Reading> readings,Morphology morphology,Frequency frequency) {
+            this(id,word,spell,ipa,meaning,example,level,tier,aliases,family,source,author,license,
+                    active,clue,readings,morphology,frequency,null);
+        }
+        Card(int id, String word, String spell, String ipa, String meaning, String example,
+             int level, int tier, String aliases, String family, String source, String author, String license,
+             boolean active,String clue,List<Reading> readings,Morphology morphology,Frequency frequency,Example bilingual) {
+            this.bilingual=bilingual;
             this.frequency=frequency;
             this.key=new Lookup.Key(word,aliases,family);
             this.morphology=morphology;

@@ -13,7 +13,9 @@ final class SpeechAudio {
         return ids;
     }
 
-    static short[] pcm(float[] samples){
+    static short[] pcm(float[] samples){return pcm(samples,false);}
+
+    static short[] pcm(float[] samples,boolean sentence){
         int first=samples.length,last=-1,active=0;
         float peak=0;
         for(int i=0;i<samples.length;i++){
@@ -23,7 +25,7 @@ final class SpeechAudio {
             if(a>.002f){first=Math.min(first,i);last=i;}
         }
         if(!Float.isFinite(peak) || peak<.015f || peak>5f || active<200 || last-first<RATE*7/100
-                || samples.length>RATE*6)throw new IllegalArgumentException("Invalid speech signal");
+                || samples.length>RATE*(sentence?18:6))throw new IllegalArgumentException("Invalid speech signal");
         // Leave 60/100 ms either side for unvoiced onsets and quiet final consonants.
         int start=Math.max(0,first-RATE*60/1000);
         int end=Math.min(samples.length,last+1+RATE/10);

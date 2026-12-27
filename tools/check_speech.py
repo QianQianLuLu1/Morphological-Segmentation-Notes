@@ -21,9 +21,13 @@ def pronunciations():
                 for i in range(1, len(ipa.split(', '))+1)]
         rows = db.execute('SELECT card,reading,word,uk_tokens,us_tokens FROM pronunciation '
                           'JOIN words ON words.id=card ORDER BY card,reading').fetchall()
+        sentences = db.execute('SELECT card,0,word,uk_tokens,us_tokens FROM examples '
+                               'JOIN words ON words.id=card ORDER BY card').fetchall()
+    if len(sentences) != 5377:
+        raise ValueError('Missing sentence speech')
     if len({k[0] for k in keys}) != 5377 or keys != [row[:3] for row in rows]:
         raise ValueError('Word list and pronunciation keys differ')
-    return [(card, idx, word, accent, ids) for card, idx, word, uk, us in rows
+    return [(card, idx, word, accent, ids) for card, idx, word, uk, us in rows + sentences
             for accent, ids in (('uk', uk), ('us', us))]
 
 
@@ -49,7 +53,7 @@ def create_measurement(speed):
         active = np.flatnonzero(np.abs(wave) > .01)
         duration = len(wave)/24
         sound = int(active[-1]-active[0]+1)/24 if active.size else 0
-        valid = (np.isfinite(wave).all() and .015 <= peak <= 5 and 150 <= duration <= 6000
+        valid = (np.isfinite(wave).all() and .015 <= peak <= 5 and 150 <= duration <= (18000 if idx == 0 else 6000)
                  and sound >= 70 and active.size >= 200)
         return (card, idx, word, accent, ids.hex(), round(duration), round(sound), round(peak, 5),
                 hashlib.sha256(wave.tobytes()).hexdigest(), 'OK' if valid else 'CHECK')

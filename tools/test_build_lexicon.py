@@ -23,6 +23,26 @@ class LexiconTest(unittest.TestCase):
             self.assertEqual(5377,db.execute("SELECT COUNT(*) FROM frequency").fetchone()[0])
             self.assertEqual(1,db.execute("SELECT COUNT(DISTINCT occurrences6) FROM frequency WHERE card IN (2778,2779)").fetchone()[0])
 
+    def test_examples_cover_all_senses_and_do_not_share_a_word_clip(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            self.assertEqual((5377,5377,5377),db.execute(
+                "SELECT count(*),count(DISTINCT uk_tokens),count(DISTINCT us_tokens) FROM examples").fetchone())
+            self.assertEqual(0,db.execute(
+                "SELECT count(*) FROM examples e JOIN pronunciation p USING(card) WHERE "
+                "e.uk_tokens=p.uk_tokens OR e.us_tokens=p.us_tokens OR length(e.translation)<3").fetchone()[0])
+            self.assertIn("United Nations",db.execute("SELECT translation FROM examples WHERE card=3").fetchone()[0])
+            for card,idx in ((2779,1),(3914,2),(435,1)):
+                self.assertEqual(1,db.execute(
+                    "SELECT count(*) FROM examples e JOIN pronunciation p USING(card) WHERE "
+                    "instr(e.uk_tokens,p.uk_tokens)>0 AND instr(e.us_tokens,p.us_tokens)>0 AND card=? AND reading=?",
+                    (card,idx)).fetchone()[0])
+
+    def test_stale_sentence_is_rejected(self):
+        self.rows[0]["example"]="A small boat crossed the river."
+        with self.assertRaisesRegex(ValueError,"example mismatch"):
+            self.build()
+
     def test_mnemonics_survive_build_and_match_the_exact_word(self):
         self.build()
         with closing(sqlite3.connect(builder.OUT)) as db:

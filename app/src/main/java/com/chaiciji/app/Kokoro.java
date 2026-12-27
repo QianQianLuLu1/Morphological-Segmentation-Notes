@@ -78,7 +78,7 @@ final class Kokoro implements AutoCloseable {
                 FloatBuffer samples=((OnnxTensor)result.get(0)).getFloatBuffer();
                 float[] waveform=new float[samples.remaining()];
                 samples.get(waveform);
-                return SpeechAudio.pcm(waveform);
+                return SpeechAudio.pcm(waveform,reading.index==0);
             }finally{
                 synchronized(this){running=null;}
             }

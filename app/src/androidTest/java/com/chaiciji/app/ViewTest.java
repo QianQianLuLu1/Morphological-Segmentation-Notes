@@ -302,6 +302,32 @@ public final class ViewTest {
         });
     }
 
+    @Test public void bilingualToolsOnlyAppearAfterAnswerAndTranslationIsOptional() throws Exception {
+        Store.Catalog library=Store.readLibrary(context());
+        runOnMain(()->{
+            Ui ui=new Ui(context());
+            for(int mode=0;mode<3;mode++){
+                WordSheet sheet=new WordSheet(ui,library.byId[3],mode,false,null);
+                String translated="UN 是 United Nations（联合国）的缩写。";
+                if(mode!=0){
+                    if(mode==2)sheet.showHint();
+                    assertNull(find(sheet,"查看译文"));
+                    assertNull(find(sheet,"英音朗读"));
+                    assertNull(find(sheet,"美音朗读"));
+                    assertNull(find(sheet,translated));
+                    sheet.showAnswer();
+                }
+                assertNotNull(find(sheet,"英音朗读"));
+                assertNotNull(find(sheet,"美音朗读"));
+                assertNull(find(sheet,translated));
+                assertTrue(find(sheet,"查看译文").performClick());
+                assertNotNull(find(sheet,translated));
+                assertTrue(find(sheet,"收起译文").performClick());
+                assertNull(find(sheet,translated));
+            }
+        });
+    }
+
     @Test public void wordPartsAreVisibleOnlyWithTheFullAnswer() throws Exception {
         Store.Catalog library=Store.readLibrary(context());
         runOnMain(()->{

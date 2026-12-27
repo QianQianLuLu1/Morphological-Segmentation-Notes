@@ -49,6 +49,19 @@ def standalone(phones, british):
     return bytes(BOUNDARIES[c] if c in BOUNDARIES else VOCAB[c] for c in form)
 
 
+# Additional symbols used by contextual Misaki readings and punctuation.
+SENTENCE_VOCAB = {**VOCAB, ',': 3, '.': 4, '!': 5, '?': 6, '“': 14, '”': 15, 'ɐ': 70, 'ʔ': 148}
+
+
+def sentence(phones, accent):
+    if (not 3 <= len(phones) <= 510 or phones.strip() != phones or ' ' not in phones
+            or set(phones).difference(SENTENCE_VOCAB)
+            or set(phones).intersection('Oæɾᵻ' if accent == 'uk' else 'Qaɒː')
+            or not re.search('[AIQWOYæɛəɪʊuʌɜɑɔiɒaᵊᵻ]', phones)):
+        raise ValueError(f"Invalid {accent} sentence: {phones}")
+    return bytes(SENTENCE_VOCAB[c] for c in phones)
+
+
 def encode(r, accent):
     phones, ipa = r[accent+'_phones'], r[accent+'_ipa']
     british = accent == 'uk'

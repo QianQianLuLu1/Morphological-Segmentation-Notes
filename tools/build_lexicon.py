@@ -9,6 +9,7 @@ else:
     import pronunciation
 BASE=Path(__file__).resolve().parents[1]
 SRC=BASE/'tools/lexicon.tsv'
+EXAMPLES=BASE/'tools/examples.tsv'
 MORPHOLOGY=BASE/'tools/morphology.tsv'
 OUT=BASE/'app/src/main/assets/cet.sqlite'
 # v1 identified a syllabus sense by its numbered source row, even for homographs.
@@ -194,11 +195,30 @@ def frequency(rows):
     require(set(bank)<={r[1].casefold() for r in rows},'unknown frequency word')
     return [(r[0],*bank.get(r[1].casefold(),(0,0,0,0))) for r in rows]
 
+def examples(rows):
+    with EXAMPLES.open(encoding='utf8',newline='') as stream:
+        records=list(csv.DictReader(stream,delimiter='\t'))
+    require(len(records)==len(rows),'incomplete bilingual examples')
+    result=[]
+    for r,word in zip(records,rows):
+        card=int(r['card'])
+        require((card,r['word'],r['example'])==(word[0],word[1],word[5]),f'example mismatch {card}')
+        translation=r['translation']
+        require(3<=len(translation)<=100 and translation==translation.strip()
+                and re.search('[一-龥]',translation) and translation[-1] in '。？！…”'
+                and not re.search(r'[\r\t\n|]|待补|<think>|原文：|译文：',translation),f'bad translation {card}')
+        result.append((card,translation,pronunciation.sentence(r['uk_phones'],'uk'),
+                       pronunciation.sentence(r['us_phones'],'us')))
+    for i in (2,3):
+        require(len(set(e[i] for e in result))==len(rows),'repeated example speech')
+    return result
+
 def run(verify=False,pdf=None):
     rows=payload(pdf)
     speech=pronunciation.readings(rows)
     notes=morphology(rows)
     counts=frequency(rows)
+    sentences=examples(rows)
     if not verify:
         OUT.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:
@@ -216,6 +236,8 @@ def run(verify=False,pdf=None):
                 label TEXT NOT NULL, is_primary INTEGER NOT NULL CHECK(is_primary IN (0,1)),
                 uk_ipa TEXT NOT NULL, us_ipa TEXT NOT NULL, uk_tokens BLOB NOT NULL, us_tokens BLOB NOT NULL,
                 PRIMARY KEY(card,reading)) WITHOUT ROWID;
+              CREATE TABLE examples(card INTEGER PRIMARY KEY REFERENCES words(id),translation TEXT NOT NULL,
+                uk_tokens BLOB NOT NULL,us_tokens BLOB NOT NULL);
               CREATE TABLE frequency(card INTEGER PRIMARY KEY REFERENCES words(id),reading4 INTEGER NOT NULL,
                 occurrences6 INTEGER NOT NULL,months6 INTEGER NOT NULL,years6 INTEGER NOT NULL);
               CREATE TABLE morphology(card INTEGER PRIMARY KEY REFERENCES words(id),
@@ -225,6 +247,7 @@ def run(verify=False,pdf=None):
             c.executemany("INSERT INTO pronunciation VALUES(?,?,?,?,?,?,?,?)",speech)
             c.executemany("INSERT INTO morphology VALUES(?,?,?,?,?)",notes)
             c.executemany("INSERT INTO frequency VALUES(?,?,?,?,?)",counts)
+            c.executemany("INSERT INTO examples VALUES(?,?,?,?)",sentences)
             c.commit()
             c.close()
             os.replace(tmp,OUT)
@@ -232,6 +255,8 @@ def run(verify=False,pdf=None):
     require(db.execute('PRAGMA integrity_check').fetchone()[0]=='ok','broken database')
     require(db.execute('PRAGMA user_version').fetchone()[0]==5,'Expected v5 lexicon')
     require(db.execute('SELECT * FROM frequency ORDER BY card').fetchall()==counts,'frequency data differs')
+    require(db.execute('SELECT * FROM examples ORDER BY card').fetchall()==sentences,'example data differs')
+    print('Translated examples:',len(sentences),'UK/US sentence readings:',len(sentences)*2)
     print('Frequency: CET4 reading',sum(r[1]>0 for r in counts),'CET6',sum(r[2]>0 for r in counts))
     require(db.execute('SELECT * FROM morphology ORDER BY card').fetchall()==notes,'morphology data differs')
     require(not db.execute('PRAGMA foreign_key_check').fetchall(),'dangling library references')

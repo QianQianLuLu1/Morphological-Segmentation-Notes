@@ -140,8 +140,9 @@ public final class Store extends Application {
             Cursor speech=dict.rawQuery("SELECT card,reading,label,is_primary,uk_ipa,us_ipa,uk_tokens,us_tokens "+
                     "FROM pronunciation ORDER BY card,reading",null);
             Cursor c=dict.rawQuery("SELECT id,word,spell,ipa,meaning,example,level,rarity,aliases,family,"+
-                    "sentence_id,author,license,active,clue,m.parts,m.types,m.meanings,m.hint,f.reading4,f.occurrences6,f.months6,f.years6 "+
-                    "FROM words JOIN frequency f ON f.card=words.id LEFT JOIN morphology m ON m.card=words.id ORDER BY display_order",null)) {
+                    "sentence_id,author,license,active,clue,m.parts,m.types,m.meanings,m.hint,f.reading4,f.occurrences6,f.months6,f.years6,"+
+                    "e.translation,e.uk_tokens,e.us_tokens "+
+                    "FROM words JOIN examples e ON e.card=words.id JOIN frequency f ON f.card=words.id LEFT JOIN morphology m ON m.card=words.id ORDER BY display_order",null)) {
             Map<Integer,List<Reading>> readings=new HashMap<>();
             while(speech.moveToNext()){
                 readings.computeIfAbsent(speech.getInt(0),id->new ArrayList<>(1))
@@ -156,7 +157,8 @@ public final class Store extends Application {
                         c.getString(5),c.getInt(6),c.getInt(7),c.getString(8),c.getString(9),c.getString(10),
                         c.getString(11),c.getString(12),c.getInt(13)==1,c.getString(14),sounds,
                         c.isNull(15)?null:new Morphology(c.getString(15),c.getString(16),c.getString(17),c.getString(18)),
-                        new Frequency(c.getInt(19),c.getInt(20),c.getInt(21),c.getInt(22))));
+                        new Frequency(c.getInt(19),c.getInt(20),c.getInt(21),c.getInt(22)),
+                        new Example(c.getString(23),c.getBlob(24),c.getBlob(25))));
             }
         }
         if(out.size()<Catalog.ORIGINAL_COUNT)throw new CatalogException("Incomplete library");

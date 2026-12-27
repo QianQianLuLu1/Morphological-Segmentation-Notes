@@ -24,6 +24,15 @@ public class SpeechAudioTest {
         assertTrue(pcm[first+3100]<-26000 && pcm[first+3100]>Short.MIN_VALUE);
         assertTrue(first>=960 && pcm.length-last>=1400);
     }
+    @Test public void longerExamplesKeepTheirEndingWithoutRelaxingWordLimits(){
+        float[] wave=new float[SpeechAudio.RATE*8];
+        Arrays.fill(wave,.25f);
+        assertThrows(IllegalArgumentException.class,()->SpeechAudio.pcm(wave));
+        assertEquals(wave.length,SpeechAudio.pcm(wave,true).length);
+        float[] tooLong=new float[SpeechAudio.RATE*19];
+        Arrays.fill(tooLong,.25f);
+        assertThrows(IllegalArgumentException.class,()->SpeechAudio.pcm(tooLong,true));
+    }
     @Test public void unusableAudioNeverEntersPlayback(){
         assertThrows(IllegalArgumentException.class,()->SpeechAudio.pcm(new float[24000]));
         float[] wave=new float[24000];

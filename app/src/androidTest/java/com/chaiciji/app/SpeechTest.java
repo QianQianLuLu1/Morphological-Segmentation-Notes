@@ -364,6 +364,19 @@ public class SpeechTest {
         }finally{inst.runOnMainSync(()->{if(controller.get()!=null)controller.get().close();});}
     }
 
+    @Test public void exampleIsDistinctFromWordAndSpeaksBothAccents() throws Exception {
+        Card card=Store.readLibrary(context).byId[3914];
+        assertEquals(0,card.bilingual.audio.index);
+        try(Kokoro model=new Kokoro(context.getAssets())){
+            short[] word=model.synthesize(card.primaryReading(),true,1f,()->false);
+            short[] us=model.synthesize(card.bilingual.audio,true,1f,()->false);
+            short[] uk=model.synthesize(card.bilingual.audio,false,1f,()->false);
+            assertTrue(us.length>2*word.length);
+            assertTrue(uk.length>2*word.length);
+            assertFalse(Arrays.equals(us,uk));
+        }
+    }
+
     @Test public void realOfflineModelUsesBothAccentsAndEachSense() throws Exception {
         Card[] cards=Store.readLibrary(context).byId;
         long start=SystemClock.elapsedRealtime();
