@@ -8,9 +8,6 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 
-import numpy as np
-import onnxruntime as ort
-
 ASSETS = Path(__file__).resolve().parents[1] / 'app/src/main/assets'
 SPEECH = ASSETS / 'speech'
 
@@ -35,6 +32,9 @@ def pronunciations():
 
 
 def create_measurement(speed):
+    import numpy as np
+    import onnxruntime as ort
+
     options = ort.SessionOptions()
     options.intra_op_num_threads = 1
     options.inter_op_num_threads = 1
@@ -64,6 +64,8 @@ def create_measurement(speed):
 
 
 def check(output, jobs, speed=1.0, subset='all'):
+    import onnxruntime as ort
+
     if jobs < 1:
         raise ValueError("Use at least one synthesis worker")
     expected = pronunciations()
