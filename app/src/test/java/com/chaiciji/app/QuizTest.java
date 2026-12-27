@@ -61,4 +61,23 @@ public class QuizTest {
         assertEquals(Quiz.SPELL,single.get(0).kind);
         assertTrue(Quiz.draw(List.of(a),List.of(a),all,Quiz.CHOICE,5,new Random()).isEmpty());
     }
+    @Test public void equivalentDefinitionsAreRuledOutWithoutReshufflingTheWholeBookForEveryWord(){
+        List<Card> all=new ArrayList<>();
+        for(int i=0;i<250;i++)all.add(card(i+1,"word"+i,"同一种释义",""));
+        int[] calls={0};
+        Random random=new Random(1){
+            @Override public int nextInt(int n){calls[0]++;return super.nextInt(n);}
+        };
+        assertTrue(Quiz.draw(all,all,all,Quiz.CHOICE,20,random).isEmpty());
+        assertTrue("Repeated shuffles "+calls[0],calls[0]<3*all.size());
+        all.add(card(251,"other","可以区分的词义",""));
+        assertEquals(20,Quiz.draw(all,all,all,Quiz.CHOICE,20,new Random(3)).size());
+    }
+    @Test public void customDefinitionsHideTheSpellingAndNeedAUsableClue(){
+        Card english=WordIndex.entry(-1,"space ship","A SPACE   SHIP for travel.",List.of());
+        assertEquals("A … for travel.",Quiz.definition(english));
+        Card onlyAnswer=WordIndex.entry(-2,"ice cream","Ice cream!",List.of());
+        assertEquals("",Quiz.definition(onlyAnswer));
+        assertEquals("空间站",Quiz.definition(WordIndex.entry(-3,"station","station 空间站",List.of())));
+    }
 }

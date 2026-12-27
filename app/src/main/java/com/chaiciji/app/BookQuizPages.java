@@ -5,7 +5,6 @@ import android.text.InputType;
 import android.view.Gravity;
 import android.widget.*;
 import java.util.*;
-import java.util.regex.Pattern;
 import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.Rules.*;
 
@@ -78,7 +77,9 @@ final class BookQuizPages {
             for(int j=i;j<i+2;j++){
                 int option=j;
                 if(j>i)u.gap(row,8);
-                TextView button=u.button(KINDS[j],kind==j?INK:WASH,kind==j?WHITE:INK,()->{kind=option;setup(mistakes);});
+                TextView button=u.button(KINDS[j],kind==j?INK:WASH,kind==j?WHITE:INK,()->{
+                    if(!a.busy){kind=option;setup(mistakes);}
+                });
                 button.setSelected(kind==j);u.add(row,button,0,48,1);
             }
             u.add(form,row,MATCH,WRAP);u.gap(form,8);
@@ -97,23 +98,37 @@ final class BookQuizPages {
             if(mistakes)pages.list(4);else pages.dashboard();
         });
     }
-    private static String definition(Card c){
-        String text=Quiz.clue(c);
-        if(!text.isEmpty())return text;
-        return c.meaning.replaceAll("(?iu)"+Pattern.quote(c.word),"…");
-    }
     private void start(){
+        if(a.busy)return;
         Books.Volume v=pages.book();
+        if(mistakes?v.mistakes.isEmpty():v.learned.isEmpty()){
+            a.toast(mistakes?"本书暂时没有错词":"请先学习本书的单词");return;
+        }
+        int format=kind,amount=size;
+        boolean wrongOnly=mistakes;
+        List<Quiz.Question> built=new ArrayList<>();
+        a.update(db->{
+            built.clear();
+            built.addAll(draw(v,db.catalog.dictionary,wrongOnly,format,Quiz.SIZES[amount]));
+        },session->{
+            if(built.isEmpty()){
+                a.toast(format==3 || format==0?"请为单词补充能提示词义的释义":"当前题型没有合适的词，试试看义拼写");return;
+            }
+            kind=format;size=amount;mistakes=wrongOnly;
+            questions.clear();questions.addAll(built);submitted.clear();pending=null;
+            uid=UUID.randomUUID().toString();index=0;render("");
+        });
+    }
+    private static List<Quiz.Question> draw(Books.Volume v,WordIndex dictionary,boolean mistakes,int kind,int limit){
+        List<Quiz.Question> questions=new ArrayList<>();
         List<Card> pool=new ArrayList<>(),known=new ArrayList<>();
         for(int id:v.learned.keySet()){
-            Card word=pages.card(id);
+            Card word=v.card(dictionary,id);
             if(word==null)continue;
             known.add(word);
             if(!mistakes || v.mistakes.contains(id))pool.add(word);
         }
-        int limit=Quiz.SIZES[size];
         Random random=new Random();
-        questions.clear();submitted.clear();pending=null;
         if(kind!=3){
             int type=kind==1?Quiz.SPELL:kind==2?Quiz.CHOICE:Quiz.MIX;
             questions.addAll(Quiz.draw(pool,known,v.words,type,limit,random));
@@ -124,13 +139,12 @@ final class BookQuizPages {
             Collections.shuffle(pool,random);
             for(Card word:pool){
                 if(questions.size()>=limit)break;
-                if(used.add(word.spell))questions.add(new Quiz.Question(word,Books.TEXT,Collections.emptyList(),false));
+                if(!used.contains(word.spell) && !Quiz.definition(word).isEmpty()){
+                    used.add(word.spell);questions.add(new Quiz.Question(word,Books.TEXT,Collections.emptyList(),false));
+                }
             }
         }
-        if(questions.isEmpty()){
-            a.toast(pool.isEmpty()?"请先学习本书的单词":"当前题型没有合适的词，试试看义拼写");return;
-        }
-        uid=UUID.randomUUID().toString();index=0;render("");
+        return questions;
     }
     private boolean correct(int i){
         Quiz.Question q=questions.get(i);
@@ -175,10 +189,10 @@ final class BookQuizPages {
                 u.add(pair,play,0,50,1);
             }
             u.add(form,pair,MATCH,WRAP);
-            if(q.hint){u.gap(form,10);u.add(form,u.txt("同音提示  "+definition(q.word),15,SUB,false),MATCH,WRAP);}
+            if(q.hint){u.gap(form,10);u.add(form,u.txt("同音提示  "+Quiz.definition(q.word),15,SUB,false),MATCH,WRAP);}
         }else{
             u.add(form,u.txt(q.kind==Quiz.CHOICE?"选出对应的单词":"写出对应的单词",15,TEAL,true),MATCH,WRAP);
-            u.gap(form,10);u.add(form,u.txt(definition(q.word),20,INK,true),MATCH,WRAP);
+            u.gap(form,10);u.add(form,u.txt(Quiz.definition(q.word),20,INK,true),MATCH,WRAP);
         }
         u.add(body,form,MATCH,WRAP);u.gap(body,15);
         if(!done && q.kind==Quiz.CHOICE){

@@ -50,6 +50,18 @@ final class Quiz {
         String text=NON_CHINESE.matcher(SPOILER.matcher(first).replaceAll("")).replaceAll("");
         return text.replaceAll("^[，、；]+|[，、；]+$","");
     }
+    static String definition(Card c){
+        String text=clue(c);
+        if(text.codePoints().anyMatch(Character::isLetter))return text;
+        // Custom glosses may be entirely in English. Do not turn a repeated
+        // spelling into a prompt made of punctuation alone.
+        String spelling=c.word.replaceAll("\\s+"," ");
+        String gloss=c.meaning.replaceAll("\\s+"," ");
+        text=gloss.replaceAll("(?iu)"+Pattern.quote(spelling),"…");
+        if(normalized(text).contains(normalized(spelling)))
+            text=normalized(text).replace(normalized(spelling),"…");
+        return text.codePoints().anyMatch(Character::isLetterOrDigit)?text:"";
+    }
     static final class Question {
         final Card word;
         final int kind;
@@ -118,16 +130,18 @@ final class Quiz {
         Collections.shuffle(targets,rng);
         Set<String> used=new HashSet<>();
         Meanings meanings=kind!=SPELL && learned.size()>1?new Meanings(library):null;
+        Set<Set<String>> noOptions=new HashSet<>();
         boolean choiceFirst=rng.nextBoolean();
         for(Card w:targets){
             if(result.size()>=limit)break;
             if(!w.active || !used.add(w.spell))continue;
             boolean multi=kind==CHOICE || kind==MIX && (result.size()%2==0)==choiceFirst;
-            if(multi && meanings!=null && !meanings.get(w.spell).isEmpty() && !clue(w).isEmpty()){
+            Set<String> senses=multi && meanings!=null?meanings.get(w.spell):Collections.emptySet();
+            if(!senses.isEmpty() && !noOptions.contains(senses) && !clue(w).isEmpty()){
                 Collections.shuffle(options,rng);
                 List<Card> picks=new ArrayList<>();picks.add(w);
                 Set<String> labels=new HashSet<>();labels.add(w.spell);
-                Set<String> taken=new HashSet<>(meanings.get(w.spell));
+                Set<String> taken=new HashSet<>(senses);
                 for(Card c:options){
                     if(!c.active || !labels.add(c.spell))continue;
                     Set<String> candidate=meanings.get(c.spell);
@@ -138,6 +152,9 @@ final class Quiz {
                 if(picks.size()>1){
                     Collections.shuffle(picks,rng);result.add(new Question(w,CHOICE,picks,false));continue;
                 }
+                // Every candidate already overlapped the prompt. Equivalent
+                // senses in a large imported book would repeat the same scan.
+                noOptions.add(senses);
             }
             if(kind!=CHOICE && w.primaryReading()!=null)
                 result.add(new Question(w,SPELL,Collections.emptyList(),sameSound(w,library)));
