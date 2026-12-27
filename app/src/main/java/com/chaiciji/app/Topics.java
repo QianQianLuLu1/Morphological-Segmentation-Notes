@@ -26,6 +26,14 @@ final class Topics {
             List<String> distinct=new ArrayList<>(glosses);
             return String.join("、",distinct.subList(0,Math.min(3,distinct.size())))+(distinct.size()>3?"等":"");
         }
+        String examples(){
+            Set<String> words=new LinkedHashSet<>();
+            for(Card c:cards){
+                words.add(c.word);
+                if(words.size()==3)break;
+            }
+            return String.join("   ·   ",words);
+        }
     }
     Topics(Screens screens){s=screens;a=s.a;u=s.u;}
     private List<Group> groups(){
@@ -36,7 +44,7 @@ final class Topics {
             for(int i=0;i<m.parts.length;i++)if(m.types[i].equals(KINDS[kind])){
                 Group g=all.computeIfAbsent(m.parts[i],Group::new);
                 if(g.cards.isEmpty() || g.cards.get(g.cards.size()-1)!=c)g.cards.add(c);
-                g.glosses.add(m.glosses[i]);
+                Collections.addAll(g.glosses,m.glosses[i].split("、"));
             }
         }
         List<Group> result=new ArrayList<>(all.values());
@@ -70,19 +78,17 @@ final class Topics {
         u.pad(top,18,4);
         u.add(top,u.segment(KINDS,kind,i->{if(kind!=i){kind=i;open();}}),MATCH,44);
         List<Group> groups=groups();
-        u.add(top,u.fitStart("共 "+groups.size()+" 组  ·  按关联词数量排列",10,14,SUB,false),MATCH,39);
+        u.add(top,u.fitStart("共 "+groups.size()+" 组  ·  按关联词卡数排列",10,14,SUB,false),MATCH,39);
         u.add(view,top,MATCH,WRAP);
         u.add(view,s.list("topics/"+kind,groups.size(),i->{
             Group g=groups.get(i);
             LinearLayout item=s.panel(WHITE),head=u.row();
             u.pad(item,15,12);
             u.add(head,u.fitStart(g.part,12,21,TEAL,true),0,30,1);
-            u.add(head,u.chip(g.cards.size()+" 词",AQUA,TEAL),WRAP,26);
+            u.add(head,u.chip(g.cards.size()+" 张",AQUA,TEAL),WRAP,26);
             u.add(item,head,MATCH,WRAP);
             u.add(item,u.txt(g.title(),15,INK,true),MATCH,WRAP);u.gap(item,5);
-            StringJoiner examples=new StringJoiner("   ·   ");
-            for(int k=0;k<Math.min(3,g.cards.size());k++)examples.add(g.cards.get(k).word);
-            TextView sample=u.txt(examples.toString(),14,SUB,false);
+            TextView sample=u.txt(g.examples(),14,SUB,false);
             sample.setSingleLine();sample.setEllipsize(TextUtils.TruncateAt.END);
             u.add(item,sample,MATCH,WRAP);
             u.click(item,()->{current=g;words();});return item;
@@ -92,7 +98,7 @@ final class Topics {
     private void words(){
         Group g=current;
         LinearLayout view=u.col(),top=u.col();
-        u.add(view,a.bar(g.part,true,u.chip(g.cards.size()+" 个关联词",AQUA,TEAL)),MATCH,57);
+        u.add(view,a.bar(g.part,true,u.chip(g.cards.size()+" 张词卡",AQUA,TEAL)),MATCH,57);
         u.pad(top,19,5);
         u.add(top,u.fitStart(g.title(),11,16,INK,true),MATCH,32);
         u.add(top,u.button("专题学习",MINT,INK,()->study(0,false,true)),MATCH,49);

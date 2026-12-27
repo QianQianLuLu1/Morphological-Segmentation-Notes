@@ -52,7 +52,10 @@ final class ReportPages {
         return total==0?"—":Math.round(100.0*n/total)+"%";
     }
     private String title(int id){
-        return id==ALL_BOOKS?"全部词书":id==CET?WordIndex.NAMES[0]:a.state.books.get(id).name;
+        if(id==ALL_BOOKS)return "全部词书";
+        if(id==CET)return WordIndex.NAMES[0];
+        String name=a.state.books.get(id).name;
+        return "全部词书".equals(name)?"自定义 · "+name:name;
     }
     private void chooseBook(){
         List<Integer> ids=new ArrayList<>(Arrays.asList(ALL_BOOKS,CET));
@@ -68,7 +71,9 @@ final class ReportPages {
         Statistics r=report;
         Statistics.Day today=r.days.getOrDefault(r.today,new Statistics.Day());
         LinearLayout body=u.col();
-        u.add(body,a.dropdown(title(book),this::chooseBook,WHITE),MATCH,47);u.gap(body,12);
+        TextView name=u.fit(title(book),11,16,INK,true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        u.add(body,a.dropdown(name,this::chooseBook,WHITE),MATCH,47);u.gap(body,12);
         if(book==CET){
             u.add(body,u.segment(Quiz.SCOPES,scope+1,i->{if(!a.busy){scope=i-1;load(false);}}),MATCH,46);u.gap(body,14);
         }
@@ -207,13 +212,17 @@ final class ReportPages {
     private void history(){
         Statistics r=report;
         LinearLayout view=u.col();
-        u.add(view,a.bar("历史成绩",true,u.chip(scope<0?title(book):Quiz.SCOPES[scope+1],AQUA,TEAL)),MATCH,66);
+        TextView tag=u.chip(scope<0?title(book):Quiz.SCOPES[scope+1],AQUA,TEAL);
+        tag.setMaxWidth(u.dp(128));
+        u.add(view,a.bar("历史成绩",true,tag),MATCH,66);
         if(r.rounds.isEmpty())u.add(view,u.placeholder(QUIZ,"还没有测试成绩"),MATCH,0,1);
         else u.add(view,s.list("scores/"+book+"/"+scope,r.rounds.size(),i->{
             Statistics.Result item=r.rounds.get(i);
             LinearLayout block=s.panel(WHITE),line=u.row();
             String name=item.book==CET?(item.wrongOnly?"错词 · ":"")+Quiz.KINDS[item.kind]:title(item.book)+" · 词书测试";
-            u.add(line,u.fitStart(name,9,16,INK,true),0,29,1);
+            TextView round=u.fitStart(name,9,16,INK,true);
+            round.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            u.add(line,round,0,29,1);
             u.add(line,u.chip(item.right+" / "+item.answered+" 正确",AQUA,TEAL),111,28);
             u.add(block,line,MATCH,29);u.gap(block,6);
             String stamp=STAMP.format(Instant.ofEpochMilli(item.started).atZone(ZoneId.systemDefault()));

@@ -55,6 +55,15 @@ public class StudyFlowTest {
             click(scene,"清除筛选");await(scene,"共 5377 张");
         }
     }
+    @Test public void rootSamplesDeduplicateSpellingsAndGlossesWithoutDroppingSenses(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");click(scene,"词根词缀专题");click(scene,"词根");
+            await(scene,"带来、带、放等");
+            await(scene,"abstract   ·   contract   ·   distract");
+            click(scene,"tract");await(scene,"7 张词卡");
+            click(scene,"专题学习");await(scene,"1 / 7");
+        }
+    }
     @Test public void rootsOfferRelatedWordsAndAnUnscoredStudySession(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");click(scene,"词根词缀专题");await(scene,"前缀");
