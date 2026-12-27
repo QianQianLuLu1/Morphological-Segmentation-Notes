@@ -181,17 +181,31 @@ def morphology(rows):
     require(len(result)>=500 and {rows[i-1][6] for i in ids}=={4,6},'insufficient morphology coverage')
     return sorted(result)
 
+def frequency(rows):
+    bank={}
+    with (BASE/'tools/frequency.tsv').open(encoding='utf8',newline='') as f:
+        for r in csv.DictReader(f,delimiter='\t'):
+            key=r['word']
+            a,b,m,y=(int(r[k]) for k in ('reading4','occurrences6','months6','years6'))
+            require(key not in bank and (a==0 or a>=12) and (a or b) and
+                    ((b,m,y)==(0,0,0) or (b>=4 and 2<=y<=min(m,6) and m<=min(b,13))),
+                    'invalid frequency '+key)
+            bank[key]=a,b,m,y
+    require(set(bank)<={r[1].casefold() for r in rows},'unknown frequency word')
+    return [(r[0],*bank.get(r[1].casefold(),(0,0,0,0))) for r in rows]
+
 def run(verify=False,pdf=None):
     rows=payload(pdf)
     speech=pronunciation.readings(rows)
     notes=morphology(rows)
+    counts=frequency(rows)
     if not verify:
         OUT.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:
             tmp=Path(temp)/'new.db'
             c=sqlite3.connect(tmp)
             c.executescript("""PRAGMA page_size=4096;
-              PRAGMA user_version=4;
+              PRAGMA user_version=5;
               CREATE TABLE words(id INTEGER PRIMARY KEY,word TEXT NOT NULL,spell TEXT NOT NULL,
               ipa TEXT NOT NULL,meaning TEXT NOT NULL,example TEXT NOT NULL,level INTEGER NOT NULL,
               rarity INTEGER NOT NULL,aliases TEXT NOT NULL,family TEXT NOT NULL,sentence_id TEXT NOT NULL,
@@ -202,18 +216,23 @@ def run(verify=False,pdf=None):
                 label TEXT NOT NULL, is_primary INTEGER NOT NULL CHECK(is_primary IN (0,1)),
                 uk_ipa TEXT NOT NULL, us_ipa TEXT NOT NULL, uk_tokens BLOB NOT NULL, us_tokens BLOB NOT NULL,
                 PRIMARY KEY(card,reading)) WITHOUT ROWID;
+              CREATE TABLE frequency(card INTEGER PRIMARY KEY REFERENCES words(id),reading4 INTEGER NOT NULL,
+                occurrences6 INTEGER NOT NULL,months6 INTEGER NOT NULL,years6 INTEGER NOT NULL);
               CREATE TABLE morphology(card INTEGER PRIMARY KEY REFERENCES words(id),
                 parts TEXT NOT NULL,types TEXT NOT NULL,meanings TEXT NOT NULL,hint TEXT NOT NULL);
             """)
             c.executemany("INSERT INTO words VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",rows)
             c.executemany("INSERT INTO pronunciation VALUES(?,?,?,?,?,?,?,?)",speech)
             c.executemany("INSERT INTO morphology VALUES(?,?,?,?,?)",notes)
+            c.executemany("INSERT INTO frequency VALUES(?,?,?,?,?)",counts)
             c.commit()
             c.close()
             os.replace(tmp,OUT)
     db=sqlite3.connect(OUT.resolve().as_uri()+'?mode=ro',uri=True)
     require(db.execute('PRAGMA integrity_check').fetchone()[0]=='ok','broken database')
-    require(db.execute('PRAGMA user_version').fetchone()[0]==4,'Expected v4 lexicon')
+    require(db.execute('PRAGMA user_version').fetchone()[0]==5,'Expected v5 lexicon')
+    require(db.execute('SELECT * FROM frequency ORDER BY card').fetchall()==counts,'frequency data differs')
+    print('Frequency: CET4 reading',sum(r[1]>0 for r in counts),'CET6',sum(r[2]>0 for r in counts))
     require(db.execute('SELECT * FROM morphology ORDER BY card').fetchall()==notes,'morphology data differs')
     require(not db.execute('PRAGMA foreign_key_check').fetchall(),'dangling library references')
     require(db.execute('SELECT * FROM pronunciation ORDER BY card,reading').fetchall()==speech,'pronunciation data differs')

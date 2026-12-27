@@ -184,6 +184,7 @@ final class WordSheet extends LinearLayout {
                 field(notes,"大纲并列词形",w.aliases+note);
             }
             if(!w.family.isEmpty())field(notes,"相关词",w.family);
+            if(!w.frequency.label().isEmpty())field(notes,"高频词 · 样本统计",w.frequency.label());
             if(notes.getChildCount()>0 && isAttachedToWindow())Motion.enter(u,notes,0,6,Motion.SWAP,56);
         }
         if((answered || mode==1) && !w.source.isEmpty() && attribution.getChildCount()==0){

@@ -85,6 +85,7 @@ final class StudyPages {
         u.add(tile,u.fit(text,9,15,INK,true),MATCH,25);
         u.click(tile,18,tap);u.add(tools,tile,0,MATCH,1);
     }
+    int order(){return a.prefs.getInt("learnOrder",0);}
     void goals(String draft){
         Learning.Overview o=a.state.learning;
         LinearLayout body=u.col(),box=s.panel(WHITE),row=u.row();
@@ -95,6 +96,18 @@ final class StudyPages {
                 ()->{u.dismissKeyboard(goal);s.exam.open(null);});
         u.add(plan,u.txt(o.plan==null?"按剩余词量自动安排进度，考前留出复习时间。":
                 o.goalLabel()+"，考试日期 "+java.time.LocalDate.ofEpochDay(o.plan.exam)+"。",14,TEAL,false),MATCH,WRAP);
+        s.line(plan);
+        s.entry(plan,GRAPH,"新词顺序",Frequency.ORDER[order()],()->{
+            u.dismissKeyboard(goal);
+            a.pick("今日学习的新词顺序",Frequency.ORDER,order(),i->{
+                a.prefs.edit().putInt("learnOrder",i).apply();
+                goals(draft());
+            });
+        });
+        if(order()!=0)u.add(plan,u.txt((order()==1?
+                "四级阅读样本（1995–2019）中同一拼写出现至少 12 次。":
+                "六级真题样本（2020–2025）中同一词条至少出现 4 次，跨两个年份。")+
+                "先复习，再从已收集的新词中优先学习高频词，自动补包也按此顺序。",13,TEAL,false),MATCH,WRAP);
         u.gap(plan,6);u.add(body,plan,MATCH,WRAP);u.gap(body,14);
         u.add(box,u.txt(o.plan==null?"每天学几个新词？":"手动目标",18,INK,true),MATCH,WRAP);
         u.gap(box,6);u.add(box,u.txt("三种模式共享目标，同一张词卡首次学习只计一次。",14,SUB,false),MATCH,WRAP);

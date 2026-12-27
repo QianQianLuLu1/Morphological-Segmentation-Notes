@@ -140,8 +140,8 @@ public final class Store extends Application {
             Cursor speech=dict.rawQuery("SELECT card,reading,label,is_primary,uk_ipa,us_ipa,uk_tokens,us_tokens "+
                     "FROM pronunciation ORDER BY card,reading",null);
             Cursor c=dict.rawQuery("SELECT id,word,spell,ipa,meaning,example,level,rarity,aliases,family,"+
-                    "sentence_id,author,license,active,clue,m.parts,m.types,m.meanings,m.hint "+
-                    "FROM words LEFT JOIN morphology m ON m.card=words.id ORDER BY display_order",null)) {
+                    "sentence_id,author,license,active,clue,m.parts,m.types,m.meanings,m.hint,f.reading4,f.occurrences6,f.months6,f.years6 "+
+                    "FROM words JOIN frequency f ON f.card=words.id LEFT JOIN morphology m ON m.card=words.id ORDER BY display_order",null)) {
             Map<Integer,List<Reading>> readings=new HashMap<>();
             while(speech.moveToNext()){
                 readings.computeIfAbsent(speech.getInt(0),id->new ArrayList<>(1))
@@ -155,7 +155,8 @@ public final class Store extends Application {
                 out.add(new Card(c.getInt(0),c.getString(1),c.getString(2),c.getString(3),c.getString(4),
                         c.getString(5),c.getInt(6),c.getInt(7),c.getString(8),c.getString(9),c.getString(10),
                         c.getString(11),c.getString(12),c.getInt(13)==1,c.getString(14),sounds,
-                        c.isNull(15)?null:new Morphology(c.getString(15),c.getString(16),c.getString(17),c.getString(18))));
+                        c.isNull(15)?null:new Morphology(c.getString(15),c.getString(16),c.getString(17),c.getString(18)),
+                        new Frequency(c.getInt(19),c.getInt(20),c.getInt(21),c.getInt(22))));
             }
         }
         if(out.size()<Catalog.ORIGINAL_COUNT)throw new CatalogException("Incomplete library");
@@ -315,7 +316,8 @@ public final class Store extends Application {
         void add(int card,int mode) {enroll(getWritableDatabase(),card,mode,System.currentTimeMillis());}
         /** Preserve the only open pack and its hidden slots. All automatic draws are
          * closed packs and share the reveal/collection transaction with manual draws. */
-        void fillToday(int mode,long now){
+        void fillToday(int mode,long now){fillToday(mode,now,0);}
+        void fillToday(int mode,long now,int focus){
             SQLiteDatabase db=getWritableDatabase();
             db.beginTransaction();
             try{
@@ -337,7 +339,7 @@ public final class Store extends Application {
                         need--;
                     }else if(!reserved.get(c.id))available.add(c);
                 }
-                for(int[] ids:Today.packs(available,need,random)){
+                for(int[] ids:Today.packs(available,need,random,focus)){
                     ContentValues v=new ContentValues();
                     v.put("pool",o.pool());v.put("count",ids.length);v.put("created",now);v.put("closed",1);
                     long id=db.insertOrThrow("packs",null,v);

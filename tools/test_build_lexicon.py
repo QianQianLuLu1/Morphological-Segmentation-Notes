@@ -14,6 +14,15 @@ else:
 
 
 class LexiconTest(unittest.TestCase):
+    def test_frequency_is_attached_by_spelling_without_merging_senses(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            self.assertEqual((65,11,6),db.execute("SELECT occurrences6,months6,years6 FROM frequency "
+                "JOIN words ON id=card WHERE word='science'").fetchone())
+            self.assertEqual(4345,db.execute("SELECT reading4 FROM frequency JOIN words ON id=card WHERE word='the'").fetchone()[0])
+            self.assertEqual(5377,db.execute("SELECT COUNT(*) FROM frequency").fetchone()[0])
+            self.assertEqual(1,db.execute("SELECT COUNT(DISTINCT occurrences6) FROM frequency WHERE card IN (2778,2779)").fetchone()[0])
+
     def test_mnemonics_survive_build_and_match_the_exact_word(self):
         self.build()
         with closing(sqlite3.connect(builder.OUT)) as db:

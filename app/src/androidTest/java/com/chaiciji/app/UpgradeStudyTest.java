@@ -41,6 +41,20 @@ public class UpgradeStudyTest {
         Learning.answer(db,r,0,right?card.word:"",t);
         return r;
     }
+    @Test public void priorityPacksPreferReadingFrequencyButNeverDisplaceDueReviews(){
+        Learning.target(db,5,now);
+        int old=take(1,2);
+        rate(old,2,0,now-3600000);
+        store.fillToday(0,now,1);
+        State s=store.state();
+        assertEquals(old,Today.next(s,0,now,1).word.id);
+        assertEquals(4,s.counts(0,now)[0]);
+        for(int id:s.modes.get(0).keySet())assertTrue(s.card(id).frequency.reading4>0);
+        rate(old,2,2,now);
+        s=store.state();
+        assertEquals(old==4827?"to":"the",s.card(Today.next(s,0,now,1).word.id).word);
+        assertEquals(1,s.learning.fresh);
+    }
     @Test public void v2BackupKeepsGoldPlanAndHistory() throws Exception {
         File f=File.createTempFile("history-v2-",".ccj",context.getCacheDir());
         try{

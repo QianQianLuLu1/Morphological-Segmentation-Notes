@@ -4,6 +4,58 @@
 
 本版为 600 张词卡编写中文构词提示，涵盖常见词根、词缀、词干和复合词。分段按卡面拼写标注，结合当前义项帮助记忆。部分解释采用联想，不能代替完整的历史词源考证。
 
+高频词的统计范围
+
+四级阅读采用 CET4-WordCloud 收录的 1995–2019 年四级阅读样本文本词项，含题干。合并大小写后，同一拼写出现 12 次及以上列为高频。
+https://github.com/a1393323447/CET4-WordCloud
+
+六级采用 cet6-vocabulary 的 2020–2025 年样本统计，按来源合并词形，至少出现 4 次、跨两个年份。包括四级基础词。两种统计按拼写对应，不能区分同形词的不同词义，也不能预测考试。
+https://github.com/wangjiuyi543-ui/cet6-vocabulary
+
+MIT License
+
+Copyright (c) 2021 a1393323447
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+MIT License
+
+Copyright (c) 2026 wangjiuyi543-ui
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
 词表依据
 
 教育部考试中心《全国大学英语四、六级考试大纲（2016 年修订版）》印刷页 16–144。依据正文主词逐行制卡，同形异义分列。星号标记为六级，其余为四级。派生词和变体在卡内列出。

@@ -220,7 +220,7 @@ final class Ui {
     }
     static final int PACK=1, BOOK=2, GRID=3, ACCOUNT=4, HISTORY=5, BACK=6, RIGHT=7, DOWN=8, CHECK=9,
         CARD=10, STACK=11, LOCK=12, STAR=13, CLOCK=14, CLOSE=15, PLUS=16, SPARK=17, EYE=18, ALERT=19, VIBE=20, INFO=21, REPLAY=22, ARROW=23,
-        TARGET=24, GRAPH=25, QUIZ=26, MISTAKES=27, ARCHIVE=28, LEFT=29, AUDIO=30;
+        TARGET=24, GRAPH=25, QUIZ=26, MISTAKES=27, ARCHIVE=28, LEFT=29, AUDIO=30, SEARCH=31;
     @android.annotation.SuppressLint("ViewConstructor") // Only instantiated in Java.
     static final class Icon extends View {
         int type,color;
@@ -238,6 +238,7 @@ final class Ui {
             p.setColor(color);p.setStyle(Paint.Style.STROKE);p.setStrokeWidth(1.9f);
             p.setStrokeJoin(Paint.Join.ROUND);p.setStrokeCap(Paint.Cap.ROUND);
             switch(type){
+                case SEARCH:c.drawCircle(10,10,6.8f,p);line(c,15,15,21,21);break;
                 case PACK:
                     box(c,4,2,16,20,2);line(c,4,6,20,6);line(c,4,18,20,18);
                     line(c,12,9,13,11,15,12,13,13,12,15,11,13,9,12,11,11,12,9);break;

@@ -30,7 +30,7 @@ final class Screens {
     private RecyclerView list;
     private ScrollView reading;
     private android.os.Bundle listPositions=new android.os.Bundle();
-    private int course,rarity,status;
+    private int course,rarity,status,frequency;
     private boolean hasParts;
     String route;
     final StudyPages studyPages;
@@ -38,6 +38,7 @@ final class Screens {
     final ReportPages reports;
     final PracticePages practice;
     final BackupPages backup;
+    final LookupPages lookup;
     private WordSheet currentSheet;
     private Pack lastPack;
     private int detailsId;
@@ -59,7 +60,7 @@ final class Screens {
         route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;detailLocation=null;
     }
     void save(android.os.Bundle out){
-        practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
+        lookup.save(out);practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
         if(dailySession())out.putLong("sessionDay",a.state.learning.date);
         saveReading();
         saveListPosition();out.putBundle("listPositions",listPositions);
@@ -90,7 +91,7 @@ final class Screens {
         studyPages.restore(bundle);
         // A restored Activity is not a request to open new packs for a different day.
         if(bundle.containsKey("sessionDay") && bundle.getLong("sessionDay")!=a.state.learning.date)return false;
-        if(practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
+        if(lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
         switch(route){
             case "medals":RewardPages.open(this);break;
             case "today":new ReviewSession(false,true).advance(false,bundle);break;
@@ -128,6 +129,8 @@ final class Screens {
         a=owner;u=a.u;course=a.prefs.getInt("albumPool",0);
         rarity=a.prefs.getInt("albumTier",0);status=a.prefs.getInt("albumStatus",0);
         hasParts=a.prefs.getBoolean("albumParts",false);
+        frequency=a.prefs.getInt("albumFrequency",0);
+        lookup=new LookupPages(this);
         studyPages=new StudyPages(this);reports=new ReportPages(this);
         exam=new ExamPages(this);
         practice=new PracticePages(this);backup=new BackupPages(this);
@@ -191,7 +194,10 @@ final class Screens {
         int room=metrics.getBounds().height()-insets.top-insets.bottom;
         boolean shortPage=!u.wide() && room<u.dp(825);
         boolean compact=!u.wide() && room<u.dp(705);
-        u.add(view,a.bar("学习",false,u.tool(INFO,"复习规则",this::rules)),MATCH,shortPage?60:68);
+        LinearLayout toolbar=u.row();
+        u.add(toolbar,lookup.button(),42,42);
+        u.add(toolbar,u.tool(INFO,"复习规则",this::rules),42,42);
+        u.add(view,a.bar("学习",false,toolbar),MATCH,shortPage?60:68);
         body.setPadding(u.dp(20),u.dp(4),u.dp(20),u.dp(28));
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
         TextView note=u.fitStart("",7,14,SUB,false),totals=u.txt("",14,SUB,false);
@@ -200,7 +206,7 @@ final class Screens {
         u.add(stats,totals,MATCH,WRAP);u.gap(stats,10);line(stats);
         TextView size=entry(stats,STACK,"我的学习列表","0 词",this::openEnrolled);
         line(stats);
-        entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;hasParts=false;saveFilters();a.openTab(2);});
+        entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;hasParts=false;frequency=0;saveFilters();a.openTab(2);});
         studyPages.daily(body,compact);
         u.add(body,u.segment(MODES,a.mode,i->{
             a.mode=i;a.prefs.edit().putInt("mode",i).apply();
@@ -295,13 +301,13 @@ final class Screens {
             long now=System.currentTimeMillis();
             Progress current;
             if(daily){
-                Today.Task task=Today.next(a.state,a.mode,now);
+                Today.Task task=Today.next(a.state,a.mode,now,studyPages.order());
                 if(task==null){
                     if(a.state.learning.needed()>0){
                         if(!filled){
                             filled=true;
-                            int preferred=a.mode;
-                            a.update(db->db.fillToday(preferred,now),token->advance(graded,saved));
+                            int preferred=a.mode,order=studyPages.order();
+                            a.update(db->db.fillToday(preferred,now,order),token->advance(graded,saved));
                         }else{
                             study();
                             new Popups(u,"请继续拆卡").message("剩余新词已在未拆完的卡包中。收下后可以继续今日学习。",
@@ -410,6 +416,7 @@ final class Screens {
         int y=listPositions.getInt(key,0);
         if(y>0)OneShotPreDrawListener.add(view,()->view.scrollTo(0,y));
     }
+    void resetPosition(String key){listPositions.remove(key);}
     RecyclerView list(String key,int count,java.util.function.IntFunction<View> factory) {
         RecyclerView view=new RecyclerView(a);
         list=view;view.setTag(key);
@@ -466,7 +473,7 @@ final class Screens {
     }
     private void saveFilters(){
         a.prefs.edit().putInt("albumPool",course).putInt("albumTier",rarity)
-                .putInt("albumStatus",status).putBoolean("albumParts",hasParts).apply();
+                .putInt("albumStatus",status).putBoolean("albumParts",hasParts).putInt("albumFrequency",frequency).apply();
     }
     private void saveAlbumPosition(){
         // An empty result or a second tap before layout must not erase the last real viewport.
@@ -486,6 +493,7 @@ final class Screens {
         final boolean wide=u.wide();
         final LinearLayout controls=u.col(),meters=u.row();
         final TextView total=u.fitStart("",8,13,SUB,true);
+        final TextView freq=u.fit("高频",8,12,TEAL,true);
         final TextView parts=u.fit("有拆解",9,13,TEAL,true);
         final View empty=u.placeholder(STACK,"没有符合条件的卡牌");
         final TextView tierLabel=u.fit(tierNames[rarity],10,14,INK,true);
@@ -510,7 +518,10 @@ final class Screens {
         };
         void show(){
             LinearLayout view=u.col();
-            u.add(view,a.bar("收藏图鉴",false,u.chip(a.state.owned+" / "+a.state.cards.length,AQUA,TEAL)),MATCH,68);
+            LinearLayout toolbar=u.row();toolbar.setGravity(CENTER_VERTICAL);
+            u.add(toolbar,u.chip(a.state.owned+" / "+a.state.cards.length,AQUA,TEAL),WRAP,34);
+            u.gap(toolbar,6);u.add(toolbar,lookup.button(),42,42);
+            u.add(view,a.bar("收藏图鉴",false,toolbar),MATCH,68);
             u.pad(controls,u.narrowSide()?12:18,0);
             for(int j=0;j<tiers.length;j++){
                 int t=j;
@@ -534,14 +545,18 @@ final class Screens {
             u.add(controls,filter,MATCH,44);
             LinearLayout line=u.row();u.add(line,total,0,MATCH,1);
             u.click(parts,14,()->{hasParts=!hasParts;filter(parts);u.pageFeedback(Cue.SELECT);});
-            u.add(line,parts,78,36);u.gap(line,8);
+            u.click(freq,14,()->a.pick("按词频筛选",Frequency.FILTER,frequency,i->{
+                if(i!=frequency){frequency=i;filter(freq);}
+            }));
+            u.add(line,freq,0,38,.95f);u.gap(line,5);
+            u.add(line,parts,0,38,.73f);u.gap(line,4);
             TextView reset=u.fit("清除筛选",9,13,TEAL,true);
             u.click(reset,()->{
-                if(course+rarity+status==0 && !hasParts)return;
-                course=rarity=status=0;hasParts=false;courses.select(course,true);filter(reset);
+                if(course+rarity+status+frequency==0 && !hasParts)return;
+                course=rarity=status=frequency=0;hasParts=false;courses.select(course,true);filter(reset);
                 u.pageFeedback(Cue.CONFIRM);
             });
-            u.add(line,reset,78,MATCH);
+            u.add(line,reset,0,MATCH,.79f);
             u.add(controls,line,MATCH,48);u.add(view,controls,MATCH,WRAP);
             grid.setLayoutManager(new GridLayoutManager(a,3));grid.setItemAnimator(null);
             grid.setAdapter(cards);
@@ -578,6 +593,9 @@ final class Screens {
         }
         void renderResults(){
             Motion.text(u,tierLabel,tierNames[rarity]);Motion.text(u,statusLabel,kinds[status]);
+            Motion.text(u,freq,frequency==0?"高频筛选":frequency==1?"四级高频":"六级高频");
+            freq.setSelected(frequency!=0);freq.setTextColor(frequency==0?TEAL:WHITE);
+            freq.setBackground(u.shape(frequency==0?AQUA:TEAL,14));
             parts.setSelected(hasParts);parts.setTextColor(hasParts?WHITE:TEAL);
             parts.setBackground(u.shape(hasParts?TEAL:AQUA,14));
             for(int j=0;j<tiers.length;j++){
@@ -594,6 +612,7 @@ final class Screens {
                     if((copies>0?1:0)!=owned)continue;
                     rank[w.id]=ordinal++;
                     if(hasParts && w.morphology==null)continue;
+                    if(frequency!=0 && w.frequency.score(frequency)==0)continue;
                     if(status>=3 && a.state.rewards.tier(w.id)<status-2)continue;
                     if(matches(w,course,rarity,status>=3?1:status,copies))shown.add(w);
                 }

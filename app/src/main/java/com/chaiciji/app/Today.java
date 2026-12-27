@@ -13,7 +13,8 @@ final class Today {
         Task(int mode,Progress word){this.mode=mode;this.word=word;}
         boolean fresh(){return word.reviews==0;}
     }
-    static Task next(State state,int preferred,long now){
+    static Task next(State state,int preferred,long now){return next(state,preferred,now,0);}
+    static Task next(State state,int preferred,long now,int focus){
         Task due=null,first=null;
         Learning.Overview o=state.learning;
         for(int i=0;i<MODES.length;i++){
@@ -21,14 +22,19 @@ final class Today {
             for(Progress p:state.modes.get(m).values()){
                 if(p.reviews>0){
                     if(p.due<=now && (due==null || p.due<due.word.due))due=new Task(m,p);
-                }else if(first==null && o.needed()>0 && !o.words.containsKey(p.id) &&
+                }else if((first==null || state.card(p.id).frequency.score(focus)>
+                        state.card(first.word.id).frequency.score(focus)) && o.needed()>0 && !o.words.containsKey(p.id) &&
                         matches(state.card(p.id),o.pool(),0,0,state.copies[p.id]))first=new Task(m,p);
             }
         }
         return due!=null?due:first;
     }
     static List<int[]> packs(List<Card> available,int need,Random random){
+        return packs(available,need,random,0);
+    }
+    static List<int[]> packs(List<Card> available,int need,Random random,int focus){
         Collections.shuffle(available,random);
+        if(focus!=0)available.sort(Comparator.comparingInt((Card c)->c.frequency.score(focus)).reversed());
         List<int[]> packs=new ArrayList<>();
         for(int start=0;start<available.size() && need>0;){
             int n=1;

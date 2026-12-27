@@ -19,6 +19,42 @@ public class StudyFlowTest {
             click(scene,"清除筛选");await(scene,"共 5377 张");
         }
     }
+    private void choose(ActivityScenario<MainActivity> scene,String label){
+        scene.onActivity(a->{
+            View row=findDescription(a.u.modal.getWindow().getDecorView(),label);
+            assertNotNull(label,row);row.performClick();
+        });
+    }
+    @Test public void searchReadsWordsWithoutCollectingAndKeepsInputOnRotation(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"图鉴");await(scene,"收藏图鉴");
+            int[] prior=new int[1];
+            scene.onActivity(a->{
+                prior[0]=a.state.draws;
+                View search=findDescription(a.u.currentPage,"搜索单词");
+                assertNotNull(search);search.performClick();
+            });
+            await(scene,"查单词");
+            scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"输入英文或中文")).setText("  ImPossIble "));
+            await(scene,"找到 1 条结果");
+            click(scene,"impossible");await(scene,"拆词记忆");
+            scene.recreate();await(scene,"词典详情");await(scene,"impossible");
+            scene.onActivity(a->{assertEquals(prior[0],a.state.draws);a.getOnBackPressedDispatcher().onBackPressed();});
+            await(scene,"查单词");await(scene,"impossible");
+            scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"输入英文或中文")).setText("不可能的"));
+            await(scene,"impossible");
+            scene.onActivity(a->assertEquals(prior[0],a.state.draws));
+        }
+    }
+    @Test public void examFrequenciesFilterAndResetWithoutUnlockingCards(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"图鉴");click(scene,"清除筛选");
+            click(scene,"高频筛选");choose(scene,"四级阅读高频");await(scene,"共 643 张");
+            scene.recreate();await(scene,"共 643 张");
+            click(scene,"四级高频");choose(scene,"六级真题高频");await(scene,"共 1314 张");
+            click(scene,"清除筛选");await(scene,"共 5377 张");
+        }
+    }
     @Test public void medalsExplainTheFourIndependentCollections(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"我的");click(scene,"成就中心");await(scene,"金卡收藏家");

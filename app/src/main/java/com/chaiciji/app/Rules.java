@@ -29,7 +29,26 @@ final class Rules {
             this.glosses=glosses.split("[|]");this.hint=hint;
         }
     }
+    static final class Frequency {
+        static final Frequency NONE=new Frequency(0,0,0,0);
+        static final String[] ORDER={"默认顺序","四级阅读优先","六级高频优先"};
+        static final String[] FILTER={"不限词频","四级阅读高频","六级真题高频"};
+        final int reading4,occurrences6,months6,years6;
+        Frequency(int four,int six,int months,int years){
+            reading4=four;occurrences6=six;months6=months;years6=years;
+        }
+        int score(int focus){
+            return focus==1?reading4:focus==2?occurrences6:0;
+        }
+        String label(){
+            String a=reading4>0?"四级阅读 "+reading4+" 次":"";
+            String b=occurrences6>0?"六级 "+occurrences6+" 次 · 跨 "+years6+" 年":"";
+            return a.isEmpty()?b:b.isEmpty()?a:a+"　"+b;
+        }
+    }
     static final class Card {
+        final Frequency frequency;
+        final Lookup.Key key;
         final int id, level, tier;
         final boolean active;
         final List<Reading> readings;
@@ -52,6 +71,14 @@ final class Rules {
         Card(int id, String word, String spell, String ipa, String meaning, String example,
              int level, int tier, String aliases, String family, String source, String author, String license,
              boolean active,String clue,List<Reading> readings,Morphology morphology) {
+            this(id,word,spell,ipa,meaning,example,level,tier,aliases,family,source,author,license,
+                    active,clue,readings,morphology,Frequency.NONE);
+        }
+        Card(int id, String word, String spell, String ipa, String meaning, String example,
+             int level, int tier, String aliases, String family, String source, String author, String license,
+             boolean active,String clue,List<Reading> readings,Morphology morphology,Frequency frequency) {
+            this.frequency=frequency;
+            this.key=new Lookup.Key(word,aliases,family);
             this.morphology=morphology;
             this.readings=Collections.unmodifiableList(readings);
             this.active=active;this.clue=clue;
