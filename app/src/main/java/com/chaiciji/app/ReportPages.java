@@ -5,7 +5,9 @@ import android.view.View;
 import android.widget.*;
 import java.time.*;
 import java.time.format.DateTimeFormatter;
-import java.util.Locale;
+import java.util.*;
+import static com.chaiciji.app.Statistics.ALL_BOOKS;
+import static com.chaiciji.app.Statistics.CET;
 import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.HapticPolicy.Cue;
 
@@ -16,25 +18,28 @@ final class ReportPages {
     private final Screens s;
     private final MainActivity a;
     private final Ui u;
-    private int scope=-1,span=7;
+    private int book=ALL_BOOKS,scope=-1,span=7;
     private YearMonth month=YearMonth.now();
     private Statistics report;
     ReportPages(Screens screens){s=screens;a=s.a;u=s.u;}
     void save(Bundle b){
+        b.putInt("statsBook",book);
         b.putInt("statsScope",scope);b.putInt("statsSpan",span);b.putString("statsMonth",month.toString());
     }
     boolean restore(Bundle b,String route){
         if(!"report".equals(route) && !"scores".equals(route))return false;
-        scope=b.getInt("statsScope",-1);span=b.getInt("statsSpan",7);
+        book=b.getInt("statsBook",ALL_BOOKS);
+        if(book>CET && a.state.books.get(book)==null)book=ALL_BOOKS;
+        scope=book==CET?b.getInt("statsScope",-1):-1;span=b.getInt("statsSpan",7);
         month=YearMonth.parse(b.getString("statsMonth",YearMonth.now().toString()));
         load("scores".equals(route));return true;
     }
-    void open(){scope=-1;span=7;month=YearMonth.now();load(false);}
+    void open(){book=ALL_BOOKS;scope=-1;span=7;month=YearMonth.now();load(false);}
     void reload(){month=YearMonth.now();load(false);}
     private void load(boolean history){
         if(a.busy)return;
-        int filter=scope;
-        a.update(db->report=Statistics.read(db.getReadableDatabase(),filter,LocalDate.now().toEpochDay()),session->{
+        int filter=scope,volume=book;
+        a.update(db->report=Statistics.read(db.getReadableDatabase(),filter,LocalDate.now().toEpochDay(),volume),session->{
             if(history)history();else show();
         },false);
     }
@@ -46,23 +51,36 @@ final class ReportPages {
     private String percent(int n,int total){
         return total==0?"—":Math.round(100.0*n/total)+"%";
     }
+    private String title(int id){
+        return id==ALL_BOOKS?"全部词书":id==CET?WordIndex.NAMES[0]:a.state.books.get(id).name;
+    }
+    private void chooseBook(){
+        List<Integer> ids=new ArrayList<>(Arrays.asList(ALL_BOOKS,CET));
+        ids.addAll(a.state.books.all.keySet());
+        String[] names=new String[ids.size()];
+        for(int i=0;i<names.length;i++)names[i]=title(ids.get(i));
+        new Popups(u,"选择统计词书").choices(names,ids.indexOf(book),i->{
+            if(a.busy || ids.get(i)==book)return;
+            book=ids.get(i);scope=-1;load(false);
+        });
+    }
     private void show(){
         Statistics r=report;
         Statistics.Day today=r.days.getOrDefault(r.today,new Statistics.Day());
         LinearLayout body=u.col();
-        u.add(body,u.segment(Quiz.SCOPES,scope+1,i->{if(!a.busy){scope=i-1;load(false);}}),MATCH,46);u.gap(body,14);
+        u.add(body,a.dropdown(title(book),this::chooseBook,WHITE),MATCH,47);u.gap(body,12);
+        if(book==CET){
+            u.add(body,u.segment(Quiz.SCOPES,scope+1,i->{if(!a.busy){scope=i-1;load(false);}}),MATCH,46);u.gap(body,14);
+        }
         LinearLayout hero=s.panel(INK),head=u.row();
         u.add(head,u.icon(SPARK,SUN),21,21);u.gap(head,6);
-        u.add(head,u.fitStart("今日四六级",9,17,WHITE,true),0,MATCH,1);
+        u.add(head,u.fitStart("今日学习",9,17,WHITE,true),0,MATCH,1);
         u.add(head,u.chip("连续 "+r.current+" 天",MINT,INK),103,27);
         u.add(hero,head,MATCH,29);u.gap(hero,13);
         LinearLayout counts=u.row();
-        metric(counts,""+today.fresh,"新词",true);metric(counts,""+today.repeats,"复习次数",true);
-        metric(counts,today.right+" / "+today.answered,"测试答对",true);
+        metric(counts,""+today.newWords(),"新词",true);metric(counts,""+today.reviews(),"复习次数",true);
+        metric(counts,today.correct()+" / "+today.questions(),"测试答对",true);
         u.add(hero,counts,MATCH,56);
-        if(scope<0 && today.bookNew+today.bookReview+today.bookQuestions>0){
-            u.gap(hero,11);u.add(hero,u.txt(otherBooks(today),14,MINT,true),MATCH,WRAP);
-        }
         u.add(body,hero,MATCH,WRAP);
         u.gap(body,14);
         LinearLayout summary=s.panel(WHITE),totals=u.row();
@@ -78,7 +96,8 @@ final class ReportPages {
         u.add(mastery,u.fit(percent(r.mastered,r.learned),9,17,TEAL,true),63,MATCH);
         u.add(summary,mastery,MATCH,27);u.gap(summary,8);
         u.add(summary,u.track(r.mastered,Math.max(1,r.learned),TEAL,WASH),MATCH,8);u.gap(summary,8);
-        u.add(summary,u.fitStart("已掌握 "+r.mastered+"    学习中 "+(r.learned-r.mastered)+"    待学习 "+r.pending,8,13,SUB,false),MATCH,23);
+        String pending=book==ALL_BOOKS?"":"    待学习 "+(book==CET?r.pending:a.state.books.get(book).remaining());
+        u.add(summary,u.fitStart("已掌握 "+r.mastered+"    学习中 "+(r.learned-r.mastered)+pending,8,13,SUB,false),MATCH,23);
         u.add(body,summary,MATCH,WRAP);
         s.label(body,"学习趋势");
         LinearLayout trend=s.panel(WHITE),display=u.col();
@@ -87,7 +106,7 @@ final class ReportPages {
         }),MATCH,43);
         u.add(trend,display,MATCH,WRAP);bars(display);
         u.add(body,trend,MATCH,WRAP);
-        s.label(body,"打卡日历");
+        s.label(body,book==ALL_BOOKS?"打卡日历":"学习日历");
         LinearLayout calendar=s.panel(WHITE);calendar(calendar);
         u.add(body,calendar,MATCH,WRAP);
         s.label(body,"测试表现");
@@ -98,15 +117,11 @@ final class ReportPages {
         s.entry(marks,HISTORY,"历史成绩",r.rounds.size()+" 轮",this::history);
         u.add(body,marks,MATCH,WRAP);
         s.subpage("report","学习统计",body,u.tool(INFO,"统计规则",()->s.notice("统计规则",
-                "「全部」中的学习天数和打卡日历跨词书合并，任意一本完成当日任务即可打卡。四六级词量和测验独立统计。其他词书的累计成绩可到「我的词书」内查看。\n\n全部模式按卡号合并新词，单个模式按该模式首次自评计算。复习只计后续自评。连续两次「记住了」视为已掌握，掌握率按已学词计算。待学习仅含已加入列表的在架词。\n\n测试单独统计，全部范围的答题按该卡最近自评的模式归属。中途离开保留已提交的成绩。")),()->a.selectTab(a.tab));
+                "「全部词书」按词书累计词量、复习和测试。同一个词在两本书里学过，两本各算一次。学习天数按日期合并，任意一本完成任务即可打卡，每天只记一次。\n\n选「四六级」还可按模式查看。全部模式按卡号合并新词，单个模式按该模式首次自评计算。四六级待学习只计已加入列表的在架词。其他词书统计本书所有未学词。\n\n复习只计后续自评。连续两次记住视为掌握。测试按提交记录统计，四六级按该卡最近自评的模式归属。删除自定义单词会移除其学习和答题记录，打卡保留。")),()->a.selectTab(a.tab));
     }
     private String caption(long date){
         Statistics.Day d=report.days.getOrDefault(date,new Statistics.Day());
-        String extra=d.bookNew+d.bookReview+d.bookQuestions>0?"\n"+otherBooks(d):"";
-        return DATE.format(LocalDate.ofEpochDay(date))+"   新词 "+d.fresh+"   复习 "+d.repeats+"   测试 "+d.right+"/"+d.answered+extra;
-    }
-    private String otherBooks(Statistics.Day d){
-        return "其他词书 · 新词 "+d.bookNew+"  复习 "+d.bookReview+"  测试 "+d.bookRight+"/"+d.bookQuestions;
+        return DATE.format(LocalDate.ofEpochDay(date))+"   新词 "+d.newWords()+"   复习 "+d.reviews()+"   测试 "+d.correct()+"/"+d.questions();
     }
     private void bars(LinearLayout box){
         box.removeAllViews();
@@ -117,7 +132,7 @@ final class ReportPages {
         int max=1,volume=0;
         for(long date=start;date<=report.today;date++){
             Statistics.Day d=report.days.get(date);
-            if(d!=null){max=Math.max(max,d.fresh+d.repeats);volume+=d.fresh+d.repeats;}
+            if(d!=null){max=Math.max(max,d.newWords()+d.reviews());volume+=d.newWords()+d.reviews();}
         }
         u.add(legend,u.fit(volume==0?"暂无记录":"最高 "+max,8,12,SUB,false),85,25);
         u.add(box,legend,MATCH,27);u.gap(box,12);
@@ -127,9 +142,9 @@ final class ReportPages {
             Statistics.Day d=report.days.getOrDefault(date,new Statistics.Day());
             LinearLayout col=u.col();col.setGravity(android.view.Gravity.BOTTOM|android.view.Gravity.CENTER_HORIZONTAL);
             int width=span==7?16:5;
-            int fresh=d.fresh==0?0:Math.max(3,Math.round(84f*d.fresh/max));
-            int repeats=d.repeats==0?0:Math.max(3,Math.round(84f*d.repeats/max));
-            if(span==7)u.add(col,u.fit(""+(d.fresh+d.repeats),7,11,SUB,true),MATCH,21);
+            int fresh=d.newWords()==0?0:Math.max(3,Math.round(84f*d.newWords()/max));
+            int repeats=d.reviews()==0?0:Math.max(3,Math.round(84f*d.reviews()/max));
+            if(span==7)u.add(col,u.fit(""+(d.newWords()+d.reviews()),7,11,SUB,true),MATCH,21);
             if(repeats>0)bar(col,SUN,width,repeats);
             if(fresh>0)bar(col,TEAL,width,fresh);
             if(repeats+fresh==0)bar(col,LINE,width,3);
@@ -184,7 +199,7 @@ final class ReportPages {
         u.gap(box,12);
         LinearLayout legend=u.row();
         u.add(legend,u.chip("学习 "+learned+" 天",AQUA,TEAL),106,28);
-        if(scope<0){u.gap(legend,8);u.add(legend,u.chip("达标 "+done+" 天",TEAL,WHITE),106,28);}
+        if(book==ALL_BOOKS){u.gap(legend,8);u.add(legend,u.chip("达标 "+done+" 天",TEAL,WHITE),106,28);}
         u.add(box,legend,MATCH,28);u.gap(box,9);
         detail.setText("点选日期，查看当天记录");detail.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         detail.setMinHeight(u.dp(23));u.add(box,detail,MATCH,WRAP);
@@ -192,16 +207,18 @@ final class ReportPages {
     private void history(){
         Statistics r=report;
         LinearLayout view=u.col();
-        u.add(view,a.bar("历史成绩",true,u.chip(Quiz.SCOPES[scope+1],AQUA,TEAL)),MATCH,66);
+        u.add(view,a.bar("历史成绩",true,u.chip(scope<0?title(book):Quiz.SCOPES[scope+1],AQUA,TEAL)),MATCH,66);
         if(r.rounds.isEmpty())u.add(view,u.placeholder(QUIZ,"还没有测试成绩"),MATCH,0,1);
-        else u.add(view,s.list("scores"+scope,r.rounds.size(),i->{
+        else u.add(view,s.list("scores/"+book+"/"+scope,r.rounds.size(),i->{
             Statistics.Result item=r.rounds.get(i);
             LinearLayout block=s.panel(WHITE),line=u.row();
-            u.add(line,u.fitStart((item.wrongOnly?"错词 · ":"")+Quiz.KINDS[item.kind],9,16,INK,true),0,29,1);
+            String name=item.book==CET?(item.wrongOnly?"错词 · ":"")+Quiz.KINDS[item.kind]:title(item.book)+" · 词书测试";
+            u.add(line,u.fitStart(name,9,16,INK,true),0,29,1);
             u.add(line,u.chip(item.right+" / "+item.answered+" 正确",AQUA,TEAL),111,28);
             u.add(block,line,MATCH,29);u.gap(block,6);
             String stamp=STAMP.format(Instant.ofEpochMilli(item.started).atZone(ZoneId.systemDefault()));
-            u.add(block,u.txt(stamp+"    ·    "+item.answered+" 题计入 / 全卷 "+item.total+" 题",13,SUB,false),MATCH,WRAP);
+            String count=item.answered+" 题计入"+(item.book==CET?" / 全卷 "+item.total+" 题":"");
+            u.add(block,u.txt(stamp+"    ·    "+count,13,SUB,false),MATCH,WRAP);
             return block;
         }),MATCH,0,1);
         a.page(view,this::show,false);s.route="scores";

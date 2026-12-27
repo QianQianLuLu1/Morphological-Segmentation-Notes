@@ -109,6 +109,30 @@ public class BooksTest {
         assertEquals(0,longForQuery(db,"SELECT count(*) FROM answers",null));
     }
 
+    @Test public void reportTotalsTrendsAndTestHistoryRespectTheSelectedBook(){
+        Books.goal(store,1,1,null,now);
+        Books.grade(store,1,100012,0,2,now);
+        Books.grade(store,2,100012,0,1,now);
+        Books.grade(store,2,100012,1,0,now);
+        Books.answer(store,1,100012,UUID.randomUUID().toString(),0,Quiz.SPELL,"ability",now);
+        Books.answer(store,2,100012,UUID.randomUUID().toString(),0,Books.TEXT,"other",now);
+        Statistics all=Statistics.read(db,-1,day);
+        assertEquals(2,all.learned);assertEquals(1,all.repeats);
+        assertEquals(2,all.answered);assertEquals(1,all.right);assertEquals(2,all.rounds.size());
+        assertEquals(1,all.studyDays);assertTrue(all.days.get(day).achieved);
+        assertEquals(2,all.days.get(day).newWords());assertEquals(1,all.days.get(day).reviews());
+        Statistics high=Statistics.read(db,-1,day,1);
+        assertEquals(1,high.learned);assertEquals(0,high.repeats);
+        assertEquals(1,high.right);assertEquals(1,high.rounds.get(0).book);
+        assertEquals(1,high.days.get(day).newWords());assertEquals(0,high.days.get(day).reviews());
+        Statistics grad=Statistics.read(db,-1,day,2);
+        assertEquals(1,grad.answered);assertEquals(0,grad.right);
+        assertEquals(1,grad.days.get(day).reviews());assertEquals(2,grad.rounds.get(0).book);
+        assertEquals(0,Statistics.read(db,-1,day,0).learned);
+        assertEquals(0,Statistics.read(db,0,day).studyDays);
+        assertEquals(0,Statistics.read(db,-1,day,4).answered);
+    }
+
     @Test public void plansAndReviewOnlyDaysDoNotChangeTheManualGoal(){
         Books.goal(store,4,12,ExamPlan.start(0,day+11,1,day),now);
         Books.Volume volume=store.state().books.get(4);

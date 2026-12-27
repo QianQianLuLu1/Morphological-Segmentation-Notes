@@ -202,6 +202,23 @@ public class StudyFlowTest {
             readable(scene,"5 题","20 题","听音拼写","中文选词","混合测试","开始测试");
         }
     }
+    @Test public void switchingStatisticsBetweenBooksPreservesRangeAndSeparatesCetModes(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"我的");click(scene,"学习统计");click(scene,"近 30 天");
+            click(scene,"全部词书");choose(scene,"高考");await(scene,"学习日历");
+            scene.recreate();await(scene,"高考");await(scene,"学习日历");settle();
+            scene.onActivity(a->{
+                assertTrue(control(a,"近 30 天").isSelected());
+                assertNull(find(a.u.currentPage,"入门"));
+            });
+            click(scene,"历史成绩");await(scene,"高考");
+            scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
+            click(scene,"高考");choose(scene,"四六级");click(scene,"进阶");
+            scene.recreate();await(scene,"进阶");settle();
+            scene.onActivity(a->assertTrue(control(a,"进阶").isSelected()));
+            click(scene,"四六级");choose(scene,"全部词书");await(scene,"打卡日历");
+        }
+    }
     @Test public void statsAndGoalSurviveRecreationAndKeyboardInput(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");click(scene,"每日目标");await(scene,"保存目标");
