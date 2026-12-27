@@ -26,7 +26,7 @@ class LexiconTest(unittest.TestCase):
     def test_mnemonics_survive_build_and_match_the_exact_word(self):
         self.build()
         with closing(sqlite3.connect(builder.OUT)) as db:
-            self.assertGreaterEqual(db.execute("SELECT COUNT(*) FROM morphology").fetchone()[0], 500)
+            self.assertGreaterEqual(db.execute("SELECT COUNT(*) FROM morphology").fetchone()[0], 1200)
             self.assertEqual(("im-|possible", "前缀|基础词", "不|可能的"), db.execute(
                 "SELECT parts,types,meanings FROM morphology WHERE card=2492").fetchone())
             self.assertEqual(0,db.execute("SELECT COUNT(*) FROM morphology WHERE card=3205").fetchone()[0])

@@ -13,9 +13,9 @@ public class StudyFlowTest {
     @Test public void wordPartsFilterCombinesWithCourseAndSurvivesRotation(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"图鉴");click(scene,"清除筛选");
-            click(scene,"有拆解");await(scene,"共 600 张");
-            click(scene,"六级");await(scene,"共 127 张");
-            scene.recreate();await(scene,"共 127 张");
+            click(scene,"有拆解");await(scene,"共 1244 张");
+            click(scene,"六级");await(scene,"共 338 张");
+            scene.recreate();await(scene,"共 338 张");
             click(scene,"清除筛选");await(scene,"共 5377 张");
         }
     }
@@ -53,6 +53,17 @@ public class StudyFlowTest {
             scene.recreate();await(scene,"共 643 张");
             click(scene,"四级高频");choose(scene,"六级真题高频");await(scene,"共 1314 张");
             click(scene,"清除筛选");await(scene,"共 5377 张");
+        }
+    }
+    @Test public void rootsOfferRelatedWordsAndAnUnscoredStudySession(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            click(scene,"学习");click(scene,"词根词缀专题");await(scene,"前缀");
+            click(scene,"后缀");await(scene,"-ate");click(scene,"-ate");
+            click(scene,"专题学习");await(scene,"查看答案");
+            scene.onActivity(a->assertNull(find(a.u.currentPage,"拆词记忆")));
+            click(scene,"查看答案");await(scene,"拆词记忆");
+            scene.recreate();await(scene,"下一个");
+            click(scene,"下一个");await(scene,"查看答案");
         }
     }
     @Test public void medalsExplainTheFourIndependentCollections(){

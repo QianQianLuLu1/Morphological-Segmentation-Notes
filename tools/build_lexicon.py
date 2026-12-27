@@ -178,7 +178,7 @@ def morphology(rows):
                 and 6<=len(hint)<=80 and not re.search('TODO|待补|暂无',hint),word+' morphology hint')
         meanings.add(hint)
         result.append((card,r['parts'],r['types'],r['meanings'],hint))
-    require(len(result)>=500 and {rows[i-1][6] for i in ids}=={4,6},'insufficient morphology coverage')
+    require(len(result)>=1200 and {rows[i-1][6] for i in ids}=={4,6},'insufficient morphology coverage')
     return sorted(result)
 
 def frequency(rows):

@@ -39,6 +39,7 @@ final class Screens {
     final PracticePages practice;
     final BackupPages backup;
     final LookupPages lookup;
+    final Topics topics;
     private WordSheet currentSheet;
     private Pack lastPack;
     private int detailsId;
@@ -60,7 +61,7 @@ final class Screens {
         route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;detailLocation=null;
     }
     void save(android.os.Bundle out){
-        lookup.save(out);practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
+        topics.save(out);lookup.save(out);practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
         if(dailySession())out.putLong("sessionDay",a.state.learning.date);
         saveReading();
         saveListPosition();out.putBundle("listPositions",listPositions);
@@ -91,7 +92,7 @@ final class Screens {
         studyPages.restore(bundle);
         // A restored Activity is not a request to open new packs for a different day.
         if(bundle.containsKey("sessionDay") && bundle.getLong("sessionDay")!=a.state.learning.date)return false;
-        if(lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
+        if(topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
         switch(route){
             case "medals":RewardPages.open(this);break;
             case "today":new ReviewSession(false,true).advance(false,bundle);break;
@@ -130,7 +131,7 @@ final class Screens {
         rarity=a.prefs.getInt("albumTier",0);status=a.prefs.getInt("albumStatus",0);
         hasParts=a.prefs.getBoolean("albumParts",false);
         frequency=a.prefs.getInt("albumFrequency",0);
-        lookup=new LookupPages(this);
+        lookup=new LookupPages(this);topics=new Topics(this);
         studyPages=new StudyPages(this);reports=new ReportPages(this);
         exam=new ExamPages(this);
         practice=new PracticePages(this);backup=new BackupPages(this);
@@ -239,6 +240,7 @@ final class Screens {
         upcoming=u.fitStart("",8,13,SUB,false);u.add(body,upcoming,MATCH,25);
         u.gap(body,compact?6:13);
         studyPages.shortcuts(body);
+        line(stats);entry(stats,BOOK,"词根词缀专题","拆词记忆",topics::open);
         u.add(body,stats,MATCH,WRAP);
         a.page(view,null,true);
         resumeReading(scroll,"studyScroll");
