@@ -42,4 +42,13 @@ public class BookImportTest {
         assertEquals(3,preview("a,"+"词".repeat(501)+"\n"+"b".repeat(81)+",乙\nx\u0000y,隐藏").errors.size());
         assertEquals(0,preview("\uFEFF").entries.size());
     }
+    @Test public void aSearchAliasMustNeverReplaceTheWordBeingImported(){
+        Rules.Card bicycle=new Rules.Card(14,"bicycle","bicycle","","自行车","",4,0,"bike","","","","");
+        WordIndex index=new WordIndex(List.of(bicycle),null);
+        assertEquals(bicycle,Lookup.find(index.all,"bike").get(0));
+        BookImport.Entry informal=BookImport.Entry.parse("bike","自行车的口语说法",index::exact);
+        assertEquals("bike",informal.word);assertEquals(0,informal.ref);
+        assertThrows(IllegalArgumentException.class,()->BookImport.Entry.parse("bike","",index::exact));
+        assertEquals(14,BookImport.Entry.parse("BICYCLE","",index::exact).ref);
+    }
 }

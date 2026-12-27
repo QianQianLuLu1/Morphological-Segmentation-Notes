@@ -1,6 +1,7 @@
 package com.chaiciji.app;
 
 import android.content.ContentValues;
+import android.database.Cursor;
 import android.database.sqlite.*;
 import java.util.*;
 import static android.database.DatabaseUtils.longForQuery;
@@ -34,6 +35,16 @@ final class Notebooks {
     }
     static void delete(Store.Local store,int book){
         editable(store,book).delete("books","id=?",new String[]{""+book});
+    }
+    static BookImport.Entry entry(Store.Local store,Rules.Card card){
+        if(card.id>0)return BookImport.Entry.reference(card);
+        // The chosen homograph matters. Copy the original reference and override,
+        // not just the rendered text or a fresh lookup by spelling.
+        try(Cursor c=store.getReadableDatabase().rawQuery(
+                "SELECT word,meaning,ref FROM book_terms WHERE id=?",new String[]{""+(-card.id)})){
+            if(!c.moveToFirst())throw new IllegalArgumentException("词条已移出词书");
+            return new BookImport.Entry(c.getString(0),c.getString(1),c.getInt(2));
+        }
     }
     static int add(Store.Local store,int book,List<BookImport.Entry> entries){
         SQLiteDatabase db=editable(store,book);

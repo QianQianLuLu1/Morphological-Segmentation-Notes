@@ -88,6 +88,18 @@ public class BooksTest {
         assertThrows(IllegalArgumentException.class,()->Books.grade(store,3,2778,0,2,now));
         assertEquals(0,longForQuery(db,"SELECT count(*) FROM progress",null));
     }
+    @Test public void copyingACustomDefinitionKeepsItsSpecificDictionaryPronunciation(){
+        int a=Notebooks.create(store,"A"),b=Notebooks.create(store,"B");
+        Notebooks.add(store,a,Collections.singletonList(new BookImport.Entry("lead","铅这种金属",2779)));
+        Card custom=store.state().books.get(a).words.get(0);
+        assertEquals("lɛd",custom.primaryReading().usIpa);
+        Notebooks.add(store,b,Collections.singletonList(Notebooks.entry(store,custom)));
+        Notebooks.delete(store,a);
+        Card copy=store.state().books.get(b).words.get(0);
+        assertEquals("铅这种金属",copy.meaning);
+        assertEquals("lɛd",copy.primaryReading().usIpa);
+        assertNotEquals(copy.id,custom.id);
+    }
 
     @Test public void wrongAnswersAdvanceOnlyThisBookAndDoNotChangeRatings(){
         Books.grade(store,1,100012,0,2,now);

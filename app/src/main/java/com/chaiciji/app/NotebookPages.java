@@ -86,7 +86,7 @@ final class NotebookPages {
                 tx.beginTransaction();
                 try{
                     id[0]=Notebooks.create(db,value);
-                    if(target!=null)Notebooks.add(db,id[0],Collections.singletonList(BookImport.Entry.reference(target)));
+                    if(target!=null)Notebooks.add(db,id[0],Collections.singletonList(Notebooks.entry(db,target)));
                     tx.setTransactionSuccessful();
                 }finally{tx.endTransaction();}
             },token->{
@@ -120,7 +120,7 @@ final class NotebookPages {
             if(i==list.size()){name(false,card.id,null);return;}
             Books.Volume v=list.get(i);
             int[] n={0};
-            a.update(db->n[0]=Notebooks.add(db,v.id,Collections.singletonList(BookImport.Entry.reference(card))),
+            a.update(db->n[0]=Notebooks.add(db,v.id,Collections.singletonList(Notebooks.entry(db,card))),
                     token->a.toast(n[0]>0?"已加入「"+v.name+"」":"「"+v.name+"」已有这个词"));
         });
     }

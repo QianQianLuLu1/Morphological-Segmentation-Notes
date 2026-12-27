@@ -28,7 +28,10 @@ final class BookImport {
                     || !LETTER.matcher(word).find())throw new IllegalArgumentException("请填写 1 至 80 个字符的英文单词或短语");
             validateMeaning(meaning,ref);
         }
-        static Entry reference(Card c){return new Entry(c.word,c.id>0?"":c.meaning,Math.max(0,c.id));}
+        static Entry reference(Card c){
+            if(c.id<=0)throw new IllegalArgumentException("请选择词典中的单词");
+            return new Entry(c.word,"",c.id);
+        }
         static Entry parse(String word,String meaning,Function<String,Card> lookup){
             String form=Normalizer.normalize(word,Normalizer.Form.NFKC).trim();
             if(form.length()>80 || !WORD.matcher(form).matches() || CONTROL.matcher(word).find())

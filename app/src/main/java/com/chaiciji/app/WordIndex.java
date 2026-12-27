@@ -29,9 +29,8 @@ final class WordIndex {
             byId.put(card.id,card);
             spellings.putIfAbsent(card.key.main,card);
         }
-        for(Card card:words)if(!card.aliases.isEmpty()){
-            for(String alternate:card.aliases.split(" / "))spellings.putIfAbsent(Lookup.normalize(alternate),card);
-        }
+        // Related forms (bike, heroine, etc.) are useful search hits. Importing
+        // one must never substitute a different headword or its pronunciation.
         if(db!=null){
             try(Cursor c=db.rawQuery("SELECT book,card FROM book_cards ORDER BY book,card",null)){
                 while(c.moveToNext()){
