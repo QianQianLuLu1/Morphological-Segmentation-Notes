@@ -15,7 +15,6 @@ final class StudyPages {
     private final Screens s;
     private final MainActivity a;
     private final Ui u;
-    private TextView due;
     private final TextView[] dueByMode=new TextView[3];
     private EditText goal;
     private boolean byCount;
@@ -28,70 +27,6 @@ final class StudyPages {
     void restore(Bundle b){byCount=b.getBoolean("byErrorCount");}
     private void home(){a.selectTab(a.tab);}
 
-    void daily(LinearLayout body,boolean compact){
-        Learning.Overview o=a.state.learning;
-        LinearLayout block=s.panel(INK),header=u.col(),top=u.row(),caption=u.row(),actions=u.row();
-        u.pad(block,compact?13:17,compact?10:15);
-        u.add(top,u.icon(o.achieved?CHECK:TARGET,MINT),22,22);u.gap(top,7);
-        u.add(top,u.fitStart("每日目标",10,17,WHITE,true),0,MATCH,1);
-        String streak="连续 "+o.streak+" 天";
-        u.add(top,u.fit((a.collection().goalToday?"本书达标  ·  ":o.achieved?"已打卡  ·  ":"")+streak,9,13,MINT,true),0,MATCH,1.3f);
-        u.add(top,u.icon(RIGHT,MINT),16,16);u.add(header,top,MATCH,26);
-        if(o.plan!=null)u.add(header,u.fitStart(ExamPlan.POOLS[o.pool()]+"  ·  "+
-                (o.date==o.plan.exam?"今天考试":"距考试 "+(o.plan.exam-o.date)+" 天")+
-                (o.reviewing()?"":"  ·  剩余 "+o.remaining+" 词"),9,14,SUN,true),MATCH,26);
-        u.gap(header,compact?5:10);
-        u.add(header,u.track(o.fresh,o.required,MINT,0x44ffffff),MATCH,7);u.gap(header,5);
-        u.add(caption,u.fitStart((o.plan==null?"四六级 · ":"")+o.goalLabel(),8,14,WHITE,true),0,MATCH,1.2f);
-        due=u.fit("",8,13,0xffc9e9df,false);due.setGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
-        u.add(caption,due,0,MATCH,1.2f);u.add(header,caption,MATCH,22);
-        u.click(header,13,()->goals(null));u.add(block,header,MATCH,WRAP);
-        u.gap(block,compact?7:12);
-        u.add(actions,u.button("开始今日学习",MINT,INK,s::startToday),0,compact?45:51,1.6f);u.gap(actions,10);
-        u.add(actions,u.button(a.state.active==null?"自己拆包":"继续拆卡",0xff3a5a52,WHITE,this::manualPack),0,compact?45:51,1);
-        u.add(block,actions,MATCH,WRAP);
-        u.add(body,block,MATCH,WRAP);u.gap(body,compact?9:16);
-    }
-    void extras(LinearLayout body){
-        LinearLayout games=u.row();
-        u.add(games,u.button("每日挑战",AQUA,TEAL,()->s.games.open(true)),0,48,1);u.gap(games,10);
-        u.add(games,u.button("拼写闯关",SOFT[2],INK,()->s.games.open(false)),0,48,1);
-        u.add(body,games,MATCH,WRAP);u.gap(body,13);
-    }
-    private void manualPack(){
-        if(a.collection().active!=null){a.resumeCard();return;}
-        Learning.Overview o=a.state.learning;
-        if(o.plan!=null && a.state.active==null){
-            a.pool=o.pool();a.prefs.edit().putInt("pool",a.pool).apply();
-        }
-        a.openTab(0);
-    }
-    void refreshDaily(long now){
-        if(due==null)return;
-        int n=a.state.dueAll(now);
-        Motion.text(u,due,n==0?"暂无到期任务":"全部模式待复习 "+n+" 项");
-    }
-    void shortcuts(LinearLayout body){
-        LinearLayout tools=u.row();
-        tile(tools,QUIZ,"单词测试",0xffffedb8,()->s.practice.setup(false));
-        u.gap(tools,9);
-        tile(tools,MISTAKES,"错词本",BLUSH,this::mistakes);
-        u.gap(tools,9);
-        tile(tools,GRAPH,"学习统计",SOFT[1],s.reports::open);
-        u.add(body,tools,MATCH,77);u.gap(body,14);
-    }
-    private void tile(LinearLayout tools,int type,String text,int bg,Runnable tap){
-        LinearLayout tile=u.col();tile.setGravity(android.view.Gravity.CENTER);
-        u.glass.control(tile,18,bg);
-        LinearLayout icon=u.row();icon.setGravity(android.view.Gravity.CENTER);
-        u.add(icon,u.icon(type,INK),23,23);
-        if(type==MISTAKES && a.state.learning.mistakes>0){
-            u.gap(icon,5);u.add(icon,u.fit(""+a.state.learning.mistakes,8,12,INK,true),32,22);
-        }
-        u.add(tile,icon,MATCH,26);u.gap(tile,4);
-        u.add(tile,u.fit(text,9,15,INK,true),MATCH,25);
-        u.click(tile,18,tap);u.add(tools,tile,0,MATCH,1);
-    }
     int order(){return a.prefs.getInt("learnOrder",0);}
     void goals(String draft){
         Learning.Overview o=a.state.learning;
@@ -159,7 +94,7 @@ final class StudyPages {
             u.add(body,u.txt("开始今日学习时会自动补齐新词。也可以自己拆包，或从图鉴添加尚未学习的卡片。",14,INK,true),MATCH,WRAP);
             u.gap(body,10);
             LinearLayout links=u.row();
-            u.add(links,u.button("去抽卡",SUN,INK,()->{u.dismissKeyboard(goal);manualPack();}),0,48,1);
+            u.add(links,u.button("去抽卡",SUN,INK,()->{u.dismissKeyboard(goal);s.dashboard.manualPack();}),0,48,1);
             u.gap(links,10);
             u.add(links,u.button("去图鉴",AQUA,TEAL,()->{u.dismissKeyboard(goal);a.openTab(2);}),0,48,1);
             u.add(body,links,MATCH,WRAP);

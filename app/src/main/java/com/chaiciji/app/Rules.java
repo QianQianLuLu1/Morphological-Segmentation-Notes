@@ -123,11 +123,26 @@ final class Rules {
         }
     }
 
+    enum ReviewOrder { MANUAL, MISSED, FUZZY, NORMAL }
     static final class Progress {
         final int id, reviews, streak;
         final long due;
+        final ReviewOrder order;
         Progress(int id,int reviews,int streak,long due){
-            this.id=id; this.reviews=reviews; this.streak=streak; this.due=due;
+            this(id,reviews,streak,due,ReviewOrder.NORMAL);
+        }
+        private Progress(int id,int reviews,int streak,long due,ReviewOrder order){
+            this.id=id; this.reviews=reviews; this.streak=streak; this.due=due;this.order=order;
+        }
+        Progress ordered(ReviewOrder value){
+            return new Progress(id,reviews,streak,due,value);
+        }
+        // Priority only breaks the choice between eligible reviews. Exact ties
+        // retain the existing mode preference and card order.
+        boolean dueBefore(Progress best,long now){
+            if(reviews==0 || due>now)return false;
+            if(best==null)return true;
+            return order==best.order?due<best.due:order.compareTo(best.order)<0;
         }
     }
     static Progress rate(Progress old,int mode,int grade,long now) {

@@ -53,6 +53,9 @@ public class BackupTest {
         assertEquals(2,after.owned);assertEquals(2,after.active.shown);assertEquals(pack,after.active.id);
         assertEquals(1,after.learning.target);assertTrue(after.learning.achieved);assertTrue(after.learning.wrong(card));
         assertEquals(next,after.modes.get(1).get(card).due);
+        assertEquals(1,after.weak.list(0,1).size());
+        assertEquals(card,after.weak.list(0,1).get(0).card);
+        assertEquals(WeakWords.INCORRECT,after.weak.list(0,1).get(0).reason);
         assertEquals(1,DatabaseUtils.queryNumEntries(store.getReadableDatabase(),"answers"));
         File undo=Backup.previous(store);
         assertTrue(undo.isFile());

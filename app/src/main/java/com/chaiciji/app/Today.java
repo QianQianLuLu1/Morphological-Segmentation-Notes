@@ -21,7 +21,7 @@ final class Today {
             int m=(preferred+i)%MODES.length;
             for(Progress p:state.modes.get(m).values()){
                 if(p.reviews>0){
-                    if(p.due<=now && (due==null || p.due<due.word.due))due=new Task(m,p);
+                    if(p.dueBefore(due==null?null:due.word,now))due=new Task(m,p);
                 }else if((first==null || state.card(p.id).frequency.score(focus)>
                         state.card(first.word.id).frequency.score(focus)) && o.needed()>0 && !o.words.containsKey(p.id) &&
                         matches(state.card(p.id),o.pool(),0,0,state.copies[p.id]))first=new Task(m,p);

@@ -8,6 +8,7 @@ card	word	parts	types	meanings	hint
 17	absorb	ab-|sorb	前缀|词根	离开|吸	从周围吸取水分或营养，记作吸收。
 18	abstract	abs-|tract	前缀|词根	离开|拉	把共同特征从具体事物中抽出来，得到抽象概念。
 20	abundant	ab-|und|-ant	前缀|词根|后缀	溢出|波浪|形容词尾	联想水多到漫出岸边，形容充足的。
+21	abuse	ab-|use	前缀|基础词	偏离|使用	把 use 的方向想偏了，权力用在不恰当的地方，就成了滥用。
 23	accelerate	ac-|celer|-ate	前缀|词根|后缀	加强|快|使…	让速度变快，表示加速。
 25	accept	ac-|cept	前缀|词根	向着|拿	接过别人递来的东西，表示接受。
 26	access	ac-|cess	前缀|词根	向着|走	能走近某处，就有进入的通道或机会。
@@ -23,6 +24,7 @@ card	word	parts	types	meanings	hint
 39	accumulate	ac-|cumul|-ate	前缀|词根|后缀	加强|堆|使…	把零星的小东西堆在一起，表示积累。
 42	accustom	ac-|custom	前缀|基础词	使|习惯	经常接触某事，使自己逐渐习惯。
 47	acknowledge	ac-|knowledge	前缀|基础词	加强|知道	知道某件事并公开承认它。
+49	acquire	ac-|quire	前缀|词根	向、到|求取	词根与inquire同源。主动去求取，逐渐获得知识或技能。
 51	across	a-|cross	前缀|基础词	在…上|交叉	想象一条线从路的一边横穿到另一边。
 53	activate	activ|-ate	词干|后缀	活跃的|使…	使原本不活动的东西运转起来，叫激活。
 54	active	act|-ive	词根|后缀	行动|形容词尾	经常采取行动，形容积极主动的。
@@ -47,6 +49,7 @@ card	word	parts	types	meanings	hint
 82	advertise	ad-|vert|-ise	前缀|词根|后缀	向着|转|使…	让人把注意力转向商品，表示做广告。
 85	advocate	ad-|voc|-ate	前缀|词根|后缀	替人|呼喊|动词尾	站出来为一种主张发声，表示提倡。
 86	aerial	aer|-ial	词根|后缀	空气|与…有关的	和空中有关的，例如航拍的。
+87	aesthetic	aesthet|-ic	词根|后缀	感知|与…相关的	由对美的感知，记住审美的、有美感的。
 89	affect	af-|fect	前缀|词根	作用于|做	对结果起作用，常用作动词表示影响。
 90	affection	affect|-ion	基础词|后缀	影响、触动|感情	被人触动后产生的亲近感，联想到喜爱。
 91	affiliate	af-|fili|-ate	前缀|词根|后缀	加入|子女|使…	把小机构看作大家庭的一员，记住使隶属。
@@ -73,15 +76,21 @@ card	word	parts	types	meanings	hint
 145	allocate	al-|loc|-ate	前缀|词根|后缀	向着|位置|安排	给资源安排好各自的去处，表示分配。
 148	allowance	allow|-ance	基础词|后缀	允许|给出的量	允许使用的一笔钱，联想到津贴或零用钱。
 153	almighty	al|mighty	构词成分|构词成分	全部|强大的	把所有力量都集于一身，形容全能的。
+156	alone	al|one	构词成分|基础词	全、完全|一个	从古英语中表示“全然一个人”的说法，记住独自一人。
 158	alongside	along|side	基础词|基础词	沿着|侧面	沿着某物的一侧延伸，表示在旁边。
+161	already	al|ready	构词成分|基础词	全、完全|准备好的	想象问起时一切早已就绪，记住已经。
 164	alternate	altern|-ate	词根|后缀	另一个|动词或形容词尾	一个之后换另一个，表示交替或轮流。
 165	alternative	alternat|-ive	词干|后缀	交替|可选择的	眼前这条路之外还可以换一条，表示可替代的。
+166	although	al|though	构词成分|基础词	加强语气|虽然	让步语气和though相近，都能引出和预期不同的情况。
 167	altitude	alt|-itude	词根|后缀	高|度量	山峰相对海平面有多高，表示海拔。
+170	always	al|ways	构词成分|构词成分	所有|时候、方式	从无论何时都如此，记住总是、始终。
 176	ambiguous	ambi-|gu|-ous	前缀|词根|后缀	两边|走|形容词尾	一个说法能往两边理解，表示含糊不清的。
 178	ambulance	ambul|-ance	词根|后缀	行走|名词尾	联想到可以移动救治病人的车辆，记住救护车。
 180	amiable	ami|-able	词根|后缀	友爱|具有…特质的	待人友好，让人觉得和蔼可亲。
 186	amplify	ampl|-ify	词根|后缀	大|使…	把声音或信号变大，表示放大。
 189	analogy	ana-|log|-y	前缀|词根|后缀	对应|关系|名词尾	从两种事物的对应关系来理解类比。
+191	ancestor	an-|cest|-or	前缀|词根|后缀	在前|行走|人	追溯到“走在前面的人”，指先于我们生活的祖先。
+201	animal	anim|-al	词根|后缀	生命、气息|名词尾	从有生命、会呼吸的生物，联想到动物。
 202	animate	anim|-ate	词根|后缀	生命|使具有	给画面注入生命，让人物动起来。
 205	anniversary	anni|vers|-ary	词根|词根|后缀	年|转|日期	一年转一圈又回到同一日期，叫周年纪念日。
 206	announce	an-|nounce	前缀|词根	向外|告知	向大家正式告知消息，表示宣布。
@@ -109,13 +118,17 @@ card	word	parts	types	meanings	hint
 243	appoint	ap-|point	前缀|基础词	指向|指定	选定一个人负责某事，表示任命。
 245	appreciate	ap-|preci|-ate	前缀|词根|后缀	加强|价值|动词尾	认识到某事的价值，表示欣赏、感激，也可指升值。
 247	approach	ap-|proach	前缀|词根	向着|接近	一步步向目标靠近，表示接近。
+248	appropriate	ap-|propri|-ate	前缀|词根|后缀	向|自己的、特有的|形容词尾	与某个场合特别相配，形容恰当、合适。
+249	appropriate	ap-|propri|-ate	前缀|词根|后缀	归到|自己的、特有的|动词尾	把资金划归特定用途，也可指擅自据为己有。
 250	approve	ap-|prove	前缀|基础词	加强|认可	认为一项提议可行，表示批准或赞成。
 251	approximate	ap-|proxim|-ate	前缀|词根|后缀	靠近|最近|形容词尾	距离实际值很近，表示近似的。
 255	aptitude	apt|-itude	基础词|后缀	合适、有天分|性质	适合学某件事的天生能力，称为天资。
 257	arbitrate	arbitr|-ate	词根|后缀	裁决|动词尾	请第三方来作出裁决，表示仲裁。
 260	architect	archi|tect	词根|词根	首席|建造者	负责设计建造的人，叫建筑师。
 261	architecture	archi|tect|-ure	词根|词根|后缀	首要|建造|领域	建筑师设计和建造房屋的学科，叫建筑学。
+267	arise	a-|rise	前缀|基础词	向上|升起	先想从座位上起身，再想一个问题从讨论中冒出来。
 273	around	a-|round	前缀|基础词	在…周围|圆	绕着广场走一圈，记作在周围。
+283	article	artic|-le	词根|后缀	关节、分节|小的单位	从分出来的一个小节，联想到条款和文章。
 284	articulate	articul|-ate	词根|后缀	关节、分节|动词尾	把音节一个个说清楚，表示清晰地表达。
 285	artifact	arti|fact	词根|词根	技艺|做	运用技艺做成的东西，记住人工制品。
 286	artificial	artific|-ial	词根|后缀	技艺|与…有关的	靠人的技术制作出来，形容人造的。
@@ -150,7 +163,9 @@ card	word	parts	types	meanings	hint
 379	background	back|ground	基础词|基础词	后面|地面	站在主体后面的景物，构成背景。
 381	backward	back|-ward	基础词|后缀	向后|朝某方向	向身后的方向移动，表示向后的。
 382	backyard	back|yard	基础词|基础词	后面|院子	房屋后面的院子，就是后院。
+384	bacteria	bacter|-ia	词根|后缀	小杆|复数词尾	早期名称源于小杆状外观。这个词是复数，单数是bacterium。
 387	badly	bad|-ly	基础词|后缀	坏的|以…方式	糟糕到影响很大时，也可用它表示“严重地”。
+391	baggage	bagg|-age	词干|后缀	包袋|集合	想起 bag，拼写上多一个 g。出门带的各种包和箱子合起来就是行李。
 406	bandage	band|-age	基础词|后缀	布条|名词尾	包扎伤口用的布条，就是绷带。
 410	banknote	bank|note	基础词|基础词	银行|票据	由银行发行、用作货币的纸票，叫纸币。
 411	bankrupt	bank|rupt	基础词|构词成分	长凳|破裂	联想钱商的柜台被打破，记住破产。
@@ -208,6 +223,7 @@ card	word	parts	types	meanings	hint
 788	caution	caut|-ion	词干|后缀	小心|行为	小心行事，记住谨慎和警告。
 790	cavity	cav|-ity	词根|后缀	空洞|名词尾	空出来的部分，指空腔或龋洞。
 793	celebrate	celebr|-ate	词根|后缀	称颂|行动	用特别的活动纪念喜事，表示庆祝。
+794	celebrity	celebr|-ity	词根|后缀	有名的|状态、性质	从名声引申到有名气的人，表示名人。
 805	centigrade	centi|grade	词根|基础词	百分之一|度	把水的冰点和沸点之间分成一百度，联想到摄氏的。
 806	centimeter	centi-|meter	前缀|基础词	百分之一|米	一米分成一百份，每份就是一厘米。
 807	century	cent|-ury	词根|后缀	百|时间段	一百年组成一个世纪。
@@ -249,6 +265,7 @@ card	word	parts	types	meanings	hint
 985	commemorate	com-|memor|-ate	前缀|词根|后缀	共同|记忆|动词尾	通过活动让人共同记住，表示纪念。
 989	commerce	com-|merc|-e	前缀|词根|后缀	一起|商品|词尾	人们聚在一起买卖商品，联想到商业。
 990	commission	com-|miss|-ion	前缀|词根|后缀	共同|委派|组织	受委派共同处理事务的一组人，叫委员会。
+991	commit	com-|mit	前缀|词根	一起|送、交	把事务交出去叫委托，把自己交给一项任务叫承诺。
 992	committee	commit|-tee	基础词|后缀	委托|受托者	受委托共同处理事务的一组人，叫委员会。
 995	commonplace	common|place	基础词|基础词	常见的|地方	到处都能看到，形容司空见惯。
 996	commonwealth	common|wealth	基础词|基础词	共同的|财富、福祉	为共同福祉组成的政治共同体，可指联邦。
@@ -351,6 +368,7 @@ card	word	parts	types	meanings	hint
 1117	contract	con-|tract	前缀|词根	一起|拉	把双方的承诺用文字联系起来，就是合同。
 1118	contract	con-|tract	前缀|词根	一起|拉	把两端往一起拉，长度变短，表示收缩。
 1119	contradict	contra-|dict	前缀|词根	相反|说	说出与前面相反的话，便是反驳或与之矛盾。
+1121	contrast	contra-|st	前缀|词根	相对|站立	想象两幅画相对而立，放在一起就能看出差别。
 1122	contribute	con-|tribute	前缀|词根	一起|给	每个人都拿出一份，表示贡献或捐助。
 1125	controversy	contro-|vers|-y	前缀|词根|后缀	相反|转|名词尾	围绕同一问题持相反意见，形成争议。
 1126	convene	con-|vene	前缀|词根	一起|来	让参会者来到一处，表示召集。
@@ -397,6 +415,8 @@ card	word	parts	types	meanings	hint
 1262	curious	curi|-ous	词根|后缀	关心|具有…的	对新鲜事特别感兴趣，表示好奇的。
 1264	currency	curr|-ency	词根|后缀	流通|名词尾	在市场上流通的支付工具，叫货币。
 1265	current	curr|-ent	词根|后缀	跑或流|名词或形容词尾	流动的水形成水流，正在流逝的时间就是当前。
+1266	curriculum	curr|iculum	词根|构词成分	跑|过程、路线	把课程想成学习者要跑完的一段路程。
+1274	customer	custom|-er	基础词|后缀	光顾|人	联想经常来店里光顾的那个人，记住顾客的意思。
 1278	cyberspace	cyber|space	构词成分|基础词	网络|空间	计算机网络构成的虚拟空间。
 1281	cynical	cynic|-al	词根|后缀	愤世嫉俗者|具有…态度的	像怀疑他人动机的人那样，形容愤世嫉俗的。
 1283	daily	dai|-ly	词干|后缀	天|每…一次	day 的 y 变为 i，表示每天的或每天。
@@ -462,6 +482,7 @@ card	word	parts	types	meanings	hint
 1457	diminish	di-|min|-ish	前缀|词根|后缀	向下|小|使…	使数量变小，表示减少或削弱。
 1460	dinosaur	dino|saur	词根|词根	可怕的|蜥蜴	联想到史前巨大的爬行动物，记住恐龙。
 1461	dioxide	di-|oxide	前缀|基础词	二|氧化物	含两个氧原子的氧化物，例如二氧化碳。
+1465	direct	di-|rect	前缀|词根	分开、引向|直	把路线引到一条直线上，记住直接的，也可指引导。
 1466	directory	direct|-ory	基础词|后缀	指引|事物	能指引你找到资料的目录或名录。
 1468	disable	dis-|able	前缀|基础词	使失去|有能力的	让某项功能失去作用，就是将它禁用。
 1469	disagree	dis-|agree	前缀|基础词	不|同意	意见没能合到一起，表示不同意。
@@ -499,6 +520,7 @@ card	word	parts	types	meanings	hint
 1511	dissent	dis-|sent	前缀|词根	不同|感受	和其他人想法不同，表示持异议。
 1512	dissertation	dissert|-ation	词干|后缀	论述|成果	围绕一个题目深入论述写成的文章，常指学位论文。
 1514	dissolve	dis-|solve	前缀|词根	分开|松开	糖在水里散开，叫溶解，也可指解散组织。
+1515	distance	di-|st|-ance	前缀|词根|后缀	分开|站立|状态	两个人分开站立，中间隔开的长度就是距离。
 1516	distill	dis-|till	前缀|词根	向下|滴	加热后冷凝成小滴，记住蒸馏。
 1517	distinct	dis-|tinct	前缀|词根	分开|标记	做上不同标记加以区分，表示明显不同的。
 1519	distort	dis-|tort	前缀|词根	偏离|扭转	把原来的形状扭歪，引申为歪曲事实。
@@ -550,8 +572,10 @@ card	word	parts	types	meanings	hint
 1675	elsewhere	else|where	基础词|基础词	其他的|哪里	指其他地方，表示在别处。
 1676	email	e-|mail	前缀|基础词	电子|邮件	用电子方式寄送的邮件。
 1684	embrace	em-|brace	前缀|词根	进入|手臂	把人揽到双臂之间，表示拥抱。
+1687	emergency	emerg|-ency	词干|后缀	出现、浮现|状态	从emerge想到突然出现的情况，往往需要紧急处理。
 1688	emigrate	e-|migr|-ate	前缀|词根|后缀	向外|迁移|动词尾	从本国移居国外，和强调迁入的 immigrate 方向相反。
 1691	emotion	e-|mot|-ion	前缀|词根|后缀	向外|移动|状态	内心受到触动后表现出来的情感。
+1693	emphasis	em-|phas|-is	前缀|词根|后缀	在…上|显示|名词尾	把要点突出显示，让人特别留意，表示强调。
 1695	empirical	empir|-ic|-al	词根|后缀|后缀	经验|有关的|形容词尾	基于实际经验或观察，叫实证的。
 1699	enable	en-|able	前缀|基础词	使|能够的	使某人有能力做一件事。
 1700	enact	en-|act	前缀|基础词	使成为|法令	将提案变成法令，表示正式制定。
@@ -560,6 +584,7 @@ card	word	parts	types	meanings	hint
 1703	encourage	en-|courage	前缀|基础词	给予|勇气	给对方勇气，就是鼓励。
 1706	endanger	en-|danger	前缀|基础词	使处于|危险	让某人落入危险之中，就是危及。
 1708	endorse	en-|dorse	前缀|词根	在…上|背	在票据背面签字，引申为支持。
+1709	endow	en-|dow	前缀|词根	赋予|给予	把财物赠予机构，也能用来形容赋予某人才能。
 1710	endure	en-|dure	前缀|词根	使|坚硬	像坚硬的石头经受风吹雨打，表示忍受。
 1713	enforce	en-|force	前缀|基础词	使生效|力量	让规定产生约束力，强调强制执行。
 1716	engineer	engine|-er	基础词|后缀	机器|从业者	从设计机器的人联想到工程师。
@@ -580,6 +605,7 @@ card	word	parts	types	meanings	hint
 1753	equity	equ|-ity	词根|后缀	平等|性质	以公平的原则对待各方，表示公平，也可指权益。
 1754	equivalent	equi|val|-ent	词根|词根|后缀	相等|价值|形容词尾	作用或价值相等，表示等价的。
 1756	eradicate	e-|radic|-ate	前缀|词根|后缀	向外|根|动词尾	直接把根拔出来，表示根除。
+1762	erupt	e-|rupt	前缀|词根	向外|破裂	岩浆冲破地表向外喷出，记住火山喷发的画面。
 1763	escalate	escal|-ate	词干|后缀	阶梯|动词尾	像登台阶一样一级级加剧，表示升级。
 1766	especially	especial|-ly	基础词|后缀	特别的|副词尾	从一组事物中突出某一个，表示尤其。
 1774	eternal	etern|-al	词根|后缀	永久|形容词尾	时间没有终点，形容永恒的。
@@ -637,6 +663,7 @@ card	word	parts	types	meanings	hint
 1869	facility	facil|-ity	词根|后缀	容易|名词尾	让做事更方便的设备或场所，称为设施。
 1872	factor	fact|-or	词根|后缀	做|起作用者	对结果起作用的条件，称为因素。
 1873	factory	fact|-ory	词根|后缀	制作|场所	生产制造物品的场所，叫工厂。
+1887	familiar	famil|-iar	词干|后缀	家庭|有关的	想到每天都见面的家人，记住熟悉的。
 1895	farewell	fare|well	基础词|基础词	行进|顺利	祝对方一路顺利，这是告别时的祝愿。
 1902	fasten	fast|-en	基础词|后缀	牢固的|使变得	让带子固定牢靠，表示扣紧。
 1904	fatal	fat|-al	词根|后缀	命运|形容词尾	这里的 fat 与 fate 相关，导致死亡的后果是致命的。
@@ -680,6 +707,7 @@ card	word	parts	types	meanings	hint
 2072	freeway	free|way	基础词|基础词	自由的|道路	联想车辆可以畅行的公路，记住高速公路。
 2077	freshman	fresh|man	基础词|基础词	新来的|人	刚入校的人，常指大学一年级新生。
 2078	friction	frict|-ion	词根|后缀	摩擦|作用	两个表面相互摩擦，也可比喻人与人之间的摩擦。
+2094	fulfill	ful|fill	词干|基础词	满|装满	把承诺中说好的内容全部做到，就是履行承诺。
 2097	function	funct|-ion	词干|后缀	履行|作用	一个部件承担的作用，就是功能。
 2099	fundamental	fundament|-al	词根|后缀	基础|与…有关的	打地基时最先考虑的，往往是最根本的。
 2100	funeral	funer|-al	词根|后缀	丧葬|仪式	为逝者举行的告别仪式，就是葬礼。
@@ -705,6 +733,7 @@ card	word	parts	types	meanings	hint
 2262	halfway	half|way	基础词|基础词	一半|路程	一段路走到一半，表示在中途。
 2270	handbook	hand|book	基础词|基础词	手|书	放在手边随时查阅的小书，叫手册。
 2275	handwriting	hand|writing	基础词|基础词	手|书写	用手写下的文字，能看出每个人的笔迹。
+2276	handy	hand|-y	基础词|后缀	手|具有…特点的	工具就在手边，拿着顺手，用起来自然方便。
 2283	hardly	hard|-ly	基础词|后缀	困难的|副词尾	注意不是“努力地”，而是几乎做不到、几乎不。
 2284	hardship	hard|-ship	基础词|后缀	困难的|处境	身处艰难的境况，表示困苦。
 2285	hardware	hard|ware	基础词|基础词	硬的|物件	电脑中摸得着的实体部件，叫硬件。
@@ -821,6 +850,7 @@ card	word	parts	types	meanings	hint
 2572	installment	install|-ment	基础词|后缀	安排、安置|一部分	联想把款项安排成几期，每一期都是一笔分期付款。
 2575	instead	in|stead	基础词|构词成分	在|位置	站在另一人的位置上，表示代替。
 2576	instinct	in-|stinct	前缀|词根	内在|驱动	不用学习就有的内在驱动力，叫本能。
+2577	institute	in-|stitut|-e	前缀|词根|后缀	进入、置于|设立|词尾	建立起来的专门机构，可以是研究所或学院。
 2578	institution	institut|-ion	词干|后缀	建立|组织	按一定规则建立起来的机构，也可指制度。
 2579	instruct	in-|struct	前缀|词根	在里面|建造	帮助别人在头脑中建立知识，表示指导或教授。
 2580	instrument	instru|-ment	词根|后缀	装备|工具	做事所用的工具，可指仪器或乐器。
@@ -836,6 +866,7 @@ card	word	parts	types	meanings	hint
 2592	intelligent	intel-|lig|-ent	前缀|词根|后缀	在…之间|挑选|形容词尾	能在多种情况间作出明智选择，形容聪明的。
 2593	intelligible	intellig|-ible	词根|后缀	理解|可以…的	说得让人听得懂，表示可理解的。
 2594	intend	in-|tend	前缀|词根	向内|伸向	注意力朝着目标伸去，联想到打算做某事。
+2595	intense	in-|tens|-e	前缀|词根|后缀	向内、加强|拉紧|词尾	联想绳子绷得很紧，形容感觉或程度非常强烈。
 2596	intensive	intens|-ive	词干|后缀	强烈|具有…性质的	短时间内集中投入很大精力，形容密集的。
 2597	interact	inter-|act	前缀|基础词	相互|行动	双方的行动影响彼此，形成互动。
 2598	intercourse	inter-|course	前缀|基础词	相互|往来	人与人之间的往来，表示交往。
@@ -845,6 +876,7 @@ card	word	parts	types	meanings	hint
 2604	intermittent	inter-|mitt|-ent	前缀|词根|后缀	在其间|送|形容词尾	信号隔一阵才送出一次，呈间歇状态。
 2605	internal	intern|-al	词根|后缀	内部|与…有关的	联系 internal organs，指身体内部的器官。
 2606	international	inter-|national	前缀|基础词	之间|国家的	发生在国家之间的事，具有国际性。
+2607	Internet	Inter-|net	前缀|基础词	相互、之间|网络	许多网络彼此相连，构成互联网。
 2609	interrogate	inter-|rog|-ate	前缀|词根|后缀	反复|询问|动词尾	接连提出问题，表示审问或盘问。
 2610	interrupt	inter-|rupt	前缀|词根	从中|打破	从中打破连续的谈话，便是打断。
 2611	interval	inter-|val	前缀|词根	在…之间|间隔	两件事情之间隔开的一段时间，就是间隔。
@@ -897,6 +929,7 @@ card	word	parts	types	meanings	hint
 2776	layout	lay|out	基础词|基础词	放置|展开	把各项内容铺开放好，便能看到布局。
 2781	leaflet	leaf|-let	基础词|后缀	叶子|小	像一片小叶子那样薄，联想到宣传单。
 2791	lecture	lect|-ure	词根|后缀	读、讲|活动	老师讲授一项内容，叫讲课或讲座。
+2794	legacy	leg|-acy	词根|后缀	遗赠|结果	前人留下来的财物或影响，称为遗产。
 2795	legal	leg|-al	词根|后缀	法律|与…有关的	这里的 leg 表示法律，依法办事就是合法的。
 2797	legislate	legis|lat|-e	词根|词根|后缀	法律|提出|动词尾	提出并制定法律，表示立法。
 2814	liberal	liber|-al	词根|后缀	自由|与…有关的	愿意允许不同意见存在，形容开明的。
@@ -946,6 +979,7 @@ card	word	parts	types	meanings	hint
 3002	mediate	medi|-ate	词根|后缀	中间|动词尾	站在双方中间解决争端，表示调解。
 3003	medical	medic|-al	词根|后缀	医治|与…有关的	和看病治病有关，表示医疗的。
 3005	medication	medic|-ation	词干|后缀	医治|过程或药物	用药治疗的过程，也可以指所用的药。
+3006	medicine	medic|-ine	词根|后缀	医治|名词尾	联想医治病人所用的药物和所学的医学。
 3007	medieval	medi|ev|-al	词根|词根|后缀	中间|时代|形容词尾	位于古代与近代之间的时代，即中世纪。
 3010	meeting	meet|-ing	基础词|后缀	会面|活动	人们约在一起商量事情，组成一次会议。
 3016	memorial	memor|-ial	词根|后缀	记忆|用于…的	用来保留记忆的事物，例如纪念碑。
@@ -974,6 +1008,7 @@ card	word	parts	types	meanings	hint
 3095	mobile	mob|-ile	词根|后缀	移动|能…的	可以移动或随身携带，形容可移动的。
 3096	mobilize	mobil|-ize	词干|后缀	移动|使…行动	让人员或资源行动起来，表示动员。
 3103	modify	mod|-ify	词根|后缀	方式、尺度|改变	改变原来的形式或细节，表示修改。
+3111	Monday	Mon|day	构词成分|基础词	月亮|日	名称源自月亮之日，记作星期一。
 3113	monitor	monit|-or	词根|后缀	提醒|装置	能提醒人注意变化的监视器。
 3115	monopoly	mono-|pol|-y	前缀|词根|后缀	单一|出售|状态	一家独占市场，联想到垄断。
 3116	monotony	mono-|ton|-y	前缀|词根|后缀	单一|声音|状态	从头到尾只有一个调子，表示单调。
@@ -986,6 +1021,7 @@ card	word	parts	types	meanings	hint
 3137	motor	mot|-or	词根|后缀	移动|器物	让机器运转起来的装置，就是马达。
 3138	motorway	motor|way	基础词|基础词	机动车|道路	机动车专用的快速道路，联想到高速公路。
 3152	multilateral	multi-|lateral	前缀|基础词	多|侧面的	涉及多个方面或多方参加，表示多边的。
+3153	multiple	multi|pl|-e	词根|词根|后缀	多|折、倍|词尾	像纸折出好几层，联想到多个或倍数。
 3154	multitude	mult|-itude	词根|后缀	多|集合	很多事物或人聚在一起，表示大量或人群。
 3155	municipal	municip|-al	词根|后缀	城市|与…有关的	由城市管理部门负责的，叫市政的。
 3167	myself	my|self	基础词|基础词	我的|自己	指我本人，常用在反身表达里。
@@ -1002,6 +1038,7 @@ card	word	parts	types	meanings	hint
 3199	negligible	neglig|-ible	词根|后缀	忽视|可以…的	小到可以忽略不计，形容微不足道。
 3207	network	net|work	基础词|基础词	网|体系	互相连接形成一张网，表示网络。
 3208	neutral	neutr|-al	词根|后缀	两者都不|形容词尾	不偏向对立双方中的任何一方，叫中立的。
+3209	never	n|ever	构词成分|基础词	否定|曾经	在任何时候都没有发生，表示从不。
 3210	nevertheless	never|the|less	基础词|基础词|基础词	从不|该|更少	合看 never the less，联想“仍然不减”，用作转折时译为然而。
 3213	newspaper	news|paper	基础词|基础词	新闻|纸	印着新闻的纸张，联想到报纸。
 3223	nineteen	nine|-teen	基础词|后缀	九|十	十再加九，合起来是十九。
@@ -1020,6 +1057,7 @@ card	word	parts	types	meanings	hint
 3254	notorious	notori|-ous	词根|后缀	出名|具有…的	常因坏事出了名，表示臭名昭著的。
 3255	notwithstanding	not|with|stand|-ing	基础词|基础词|基础词|后缀	不|相对|抵挡|形式尾	即使有阻碍也不受影响，表示尽管。
 3263	nowhere	no|where	基础词|基础词	没有|地方	一个地方都没有，表示无处。
+3264	nuclear	nucle|-ar	词根|后缀	核心|有关的	从nucleus的核心含义，记住与原子核有关的。
 3269	numerical	numer|-ic|-al	词根|后缀|后缀	数|有关的|形容词尾	以数字来表达，表示数字的。
 3270	numerous	numer|-ous	词根|后缀	数目|多…的	数量很大，形容众多的。
 3275	nutrition	nutrit|-ion	词根|后缀	滋养|作用	食物滋养身体，提供营养。
@@ -1044,6 +1082,7 @@ card	word	parts	types	meanings	hint
 3327	online	on|line	基础词|基础词	在…上|线路	连接到网络线路上，表示在线。
 3336	operative	operat|-ive	词干|后缀	操作、运转|形容词尾	能实际运转或起作用，表示在生效的。
 3338	opportunity	opportun|-ity	词干|后缀	合适的时机|名词尾	遇到恰好的时机，就有了机会。
+3339	oppose	op-|pose	前缀|词根	相对|放置	把自己的意见摆到对面，表示反对或抵制。
 3340	opposite	op-|posit|-e	前缀|词根|后缀	对面|放|词尾	放在另一边，表示相反的或对面的。
 3341	oppress	op-|press	前缀|基础词	相对|压	用权力强行压制他人，表示压迫。
 3343	optic	opt|-ic	词根|后缀	视觉|与…有关的	涉及眼睛和视觉，例如视神经。
@@ -1074,6 +1113,7 @@ card	word	parts	types	meanings	hint
 3389	outskirts	out|skirts	基础词|构词成分	外面|边缘	联想城市外围的一圈边缘，表示郊区。
 3390	outstanding	out-|standing	前缀|基础词	突出|站立的	站在人群中格外显眼，形容杰出的。
 3391	outward	out|-ward	基础词|后缀	向外|朝某方向	方向朝向外面，也能形容外在表现。
+3392	oval	ov|-al	词根|后缀	卵|…形的	联想鸡蛋的外轮廓，圆中带长，像椭圆形。
 3395	overall	over|all	基础词|基础词	遍及|全部	考虑到全部情况，表示总体的。
 3396	overcoat	over-|coat	前缀|基础词	在外|外套	穿在其他衣服外面御寒的厚大衣。
 3397	overcome	over-|come	前缀|基础词	越过|来	越过障碍走过来，表示克服。
@@ -1105,6 +1145,7 @@ card	word	parts	types	meanings	hint
 3472	partition	part|-ition	基础词|后缀	部分|分隔或结果	将整体分成几部分，也可指房间中的隔断。
 3473	partly	part|-ly	基础词|后缀	部分|在…程度上	只占一部分，表示部分地。
 3474	partner	part|-ner	基础词|后缀	部分|人	分担一部分工作的人，是合作伙伴。
+3477	passage	pass|-age	词干|后缀	通过|过程、结果	可以通过的地方是通道，阅读时也可指一段文字。
 3479	passerby	pass|-er|by	基础词|后缀|基础词	经过|人|旁边	从身边走过去的人，叫过路人。
 3481	passive	pass|-ive	词根|后缀	承受|有…性质的	由别人施加动作，自己承受，表示被动的。
 3482	passport	pass|port	基础词|基础词	通过|港口	过去通关用的身份证件，联想到护照。
@@ -1132,6 +1173,7 @@ card	word	parts	types	meanings	hint
 3556	perspective	per-|spect|-ive	前缀|词根|后缀	穿过|看|方式	透过某个角度观察事物，得到一种看法。
 3557	persuade	per-|suade	前缀|词根	彻底|劝告	通过劝说让别人接受意见，表示说服。
 3558	pessimism	pessim|-ism	词根|后缀	最坏|观念	总往最坏的方面想，联想到悲观主义。
+3560	pesticide	pest|i|-cide	基础词|构词成分|后缀	害虫|连接音|杀灭剂	针对害虫的药剂。中间的字母只起连接作用。
 3562	petition	petit|-ion	词根|后缀	请求|文件	把请求写成正式文件，称为请愿书。
 3563	petrochemical	petro|chemic|-al	构词成分|构词成分|后缀	石油|化学|与…有关的	把石油作为化工原料，联想到石油化工的。
 3565	petroleum	petr|oleum	词根|词根	岩石|油	从地下岩层开采的油，叫石油。
@@ -1140,6 +1182,7 @@ card	word	parts	types	meanings	hint
 3574	physician	physic|-ian	词根|后缀	医术|从业者	从事医疗工作的人，指医生，常指内科医生。
 3575	physics	phys|-ics	词根|后缀	自然|学科	研究物质和运动等自然规律的物理学。
 3576	physiological	physio|logic|-al	构词成分|词干|后缀	身体机能|学科|形容词尾	联系 physiology，表示生理上的。
+3616	platform	plat|form	构词成分|构词成分	平的|形状	把顶部平坦的台子想成候车的站台。
 3617	plausible	plaus|-ible	词根|后缀	鼓掌、认可|可以…的	联想听后愿意认可，表示听起来有道理。
 3619	playground	play|ground	基础词|基础词	玩耍|场地	供孩子们活动和玩耍的场地，叫操场。
 3630	plumber	plumb|-er	基础词|后缀	管道工作|人	修理水管的人，叫管道工。
@@ -1217,6 +1260,7 @@ card	word	parts	types	meanings	hint
 3777	pronounce	pro-|nounce	前缀|词根	向外|说出	把单词的声音说出来，表示发音。
 3779	proofread	proof|read	基础词|基础词	校样|阅读	对着校样逐字读，找出错误来校对。
 3783	propel	pro-|pel	前缀|词根	向前|推	从后方用力，让物体向前推进。
+3785	property	proper|-ty	词根|后缀	自己的、特有的|名词尾	属于自己的东西是财产，事物特有的表现是性质。
 3786	proportion	pro-|portion	前缀|基础词	按照|部分	各部分按一定关系分配，形成比例。
 3787	propose	pro-|pose	前缀|词根	向前|放置	把想法摆到大家面前，就是提出建议。
 3789	prosecute	pro-|secut|-e	前缀|词根|后缀	继续|追随|动词尾	依法追究某人的责任，表示起诉。
@@ -1229,6 +1273,7 @@ card	word	parts	types	meanings	hint
 3802	provoke	pro-|voke	前缀|词根	向前|呼唤	把某种情绪唤起，也可表示激怒。
 3804	psychiatry	psychi|atry	词根|词根	精神|医疗	研究和治疗精神疾病的医学分支。
 3805	psychology	psych|-ology	词根|后缀	心理|学科	研究人的心理和行为，叫心理学。
+3808	publish	publ|-ish	词根|后缀	公众|使成为	让公众看得到文字或信息，表示出版、发表。
 3815	punctual	punct|-ual	词根|后缀	点|形容词尾	在规定的时间点到达，形容准时的。
 3821	purpose	pur-|pose	前缀|词根	向前|放	事先放在心中的目标，就是目的。
 3829	qualify	qual|-ify	词根|后缀	资格、品质|使具备	达到所需条件，表示取得资格。
@@ -1261,6 +1306,7 @@ card	word	parts	types	meanings	hint
 3914	record	re-|cord	前缀|词根	回到|心	让事情留在心上，也可写下来作记录。
 3915	recover	re-|cover	前缀|基础词	重新|覆盖	联想伤口重新长好，表示恢复或重新获得。
 3916	recreation	re-|creat|-ion	前缀|词干|后缀	重新|创造|活动	联想在休闲娱乐中重新恢复活力。
+3917	recruit	re-|cruit	前缀|词根	再、重新|生长	给队伍补充新人，使人数重新增长。
 3918	rectify	rect|-ify	词根|后缀	直或正|使成为	把偏离正确方向的东西纠正回来。
 3919	recur	re-|cur	前缀|词根	再|跑	同一个问题又跑回来，表示再次发生。
 3920	recycle	re-|cycle	前缀|基础词	再|循环	让材料重新进入使用循环，表示回收利用。
@@ -1328,6 +1374,7 @@ card	word	parts	types	meanings	hint
 4039	return	re-|turn	前缀|基础词	回|转动	转身回到原来的地方，表示返回。
 4040	reunite	re-|unite	前缀|基础词	重新|联合	原先分开的人再聚到一起，表示团聚。
 4041	reveal	re-|veal	前缀|词根	去掉|遮盖	揭开遮盖物，让真相显露。
+4043	revenue	re-|ven|ue	前缀|词根|构词成分	回来|来|词尾	联想经营后回到手里的钱，记住收入。
 4044	reverse	re-|verse	前缀|词根	反向|转	把方向转过来，表示反转或相反。
 4045	review	re-|view	前缀|基础词	回|看	回头再看已学内容，表示复习或回顾。
 4046	revise	re-|vise	前缀|词根	再|看	把写好的内容再看一次并修改，表示修订或复习。
@@ -1338,10 +1385,12 @@ card	word	parts	types	meanings	hint
 4114	runway	run|way	基础词|基础词	跑|道路	飞机滑行、起飞和着陆的那条道，就是跑道。
 4115	rural	rur|-al	词根|后缀	乡村|与…有关的	描写村庄和田野时，表示乡村的。
 4118	ruthless	ruth|-less	构词成分|后缀	怜悯|没有	缺少对别人的怜悯，形容冷酷无情的。
+4121	sacrifice	sacr|i|fic|-e	词根|构词成分|词根|后缀	神圣|连接音|做|词尾	从献祭的本义，联想到为某个目标作出的牺牲。
 4125	safeguard	safe|guard	基础词|基础词	安全的|守护	守护某人或某物的安全，表示保护。
 4132	salesman	sales|man	基础词|基础词	销售|人	从事销售工作的人，记住推销员。
 4138	salvation	salv|-ation	词根|后缀	拯救|结果	从危险中被救出来，得到拯救。
 4145	sanitation	sanit|-ation	词根|后缀	健康|措施	保持公共环境健康的措施，联想到环境卫生。
+4169	scholar	schol|-ar	词根|后缀	学习、学校|人	从school联想在某一领域专门学习研究的学者。
 4188	sculpture	sculpt|-ure	词根|后缀	雕刻|作品	把材料雕刻成形，得到雕塑作品。
 4196	secondary	second|-ary	基础词|后缀	第二|与…有关的	排在首要事物之后，表示次要的或中等的。
 4200	section	sect|-ion	词根|后缀	切分|结果	把整体切分后得到的一段或部分。
@@ -1351,6 +1400,7 @@ card	word	parts	types	meanings	hint
 4213	select	se-|lect	前缀|词根	分开|挑选	从许多选项中挑出一个，表示选择。
 4221	sensation	sens|-ation	词根|后缀	感觉|体验	通过感官获得的体验，可指感觉，也可指轰动。
 4223	sensitive	sens|-itive	词根|后缀	感觉|易于…的	能觉察很小的变化，表示敏感的。
+4224	sentence	sent|-ence	词根|后缀	感受、意见|名词尾	古义与表达意见有关，后来可指表达意思的句子，也可指判决。
 4225	sentiment	senti|-ment	词根|后缀	感受|状态	内心感受到的情绪，表示情感或看法。
 4226	separate	se-|par|-ate	前缀|词根|后缀	分开|准备、安排|动词尾	把原来合在一起的东西分开放置。
 4228	sequence	sequ|-ence	词根|后缀	跟随|状态	一件跟着一件排列起来，就是顺序或序列。
@@ -1378,6 +1428,7 @@ card	word	parts	types	meanings	hint
 4354	skyline	sky|line	基础词|基础词	天空|线条	建筑物与天空交界处勾出的轮廓，叫天际线。
 4355	skyscraper	sky|scrap|-er	基础词|词干|后缀	天空|刮擦|事物	scrape 去掉末尾的 e，高得能擦到天空的是摩天大楼。
 4378	smartphone	smart|phone	基础词|基础词	智能的|电话	能运行各种应用的手机，叫智能手机。
+4403	society	soci|-ety	词根|后缀	同伴|群体、状态	人和同伴在一起生活，构成社会。
 4404	socialism	social|-ism	构词成分|后缀	社会的|主义	由社会一词联想到一种社会制度，即社会主义。
 4405	sociology	soci|-ology	词根|后缀	社会|学科	研究社会结构与人群关系，叫社会学。
 4412	software	soft|ware	基础词|基础词	软的|物件	和能触摸的硬件相对，程序等统称软件。
@@ -1480,6 +1531,7 @@ card	word	parts	types	meanings	hint
 4784	telescope	tele|scope	构词成分|构词成分	远距离|观察仪器	用来观察远处物体的仪器是望远镜。
 4785	television	tele|vision	构词成分|构词成分	远距离|视觉	把远方的画面传到眼前，联想到电视。
 4787	teller	tell|-er	基础词|后缀	讲述或计数|人	在银行清点钞票、办理业务的人，就是出纳员。
+4790	temperature	temper|-ature	词根|后缀	调节|状态、程度	联想到调节冷热时温度计显示的度数。
 4793	temporal	tempor|-al	词干|后缀	时间|有关…的	侧重时间这个维度，表示时间上的。
 4794	temporary	tempor|-ary	词根|后缀	时间|与…有关的	只维持一段时间，表示临时的。
 4804	tentative	tent|-ative	词根|后缀	尝试|具有…性质的	先试一试再决定，表示暂定的、试探性的。
@@ -1490,7 +1542,9 @@ card	word	parts	types	meanings	hint
 4815	tertiary	terti|-ary	词根|后缀	第三|与…有关的	排在第三层级，例如高等教育。
 4817	testify	test|-ify	词根|后缀	见证|动词尾	以见证人的身份说明事实，表示作证。
 4820	textbook	text|book	基础词|基础词	课文|书	收录课文供教学使用的书，叫教科书。
+4834	themselves	them|selves	基础词|基础词	他们|自己（复数）	动作回到他们自己身上，注意self的复数变为selves。
 4839	thereby	there|by	基础词|基础词	那件事|借助	借助前述做法达到结果，表示从而。
+4840	therefore	there|fore	基础词|构词成分	那件事|因、为	因为前面那件事，所以得出后面的结果。
 4841	thermal	therm|-al	词根|后缀	热|与…有关的	与热量或温度有关，例如保温材料。
 4842	thermometer	thermo|meter	构词成分|构词成分	热|测量仪	测量冷热程度的仪器，就是温度计。
 4854	thirteen	thir|-teen	构词成分|后缀	三|十	十再加三，表示十三。
@@ -1498,6 +1552,7 @@ card	word	parts	types	meanings	hint
 4903	today	to|day	基础词|基础词	这个|日	正在度过的这一天，记住今天。
 4909	tolerate	toler|-ate	词根|后缀	承受|动词尾	能够承受不愉快的事，表示容忍。
 4916	tonight	to|night	基础词|基础词	这个|夜晚	当前这一天的夜间，表示今晚。
+4933	toward	to|-ward	基础词|后缀	向|方向	后半段也见于forward，表示朝某个方向。
 4937	toxic	tox|-ic	词根|后缀	毒|具有…的	含有毒性，形容有毒的。
 4942	tractor	tract|-or	词根|后缀	拉|机器	拉着农具往前走的机器，就是拖拉机。
 4944	trademark	trade|mark	基础词|基础词	商业|标记	用于识别商品来源的标志，就是商标。
@@ -1551,11 +1606,15 @@ card	word	parts	types	meanings	hint
 5081	upgrade	up|grade	基础词|基础词	向上|等级	把等级往上调，表示升级。
 5082	uphold	up|hold	基础词|基础词	向上|支撑	用力托住不让倒下，引申为维护或支持。
 5083	upload	up|load	基础词|基础词	向上|装载	把本地文件送到服务器，表示上传。
+5085	upper	upp|-er	词干|后缀	上（双写末字母）|比较级	想象把两层架子相比，位置较高的那层就是上层。
 5086	upright	up|right	基础词|基础词	向上|直	直直地向上，形容直立的。
 5087	uprising	up|ris|-ing	基础词|词干|后缀	向上|起来|行动	人们一起站起来反抗，表示起义。
+5088	upset	up|set	基础词|基础词	向上|放置	把摆好的东西翻起来，原有安排被打乱，心里也不安稳。
 5089	upstairs	up|stairs	基础词|基础词	向上|楼梯	沿着楼梯往上走，表示在楼上或往楼上。
 5091	upward	up|-ward	基础词|后缀	向上|朝某方向	看一根向上的箭头，记住上升的方向。
 5093	urban	urb|-an	词干|后缀	城市|有关的	在城市范围内的，表示城市的。
+5095	urgent	urg|-ent	词根|后缀	催促|有…性质的	事情催着你赶快办，说明十分紧急。
+5100	used	use|-d	基础词|后缀	使用|过去分词尾	已经使用过的，可用来形容二手物品。
 5101	usual	usu|-al	词干|后缀	使用、惯例|形容词尾	按惯常做法发生的，表示通常的。
 5102	utility	util|-ity	词根|后缀	用途|性质	能派上用场，表示效用，也可指公用事业。
 5103	utilize	util|-ize	词根|后缀	用处|使发挥	把东西的用处发挥出来，表示利用。
@@ -1563,6 +1622,7 @@ card	word	parts	types	meanings	hint
 5108	vacation	vac|-ation	词根|后缀	空|名词尾	从工作或学习中空出的一段时间，联想到假期。
 5120	various	vari|-ous	词干|后缀	变化|多…的	联系 vary，有许多不同变化，表示各种各样的。
 5124	vegetation	veget|-ation	词干|后缀	生长|集合	一片土地上生长的各种植物，统称植被。
+5125	vehicle	veh|-icle	词根|后缀	运送|工具	用来运送人或物的工具，例如汽车。
 5128	velocity	veloc|-ity	词根|后缀	快|性质	衡量物体运动的快慢，物理学中指速度。
 5130	vendor	vend|-or	词根|后缀	出售|人	把商品卖给别人的人，表示卖主或小贩。
 5132	ventilate	ventil|-ate	词根|后缀	风、空气|使…	让室内空气流通，表示通风。
@@ -1589,10 +1649,12 @@ card	word	parts	types	meanings	hint
 5212	warfare	war|fare	基础词|基础词	战争|活动	进行战争的活动，即作战。
 5223	waterproof	water|-proof	基础词|后缀	水|防…的	能阻止水渗入，形容防水的。
 5224	watertight	water|tight	基础词|基础词	水|紧密的	接缝紧到水也透不过去，记作不透水的。
+5231	wealth	weal|-th	词根|后缀	福祉、富足|状态	从富足的状态联想到拥有的财富。
 5238	webcast	web|cast	基础词|基础词	网络|播送	通过互联网播送的节目，叫网络广播。
 5239	website	web|site	基础词|基础词	网络|地点	互联网上可以访问的站点，叫网站。
 5245	weekday	week|day	基础词|基础词	周|天	一周之中通常用来上班或上课的日子，叫工作日。
 5246	weekend	week|end	基础词|基础词	周|末尾	一周末尾的两天，就是周末。
+5251	welfare	wel|fare	词干|基础词	好|过日子	从日子过得好，联想到生活福祉与社会福利。
 5280	wholesale	whole|sale	基础词|基础词	整批|销售	把货物整批卖出，称为批发。
 5281	wholesome	whole|-some	基础词|后缀	完整的|有…性质的	联想能保持身心健全的事物，表示有益健康的。
 5287	widespread	wide|spread	基础词|基础词	广泛地|传播	传播范围很广，形容普遍的。

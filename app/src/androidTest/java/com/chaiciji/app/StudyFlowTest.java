@@ -14,9 +14,9 @@ public class StudyFlowTest {
     @Test public void wordPartsFilterCombinesWithCourseAndSurvivesRotation(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"图鉴");click(scene,"清除筛选");
-            click(scene,"有拆解");await(scene,"共 1612 张");
-            click(scene,"六级");await(scene,"共 439 张");
-            scene.recreate();await(scene,"共 439 张");
+            click(scene,"有拆解");await(scene,"共 1674 张");
+            click(scene,"六级");await(scene,"共 446 张");
+            scene.recreate();await(scene,"共 446 张");
             click(scene,"清除筛选");await(scene,"共 5377 张");
         }
     }
@@ -94,7 +94,7 @@ public class StudyFlowTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");await(scene,"开始今日学习");
             readable(scene,"开始今日学习","自己拆包","每日目标");
-            click(scene,"挑战");
+            click(scene,"分模式学习");click(scene,"挑战");
             scene.recreate();await(scene,"开始今日学习");
             click(scene,"自己拆包");await(scene,"单抽");
             click(scene,"学习");click(scene,"入门");
@@ -256,7 +256,7 @@ public class StudyFlowTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"抽卡");await(scene,"单抽");scene.onActivity(a->a.mode=0);
             collect(scene);
-            click(scene,"学习");click(scene,"入门");click(scene,"学习新词");click(scene,"记住了");
+            click(scene,"学习");click(scene,"分模式学习");click(scene,"入门");click(scene,"学习新词");click(scene,"记住了");
             committed(scene);
             scene.onActivity(a->{if(find(a.u.currentPage,"单词测试")==null)a.getOnBackPressedDispatcher().onBackPressed();});
             click(scene,"单词测试");click(scene,"听音拼写");click(scene,"开始测试");await(scene,"提交答案");

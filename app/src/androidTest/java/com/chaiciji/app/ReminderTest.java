@@ -9,6 +9,7 @@ import static org.junit.Assert.*;
 import static com.chaiciji.app.InteractionTest.*;
 
 public class ReminderTest {
+    @org.junit.Rule public final TestHome home=new TestHome(0);
     private final Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
     @Test public void notificationDestinationShowsStudyAndSettingsSurviveRotation(){
         Intent intent=new Intent(context,MainActivity.class).setAction(Reminders.OPEN).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);

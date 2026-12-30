@@ -1,6 +1,6 @@
 # 词库覆盖与复核
 
-当前应用使用[只读词库](../app/src/main/assets/cet.sqlite)（SQLite 版本标记 `user_version = 6`）。每一行大纲主词对应一个永久卡号，发音、拆词提示和学习记录都据此关联。本页列出计数口径、编辑规则和[复核命令](#可重复验证)。
+当前应用使用[只读词库](../app/src/main/assets/cet.sqlite)（SQLite 版本标记 `user_version = 7`）。每一行大纲主词对应一个永久卡号，发音、拆词提示和学习记录都据此关联。本页列出计数口径、编辑规则和[复核命令](#可重复验证)。
 
 ## 依据及数量
 
@@ -71,8 +71,10 @@ python -B tools/verify_frequency.py build/lexicon-inputs/reading4.json build/lex
 - 每种读法均有英式和美式 IPA。音标采用宽式转写，例如美式 /i/ 与 /ɪ/ 表示不同元音。美式母表使用 [ipa-dict en_US](https://github.com/open-dict-data/ipa-dict/tree/972cd67dd5f96bc5660e28070cde26e3928abcd7) 和 [CMUdict](https://github.com/cmusphinx/cmudict)，并作归一化及补订。英式转写和合成音素参考 [Misaki](https://github.com/hexgrad/misaki) 0.9.4 的英美词典，按词性和义项选取，再补齐缺失词条。
 - [pronunciation.tsv](../tools/pronunciation.tsv) 与母表一起维护。以永久卡号 `card` 加读法序号 `reading` 对应一组英美音标及合成音素。同卡的美式音标顺序须与母表 `ipa` 一致。每卡恰有一个主读音。多读音的 `label` 标明词性、强弱读或词义，查看答案前只显示序号。具体格式和例子见[发音数据说明](SPEECH.md)。
 - 释义与频次底稿来自 [ECDICT](https://github.com/skywind3000/ECDICT/tree/39cfb9672c0906b63569e0453c2e6abfb9ab182a)。项目调整了词义顺序、同形词、旧式术语与部分词性，使进阶提示尽量符合例句。词卡给出常用义，不穷举专业义。
-- 5,377 句英文例句互不重复，每句都出现完整的卡面单词。4,534 句由项目编写，其余 843 句来自 [Tatoeba 英语公开导出](https://downloads.tatoeba.org/exports/per_language/eng/)，包括 CC0 的 511 句和 CC BY 2.0 FR 的 332 句。保留的原句均已逐字核对文本、编号和作者，另核对了 CC0 子集的成员。来源、作者、许可保存在每行及应用数据库中。在显示例句的卡片下方点来源行可查看本地署名。
+- 四六级的 5,377 句英文例句互不重复，每句都出现完整的卡面单词。4,534 句由项目编写，其余 843 句来自 [Tatoeba 英语公开导出](https://downloads.tatoeba.org/exports/per_language/eng/)，包括 CC0 的 511 句和 CC BY 2.0 FR 的 332 句。保留的原句均已逐字核对文本、编号和作者，另核对了 CC0 子集的成员。来源、作者、许可保存在每行及应用数据库中。在显示例句的卡片下方点来源行可查看本地署名。
 - [examples.tsv](../tools/examples.tsv) 以卡号和主词对应原句，每行保存中文译文、英式和美式朗读音素。5,377 句均有译文，按原英文例句保留来源和许可。译文由本地模型辅助完成并经过复查修订，尚未全部由独立语言专家逐句审定。
+- [extra_examples.tsv](../tools/extra_examples.tsv) 为至少三本备考词书共同收录的 553 个扩展词分别编写一句英文例句、中文译文和英美朗读音素。`extra_examples.card` 以永久编号关联 `extra.id`。制库时检查覆盖范围、完整词形、句子去重、译文和两种口音的目标词音素。其余扩展词不因复用相似拼写而显示别的义项的例句。
+- 两批合计 **5,930 条独立双语例句**，其中 5,087 句由项目编写，843 句沿用 Tatoeba 原句。各本书按成员计算，重叠部分只存一份。
 - 许可全文和数据来源在 [credits.txt](../app/src/main/assets/credits.txt) 以及应用「我的 → 词库来源与开源许可」。应用内置 [CC0 1.0 英文法律正文](https://creativecommons.org/publicdomain/zero/1.0/legalcode.en) 和 [CC BY 2.0 FR 法文法律正文](https://creativecommons.org/licenses/by/2.0/fr/legalcode.fr)。可用顶部按钮在出处与两份正文间跳转。网址用于标明出处，手机运行无需打开网页。
 
 ### 进阶模式如何提示
@@ -92,17 +94,19 @@ python -B tools/verify_frequency.py build/lexicon-inputs/reading4.json build/lex
 
 ## 拆词记忆
 
-只读词库的 `morphology` 表包含 1,612 张四六级拆词卡，其中四级 1,173 张、六级新增 439 张。两份高频样本合并后有 1,530 个卡号，437 个有拆解。`extra_parts` 为另 259 张扩展词卡提供提示，合计 **1,871 张不同卡**。
+只读词库的 `morphology` 表包含 1,674 张四六级拆词卡，其中四级 1,228 张、六级新增 446 张。`extra_parts` 为另 545 张扩展词卡提供提示，合计 **2,219 张不同卡**。两份高频样本合并后有 1,530 个卡号，其中 491 个有拆解。所有高频卡均至少有拆解或联想提示，按义项核对，未强行给单纯词划分词根。
+
+全库 11,222 张卡中，3,758 张有拆词或联想提示（33.5%），其中 398 张两者兼有。高考、考研、雅思、托福四书共有的 793 张卡全部配有记忆提示及双语例句。1.7.0 为原先缺少提示的 336 张共有卡补上了搭配，其中 292 张复用四六级卡号，44 张是扩展词。
 
 各书沿用同一卡号的内容。以下按词书成员分别统计，词书间有重叠。专题按「类型 + 片段拼写」去重，一张卡可进入多个专题。例句列只统计配有译文及英美朗读的内置例句。
 
-| 词书 | 拆词卡 | 前缀组 | 词根组 | 后缀组 | 联想卡 | 例句 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| 四六级 | 1,612 | 101 | 587 | 106 | 700 | 5,377 |
-| 高考 | 792 | 72 | 282 | 75 | 699 | 2,818 |
-| 考研 | 1,275 | 90 | 521 | 98 | 541 | 3,765 |
-| 雅思 | 1,074 | 87 | 470 | 93 | 437 | 3,123 |
-| 托福 | 1,185 | 92 | 508 | 89 | 374 | 2,929 |
+| 词书 | 拆词或联想 | 拆词卡 | 前缀组 | 词根组 | 后缀组 | 联想卡 | 例句 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 四六级 | 3,135 | 1,674 | 102 | 609 | 115 | 1,741 | 5,377 |
+| 高考 | 2,366 | 1,033 | 76 | 302 | 97 | 1,634 | 3,109 |
+| 考研 | 2,547 | 1,595 | 96 | 544 | 121 | 1,305 | 4,285 |
+| 雅思 | 2,277 | 1,378 | 90 | 488 | 116 | 1,181 | 3,628 |
+| 托福 | 2,205 | 1,461 | 94 | 532 | 109 | 1,032 | 3,384 |
 
 [morphology.tsv](../tools/morphology.tsv) 与 [extra_parts.tsv](../tools/extra_parts.tsv) 使用相同的结构，编码为 UTF-8，列之间用制表符。示例取自 `impossible`。
 
@@ -121,9 +125,9 @@ python -B tools/verify_frequency.py build/lexicon-inputs/reading4.json build/lex
 
 ## 联想记忆
 
-[associations.tsv](../tools/associations.tsv) 在 836 张不同卡上记录了 1,115 条提示。四六级有 700 张，扩展词有 136 张。近义词 348 条、反义词 342 条、易混词 126 条、同根词 100 条、常用搭配 199 条。两张卡互相引用时，正向和反向分别计数。相近或相反的意思只针对给出的语境。
+[associations.tsv](../tools/associations.tsv) 在 1,937 张不同卡上记录了 2,412 条提示。四六级有 1,741 张，扩展词有 196 张。近义词 356 条、反义词 366 条、易混词 276 条、同根词 160 条、常用搭配 1,254 条。两张卡互相引用时，正向和反向分别计数。相近或相反的意思只针对给出的语境。
 
-`card` 与 `word` 指向当前词卡。关联词用 `other` 与 `related` 指明目标卡号和主词，搭配用 `other=0` 并填写 `example`。`note` 解释词义关系或用法。生成时核对主词、目标词、关系类型、重复记录和覆盖量。检查不能代替语义审校。
+`card` 与 `word` 指向当前词卡。关联词用 `other` 与 `related` 指明目标卡号和主词，搭配用 `other=0` 并填写 `example`。`note` 解释词义关系或用法。生成时核对主词、目标词、关系类型、重复记录、反向关联和覆盖量。任一高频卡或四书共有卡同时缺少拆词与联想时，校验会报出卡号。检查不能代替语义审校。
 
 ## 稀有度
 
@@ -149,7 +153,7 @@ python -B tools/build_lexicon.py --verify
 python -B tools/test_build_lexicon.py
 ```
 
-`--verify` 只读核对六份 TSV、SQLite 结构与逐字段内容、外键、例句、读音、拼写组、稀有度和 [SHA-256 摘要](../app/src/main/assets/cet.sha256)。测试脚本在临时目录模拟重排、下架和错误输入。
+`--verify` 只读核对词库各份 TSV、SQLite 结构与逐字段内容、外键、例句、读音、拼写组、稀有度和 [SHA-256 摘要](../app/src/main/assets/cet.sha256)。测试脚本在临时目录模拟重排、下架和错误输入。
 
 修改 TSV 后运行 `python -B tools/build_lexicon.py`，会写入 `app/src/main/assets/cet.sqlite` 和 `cet.sha256`。再运行上面的两条命令，确认新词库与母表一致。SQLite 版本差异可能改变数据库文件的二进制布局。
 
@@ -173,4 +177,5 @@ python -B tools/verify_sentences.py build/lexicon-inputs/eng.bz2 build/lexicon-i
 | `cmu.txt`（CMUdict） | `81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22` |
 | `eng.bz2`（Tatoeba 英语详细语料） | `e6e5569bfd078aed816ad7670333e4241b59373014a39783a347d232e7b4d7f3` |
 | `eng_cc0.bz2`（Tatoeba 英语 CC0 子集） | `5f618742ccf2485934b2f56573d6b4f61bc7a6ccc6e87e0c12ddb6a47f554cfa` |
-| `cet.sqlite`（1.5.0 内置词库） | `dc81b9f61073fc8ac5b91b006b3c55211c22dd2ee40aa7b12f1a58c42eac34e2` |
+| `cet.sqlite`（1.7.0 内置词库） | `9e22dc1a4c2937d08e8f47cae7938f434c993cfda5c918b8f5e1fe98f7791166` |
+| `cet.sqlite`（1.6.0 内置词库） | `3407ef818e5fc4c61e37a2d6c43d63cc36509ddda9cb036636e3bce100db827f` |

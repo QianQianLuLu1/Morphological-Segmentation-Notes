@@ -25,14 +25,17 @@ final class WordIndex {
         List<Card> words=new ArrayList<>();
         for(Card word:cet)if(word.active)words.add(word);
         if(db!=null){
-            try(Cursor c=db.rawQuery("SELECT id,word,meaning,uk_ipa,us_ipa,uk_tokens,us_tokens,rarity,parts,types,meanings,hint "+
-                    "FROM extra e JOIN extra_rank r ON r.card=e.id LEFT JOIN extra_parts m ON m.card=e.id ORDER BY id",null)){
+            try(Cursor c=db.rawQuery("SELECT id,word,meaning,uk_ipa,us_ipa,e.uk_tokens,e.us_tokens,rarity,parts,types,meanings,hint,"+
+                    "x.example,x.translation,x.uk_tokens,x.us_tokens FROM extra e JOIN extra_rank r ON r.card=e.id "+
+                    "LEFT JOIN extra_parts m ON m.card=e.id LEFT JOIN extra_examples x ON x.card=e.id ORDER BY id",null)){
                 while(c.moveToNext()){
                     Reading sound=new Reading(1,"",true,c.getString(3),c.getString(4),c.getBlob(5),c.getBlob(6));
                     Morphology parts=c.isNull(8)?null:new Morphology(c.getString(8),c.getString(9),c.getString(10),c.getString(11));
                     String word=c.getString(1);
+                    Example sentence=c.isNull(12)?null:new Example(c.getString(13),c.getBlob(14),c.getBlob(15));
                     words.add(new Card(c.getInt(0),word,Lookup.normalize(word),sound.usIpa,c.getString(2),
-                            "",0,c.getInt(7),"","","","","",true,"",Collections.singletonList(sound),parts));
+                            sentence==null?"":c.getString(12),0,c.getInt(7),"","","","","",true,"",
+                            Collections.singletonList(sound),parts,Frequency.NONE,sentence));
                 }
             }
         }

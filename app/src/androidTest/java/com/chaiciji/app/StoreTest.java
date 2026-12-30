@@ -9,6 +9,26 @@ import static com.chaiciji.app.Rules.*;
 import static com.chaiciji.app.Store.*;
 
 public class StoreTest {
+    @Test public void sharedSentencesCanBeHiddenAndReadAloudInEveryBook() throws Exception {
+        WordIndex index=readLibrary(InstrumentationRegistry.getInstrumentation().getTargetContext()).dictionary;
+        for(int i=1;i<=4;i++){
+            List<Card> members=index.books.get(i);
+            assertEquals(new int[]{0,3109,4285,3628,3384}[i],members.stream().filter(c->c.bilingual!=null).count());
+        }
+        int shared=0;
+        for(Card c:index.all)if(c.id>100000 && c.bilingual!=null){
+            shared++;
+            String question=Quiz.mask(c);
+            assertTrue(c.word,question.contains("____"));
+            assertFalse(c.word,question.toLowerCase(Locale.ROOT).contains(c.word.toLowerCase(Locale.ROOT)));
+            assertFalse(c.bilingual.translation.isEmpty());
+            assertTrue(c.bilingual.audio.ukTokens.length>0 && c.bilingual.audio.usTokens.length>0);
+            assertEquals(0,c.bilingual.audio.index);
+        }
+        assertEquals(553,shared);
+        assertTrue(index.card(100012).example.contains("ability"));
+    }
+
     @Test public void referenceBooksShareDictionaryButStayOutsideTheCETDrawPool() throws Exception {
         Catalog catalog=readLibrary(InstrumentationRegistry.getInstrumentation().getTargetContext());
         assertEquals(5377,catalog.cards.length);

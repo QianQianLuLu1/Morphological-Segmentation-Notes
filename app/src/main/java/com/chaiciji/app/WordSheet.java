@@ -21,26 +21,34 @@ final class WordSheet extends LinearLayout {
     private final LinearLayout paper,body;
     private final ScrollView scroller;
     private final Motion.Slot phonetics,definition;
-    private final LinearLayout example,notes,attribution;
+    private final LinearLayout memory,example,notes,attribution;
     private boolean soundShown,presented;
     private PronunciationPanel sounds;
     private LinearLayout foot,exampleBox;
     private TextView translation;
     private final RewardArt foil;
+    private final int sourceBook;
     boolean answered,hint;
     WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer){
         this(u,w,mode,answered,onAnswer,false);
     }
     WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer,boolean externalAnswer){
+        this(u,w,mode,answered,onAnswer,externalAnswer,-1);
+    }
+    WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer,boolean externalAnswer,int volume){
         super(u.ctx);
         this.u=u;this.w=w;this.mode=mode;this.answered=answered||mode==0;this.onAnswer=onAnswer;
         setOrientation(VERTICAL);
         MainActivity owner=u.ctx instanceof MainActivity?(MainActivity)u.ctx:null;
-        boolean member=owner!=null && owner.state!=null && !(owner.tab==1 && owner.book>=Books.FIRST_CUSTOM)
-                && owner.inCollection(w);
-        int finish=member?owner.collection().rewards.tier(w.id):0;
+        // A report can show a card belonging to a different book from the
+        // current tab. Keep its badges and related words in the source book.
+        if(volume<0 && owner!=null)volume=owner.tab==1?owner.book:owner.scope();
+        boolean member=owner!=null && owner.state!=null && volume>=0 && volume<Books.FIRST_CUSTOM
+                && (volume==0?w.level>0:owner.state.dictionary.contains(volume,w.id));
+        sourceBook=member?volume:-1;
+        int finish=member?owner.state.album(sourceBook).rewards.tier(w.id):0;
         foil=finish==0?null:new RewardArt(u,finish);
-        int theme=member?owner.collection().theme:0;
+        int theme=member?owner.state.album(sourceBook).theme:0;
         setBackground(finish>0?RewardArt.rim(u,finish,26):theme==0?u.shape(SOFT[w.tier],26,INK,2):ThemeArt.rim(u,theme,26));
         u.pad(this,7,7);
         setElevation(u.dp(5));
@@ -55,7 +63,7 @@ final class WordSheet extends LinearLayout {
             u.add(head,u.chip(w.id<0?"自定义":"扩展词",AQUA,TEAL),WRAP,29);u.gap(head,10);
             String books=owner==null || owner.state==null?"":owner.state.dictionary.label(w);
             u.add(head,u.fitStart(books,9,13,SUB,true),0,31,1);
-        }else cardHeader(head,finish,member && owner.scope()!=0?owner.bookName():"CET-"+w.level);
+        }else cardHeader(head,finish,sourceBook>0?WordIndex.NAMES[sourceBook]:"CET-"+w.level);
         body=u.col();
         u.pad(body,compact?14:19,0);
         scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
@@ -70,6 +78,7 @@ final class WordSheet extends LinearLayout {
         divider();
         u.gap(body,compact?8:15);
         definition=u.add(body,new Motion.Slot(u),MATCH,WRAP);
+        memory=u.add(body,u.col(),MATCH,WRAP);
         example=u.add(body,u.col(),MATCH,WRAP);
         notes=u.add(body,u.col(),MATCH,WRAP);
         attribution=u.add(body,u.col(),MATCH,WRAP);
@@ -205,6 +214,7 @@ final class WordSheet extends LinearLayout {
             }
             if(w.morphology!=null)showParts(w.morphology,compact);
             associations();
+            if(memory.getChildCount()>0 && isAttachedToWindow())Motion.enter(u,memory,0,6,Motion.SWAP,18);
             if(!w.aliases.isEmpty()){
                 boolean nonstandard=w.word.equals("Celsius")||w.word.equals("sober");
                 String note=nonstandard?"（建议使用卡面拼写）":
@@ -287,10 +297,10 @@ final class WordSheet extends LinearLayout {
     }
     private static final Pattern PARTS=Pattern.compile("(?:^|　)((?:[a-z]+\\.)+|情态动词)");
     private void showParts(Morphology m,boolean compact){
-        u.gap(notes,compact?12:16);
+        u.gap(memory,compact?10:14);
         LinearLayout title=u.row();u.add(title,u.icon(STACK,TEAL),17,17);u.gap(title,5);
-        u.add(title,u.txt("拆词记忆",14,TEAL,true),0,WRAP,1);u.add(notes,title,MATCH,WRAP);
-        u.gap(notes,9);
+        u.add(title,u.txt("拆词记忆",14,TEAL,true),0,WRAP,1);u.add(memory,title,MATCH,WRAP);
+        u.gap(memory,8);
         boolean vertical=getResources().getConfiguration().fontScale>=1.45f ||
                 (m.parts.length>2 && (u.narrowSide() || u.wide()));
         LinearLayout parts=vertical?u.col():u.row();
@@ -321,9 +331,9 @@ final class WordSheet extends LinearLayout {
                 u.add(tile,gloss,MATCH,22);u.add(parts,tile,0,WRAP,1);
             }
         }
-        u.add(notes,parts,MATCH,WRAP);u.gap(notes,9);
+        u.add(memory,parts,MATCH,WRAP);u.gap(memory,8);
         TextView hint=u.txt(m.hint,14,INK,false);hint.setLineSpacing(u.dp(3),1.07f);
-        u.add(notes,hint,MATCH,WRAP);
+        u.add(memory,hint,MATCH,WRAP);
     }
     private void associations(){
         if(!(u.ctx instanceof MainActivity))return;
@@ -331,33 +341,52 @@ final class WordSheet extends LinearLayout {
         if(state==null)return;
         java.util.List<WordIndex.Association> links=state.dictionary.related(w.id);
         if(links.isEmpty())return;
-        u.gap(notes,17);u.add(notes,u.txt("联想记忆",14,TEAL,true),MATCH,WRAP);
+        // A phrase belongs to this exact sense. Show one cue before the example
+        // when there is no breakdown, keeping all other links after read-along.
+        WordIndex.Association first=null;
+        if(w.morphology==null){
+            first=links.get(0);
+            for(WordIndex.Association link:links)if(link.other==0){first=link;break;}
+        }
+        boolean more=false;
         for(WordIndex.Association link:links){
+            boolean lead=link==first;
+            LinearLayout section=lead?memory:notes;
+            if(lead || !more){
+                u.gap(section,lead?12:17);
+                String title=lead || first==null?"联想记忆":"更多联想";
+                u.add(section,u.txt(title,14,TEAL,true),MATCH,WRAP);
+                if(!lead)more=true;
+            }
             Card target=link.other==0?null:state.word(link.other);
             LinearLayout box=u.col(),line=u.row();
-            u.pad(box,11,10);box.setBackground(u.shape(WASH,14));
-            u.add(line,u.chip(link.kind,AQUA,TEAL),WRAP,28);u.gap(line,7);
-            u.add(line,u.txt(target==null?link.example:target.word,16,INK,true),0,WRAP,1);
+            u.pad(box,11,10);box.setBackground(u.shape(lead?AQUA:WASH,14));
+            int chip=lead?WHITE:AQUA;
+            u.add(line,u.chip(link.kind,chip,TEAL),WRAP,28);u.gap(line,7);
+            String label=target==null?link.example:target.word;
+            if(target!=null && target.word.equals(w.word))
+                label+=" · "+target.meaning.split("[，　]",2)[0];
+            u.add(line,u.txt(label,16,INK,true),0,WRAP,1);
             if(target!=null){
                 u.add(line,u.icon(Ui.RIGHT,TEAL),17,17);
                 u.click(box,14,()->new Popups(u,target.word).word(target,null));
             }
             u.add(box,line,MATCH,WRAP);u.gap(box,6);
-            u.add(box,u.txt(link.note,14,SUB,false),MATCH,WRAP);
-            u.gap(notes,8);u.add(notes,box,MATCH,WRAP);
+            u.add(box,u.txt(link.note,14,lead?INK:SUB,false),MATCH,WRAP);
+            u.gap(section,8);u.add(section,box,MATCH,WRAP);
         }
     }
     private void related(String type,String part){
         MainActivity a=(MainActivity)u.ctx;
         if(a.state==null || a.busy)return;
         java.util.List<Card> words=new java.util.ArrayList<>();
-        boolean local=a.book<Books.FIRST_CUSTOM && a.inCollection(w);
-        for(Card card:local?a.collection().cards:a.state.dictionary.all){
+        boolean local=sourceBook>=0;
+        for(Card card:local?a.state.album(sourceBook).cards:a.state.dictionary.all){
             Morphology m=card.morphology;
             if(m==null || card.id==w.id)continue;
             for(int j=0;j<m.parts.length;j++)if(type.equals(m.types[j]) && part.equals(m.parts[j])){words.add(card);break;}
         }
-        String title=(local?a.bookName()+"  ·  ":"")+type+" "+part;
+        String title=(local?WordIndex.NAMES[sourceBook]+"  ·  ":"")+type+" "+part;
         if(words.isEmpty()){new Popups(u,title).message("暂无其他关联词。","关闭");return;}
         String[] options=new String[words.size()];
         for(int i=0;i<options.length;i++){

@@ -14,6 +14,103 @@ else:
 
 
 class LexiconTest(unittest.TestCase):
+    def test_four_exam_books_share_memory_aids_for_every_sense(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            common = {card for card, in db.execute(
+                "SELECT card FROM book_cards GROUP BY card HAVING COUNT(DISTINCT book)=4")}
+            aids = {card for card, in db.execute(
+                "SELECT card FROM morphology UNION SELECT card FROM extra_parts UNION SELECT card FROM associations")}
+            self.assertEqual(793, len(common))
+            self.assertEqual(0, len(common - aids), sorted(common - aids)[:8])
+            self.assertGreaterEqual(len(aids), 3738)
+            for card, phrase in [(4773, "shed a tear"), (4774, "tear a page out")]:
+                with self.subTest(card=card):
+                    self.assertIn((phrase,), db.execute(
+                        "SELECT example FROM associations WHERE kind='搭配' AND card=?", (card,)).fetchall())
+
+    def test_build_rejects_an_uncovered_shared_card(self):
+        tmp = builder.OUT.with_name("associations.tsv")
+        data = builder.ASSOCIATIONS.read_text(encoding="utf8").splitlines()
+        tmp.write_text("\n".join(r for r in data if not r.startswith("8\tabolish\t"))+"\n",encoding="utf8")
+        with patch.object(builder, "ASSOCIATIONS", tmp), self.assertRaisesRegex(ValueError, "shared.*8"):
+            self.build()
+
+    def test_related_senses_are_distinct_and_both_sets_have_new_parts(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            self.assertEqual(('pest|i|-cide',), db.execute(
+                "SELECT parts FROM words JOIN morphology ON id=card WHERE word='pesticide'").fetchone())
+            self.assertEqual(('employ|-ee',), db.execute(
+                "SELECT parts FROM extra JOIN extra_parts ON id=card WHERE word='employee'").fetchone())
+            self.assertEqual(2, db.execute(
+                "SELECT count(*) FROM associations JOIN words w ON w.id=card JOIN words v ON v.id=other "
+                "WHERE kind='易混词' AND w.word='appropriate' AND v.word='appropriate'").fetchone()[0])
+
+    def test_each_high_frequency_sense_has_a_memory_aid(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            covered = db.execute("SELECT id,word FROM words JOIN frequency f ON id=f.card "
+                                 "WHERE (reading4>0 OR occurrences6>0) AND "
+                                 "(id IN (SELECT card FROM morphology) OR id IN (SELECT card FROM associations))").fetchall()
+            self.assertEqual(1530, len(covered))
+            phrases = db.execute("SELECT associations.example FROM associations JOIN words ON id=card "
+                                 "WHERE word='appropriate' AND kind='搭配' ORDER BY card").fetchall()
+            self.assertIn(('appropriate clothing',), phrases)
+            self.assertIn(('appropriate funds',), phrases)
+
+    def test_high_frequency_glosses_explain_the_example_sense(self):
+        examples = {int(row["id"]): row["meaning"] for row in self.rows}
+        for card, gloss in [(2137, "性别"), (2207, "资助金"), (2362, "阻碍"),
+                            (3098, "模式"), (3162, "必须"), (3578, "挑选"),
+                            (3979, "提供"), (4082, "机器人"), (5167, "虚拟的")]:
+            with self.subTest(card=card):
+                self.assertIn(gloss, examples[card].split("　")[0])
+
+    def test_shared_extension_examples_work_in_every_eligible_book(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            shared = db.execute("SELECT card FROM book_cards JOIN extra ON id=card "
+                                "GROUP BY card HAVING count(DISTINCT book)>=3 ORDER BY card").fetchall()
+            self.assertEqual(553, len(shared))
+            self.assertEqual(shared, db.execute("SELECT card FROM extra_examples ORDER BY card").fetchall())
+            self.assertEqual([(1,3109),(2,4285),(3,3628),(4,3384)], db.execute(
+                "SELECT book,count(*) FROM book_cards JOIN (SELECT card FROM examples UNION "
+                "SELECT card FROM extra_examples) USING(card) GROUP BY book ORDER BY book").fetchall())
+            for word, sentence, translation, uk, us in db.execute(
+                    "SELECT word,example,translation,x.uk_tokens,x.us_tokens FROM extra_examples x "
+                    "JOIN extra ON id=card"):
+                self.assertIn(word.casefold(), sentence.casefold())
+                self.assertRegex(translation, '[一-龥]')
+                self.assertTrue(uk and us)
+
+    def test_shared_examples_reject_bad_identity_missing_translation_and_wrong_audio(self):
+        self.build()
+        with closing(sqlite3.connect(builder.OUT)) as db:
+            extra = db.execute("SELECT * FROM extra").fetchall()
+            members = db.execute("SELECT book,card FROM book_cards").fetchall()
+        copy = builder.OUT.with_name("shared.tsv")
+        with builder.EXTRA_EXAMPLES.open(encoding="utf8", newline="") as f:
+            source = list(csv.DictReader(f, delimiter="\t"))
+        first = source[0]
+        cases = [
+            (source[1:], "missing shared examples"),
+            ([first, *source], "duplicate extra example"),
+            ([dict(first, word="abilities")], "unknown or duplicate"),
+            ([dict(first, example="Her disability never stopped her.")], "invalid or repeated"),
+            ([dict(first, translation="Translation.")], "bad translation"),
+            ([dict(first, uk_phones=source[1]["uk_phones"])], "wrong or repeated"),
+            ([dict(first, us_phones=source[1]["us_phones"])], "wrong or repeated"),
+        ]
+        with patch.object(builder, "EXTRA_EXAMPLES", copy):
+            for lines, reason in cases:
+                with self.subTest(reason=reason), copy.open("w", encoding="utf8", newline="") as stream:
+                    writer = csv.DictWriter(stream, fieldnames=first.keys(), delimiter="\t")
+                    writer.writeheader()
+                    writer.writerows(lines)
+                with self.assertRaisesRegex(ValueError, reason):
+                    builder.extra_examples(extra, members, [], [])
+
     def test_books_use_extra_numbers_and_reuse_both_existing_senses(self):
         self.build()
         with closing(sqlite3.connect(builder.OUT)) as db:

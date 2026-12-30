@@ -56,7 +56,9 @@ public final class MainActivity extends ComponentActivity {
         if(selected>0 && state.books.get(selected)==null){
             prefs.edit().remove("startup").apply();selected=-1;
         }
-        return selected<0?state.lastBook:selected;
+        if(selected>=0)return selected;
+        int first=prefs.getInt("firstBook",0);
+        return state.hasRating || first<0 || first>=Books.FIRST_CUSTOM?state.lastBook:first;
     }
     private void openHome(){
         int start=prefs.getInt("startup",-1);
@@ -72,6 +74,9 @@ public final class MainActivity extends ComponentActivity {
     private Runnable pendingFlip;
     @androidx.annotation.VisibleForTesting ValueAnimator motion;
     Screens screens;
+    private WelcomePage welcome;
+    private static final String PAGE_STATE="com.chaiciji.app.page";
+    private Bundle restoringPage;
     ReadAlong readAlong;
     private TextView homeTip;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -119,10 +124,11 @@ public final class MainActivity extends ComponentActivity {
             main.postDelayed(this,15000);
         }
     };
-    @Override protected void onCreate(Bundle saved) {
-        super.onCreate(saved);
+    @Override protected void onCreate(Bundle instance) {
+        super.onCreate(instance);
+        restoringPage=instance==null?null:instance.getBundle(PAGE_STATE);
         app=(Store)getApplication();
-        openStudy=saved==null?Reminders.OPEN.equals(getIntent().getAction()):saved.getBoolean("openStudy");
+        openStudy=instance==null?Reminders.OPEN.equals(getIntent().getAction()):instance.getBoolean("openStudy");
         prefs=getSharedPreferences("preferences",MODE_PRIVATE);
         mode=prefs.getInt("mode",0);pool=prefs.getInt("pool",0);
         root=new FrameLayout(this);
@@ -172,8 +178,16 @@ public final class MainActivity extends ComponentActivity {
         pages.addView(loading,new FrameLayout.LayoutParams(MATCH,MATCH));
         Motion.enter(u,loading,0,5,170,110);
         update(null,ignored->{
+            Bundle saved=restoringPage;
+            restoringPage=null;
+            if(prefs.getBoolean("welcomePending",false)){
+                openStudy=false;
+                welcome=new WelcomePage(this);
+                welcome.show(saved);
+                return;
+            }
             if(openStudy)return;
-            if(saved==null){openHome();return;}
+            if(saved==null || saved.getBoolean("starting")){openHome();return;}
             book=saved.getInt("activeBook");
             if(book!=0 && state.books.get(book)==null)book=0;
             int previous=saved.getInt("tab",0);
@@ -192,7 +206,8 @@ public final class MainActivity extends ComponentActivity {
         super.onNewIntent(intent);
         if(!Reminders.OPEN.equals(intent.getAction()))return;
         openStudy=true;
-        if(!busy && state!=null)showStudy();
+        if(welcome!=null)openStudy=false;
+        else if(!busy && state!=null)showStudy();
     }
     private void showStudy(){
         openStudy=false;
@@ -200,10 +215,24 @@ public final class MainActivity extends ComponentActivity {
         if(u.modal!=null && u.modal.isShowing())u.modal.dismiss();
         openBook(startupBook());
     }
-    @Override protected void onSaveInstanceState(Bundle out){
+    @Override protected void onSaveInstanceState(Bundle instance){
+        // A resize can recreate the loading activity before its store callback.
+        // Forward the original page until it is actually displayed. Android and
+        // AndroidX save their own window and registry state separately.
+        Bundle page=restoringPage;
+        if(page==null){
+            page=new Bundle();
+            savePage(page);
+        }
+        instance.putBundle(PAGE_STATE,page);
+        instance.putBoolean("openStudy",openStudy);
+        super.onSaveInstanceState(instance);
+    }
+    private void savePage(Bundle out){
+        out.putBoolean("starting",state==null || welcome!=null);
+        if(welcome!=null)welcome.save(out);
         out.putInt("tab",tab);
         out.putInt("activeBook",book);
-        out.putBoolean("openStudy",openStudy);
         if(currentSeal!=null && !busy){
             out.putInt("selected",selectedPack);
             out.putFloat("front",currentSeal.tearProgress());
@@ -215,7 +244,6 @@ public final class MainActivity extends ComponentActivity {
         }
         screens.save(out);
         pageMotion.saveDetail(out);
-        super.onSaveInstanceState(out);
     }
     @Override protected void onResume(){
         super.onResume();visible=true;u.haptics.resume();u.speech.resume();
@@ -295,7 +323,7 @@ public final class MainActivity extends ComponentActivity {
                     "请检查设备的可用空间，再试一次。已有学习记录会保留。";
             new Popups(u,"本地读写未完成",userAction && u.haptics.current(session)?Cue.WARNING:null).message(
                     reason,
-                    "重试",()->update(work,done,true),"返回",()->{if(state==null)finish();else selectTab(0);},false);
+                    "重试",()->update(work,done,true),"返回",()->{if(state==null)finish();else if(welcome==null)selectTab(0);},false);
         });
     }
     private TextView message;
@@ -346,6 +374,7 @@ public final class MainActivity extends ComponentActivity {
     }
     void selectTab(int index){
         if(busy||animating)return;
+        welcome=null;
         tab=index;
         switch(index){
             case 0:prefs.edit().putInt("drawBook",scope()).apply();sealed(0);break;

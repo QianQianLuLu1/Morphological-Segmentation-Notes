@@ -31,7 +31,7 @@ public class BookFlowTest {
             });
             click(scene,"词书计划");await(scene,"保存目标");
             type(scene,"每日新词数",""+(before[2]+1));scene.recreate();click(scene,"保存目标");
-            click(scene,"学新词");click(scene,"查看答案");scene.recreate();click(scene,"记住了");
+            click(scene,"更多练习");click(scene,"学新词");click(scene,"查看答案");scene.recreate();click(scene,"记住了");
             await(scene,"本轮完成");click(scene,"返回词书");
             scene.onActivity(a->{
                 assertEquals(before[0],a.state.draws);
@@ -66,7 +66,7 @@ public class BookFlowTest {
             await(scene,"我的星际飞船");await(scene,"暂无离线发音");
             click(scene,"编辑释义");await(scene,"保存释义");type(scene,"自填释义","我的飞船");click(scene,"保存释义");
             await(scene,"单词详情");await(scene,"我的飞船");back(scene);await(scene,"浏览与查词");
-            back(scene);click(scene,"学新词");click(scene,"查看答案");click(scene,"记住了");
+            back(scene);click(scene,"更多练习");click(scene,"学新词");click(scene,"查看答案");click(scene,"记住了");
             await(scene,"本轮完成");click(scene,"返回词书");click(scene,"词书测试");click(scene,"开始测试");
             await(scene,"提交答案");type(scene,"拼写答案","my starship");click(scene,"提交答案");await(scene,"回答正确");
         }
@@ -74,7 +74,7 @@ public class BookFlowTest {
     @Test public void studyHomeSelectsTheBookAndItsAlbumAcrossRotation(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");click(scene,"我的词书");click(scene,"考研");
-            await(scene,"每日挑战");
+            click(scene,"更多练习");await(scene,"每日挑战");
             click(scene,"图鉴");await(scene,"共 4844 张");scene.recreate();await(scene,"共 4844 张");
             click(scene,"抽卡");await(scene,"五连抽");click(scene,"学习");await(scene,"考研");
             click(scene,"我的");click(scene,"启动首页");

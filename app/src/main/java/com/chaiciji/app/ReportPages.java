@@ -28,12 +28,16 @@ final class ReportPages {
     }
     boolean restore(Bundle b,String route){
         if(!"report".equals(route) && !"scores".equals(route))return false;
+        restoreFilters(b);
+        load("scores".equals(route));return true;
+    }
+    void restoreFilters(Bundle b){
         book=b.getInt("statsBook",ALL_BOOKS);
         if(book>CET && a.state.books.get(book)==null)book=ALL_BOOKS;
         scope=book==CET?b.getInt("statsScope",-1):-1;span=b.getInt("statsSpan",7);
         month=YearMonth.parse(b.getString("statsMonth",YearMonth.now().toString()));
-        load("scores".equals(route));return true;
     }
+    void resume(){load(false);}
     void open(){open(ALL_BOOKS);}
     void open(int volume){book=volume;scope=-1;span=7;month=YearMonth.now();load(false);}
     void reload(){month=YearMonth.now();load(false);}
@@ -104,6 +108,7 @@ final class ReportPages {
         u.add(summary,u.track(r.mastered,Math.max(1,r.learned),TEAL,WASH),MATCH,8);u.gap(summary,8);
         String pending=book==ALL_BOOKS?"":"    待学习 "+(book==CET?r.pending:a.state.books.get(book).remaining());
         u.add(summary,u.fitStart("已掌握 "+r.mastered+"    学习中 "+(r.learned-r.mastered)+pending,8,13,SUB,false),MATCH,23);
+        u.gap(summary,8);s.line(summary);s.weak.link(summary,book,scope);
         u.add(body,summary,MATCH,WRAP);
         s.label(body,"学习趋势");
         LinearLayout trend=s.panel(WHITE),display=u.col();

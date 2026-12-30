@@ -36,6 +36,9 @@ final class Priority {
                 Album album=s.album(b);
                 if(b==0 && !s.card(id).active)continue;
                 album.queued.put(id,m);
+                java.util.Map<Integer,Progress> schedule=b==0?s.modes.get(m):s.books.get(b).learned;
+                Progress learned=schedule.get(id);
+                if(learned!=null && learned.reviews>0)schedule.put(id,learned.ordered(ReviewOrder.MANUAL));
                 if(b==0 && !s.learning.words.containsKey(id) && !reserved(s.active,id))
                     s.modes.get(m).putIfAbsent(id,new Progress(id,0,0,c.getLong(3)));
             }

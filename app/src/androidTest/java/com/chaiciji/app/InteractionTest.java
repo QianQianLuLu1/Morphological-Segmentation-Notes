@@ -60,6 +60,27 @@ public final class InteractionTest {
         fail("Missing control " + label);
     }
 
+    // A font change and a resize can recreate the activity twice before the
+    // first replacement has received its initial database snapshot.
+    static void recreateDuringRestore(ActivityScenario<MainActivity> scene) throws InterruptedException {
+        CountDownLatch started=new CountDownLatch(1),release=new CountDownLatch(1);
+        try{
+            scene.onActivity(a->a.app.update(db->{
+                started.countDown();
+                try{
+                    if(!release.await(30,TimeUnit.SECONDS))throw new IllegalStateException("Restore test stalled");
+                }catch(InterruptedException e){
+                    Thread.currentThread().interrupt();throw new IllegalStateException(e);
+                }
+            },unused->{},error->fail(error.toString())));
+            assertTrue(started.await(5,TimeUnit.SECONDS));
+            scene.recreate();
+            scene.onActivity(a->assertNull(a.state));
+            scene.recreate();
+            scene.onActivity(a->assertNull(a.state));
+        }finally{release.countDown();}
+    }
+
     static View findDescription(View view,String prefix){
         CharSequence name=view.getContentDescription();
         if(name!=null && name.toString().startsWith(prefix))return view;
@@ -151,6 +172,7 @@ public final class InteractionTest {
                 a.state.modes.get(1).put(3205,new Rules.Progress(3205,0,0,0));
                 for(int id=1;id<1000;id++)a.state.modes.get(1).put(id,new Rules.Progress(id,0,0,0));
                 control(a,"学习").performClick();
+                control(a,"分模式学习").performClick();
             });
             await(scene,"学习新词");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -475,6 +497,7 @@ public final class InteractionTest {
             await(scene,"学习");
             scene.onActivity(a -> {
                 control(a,"学习").performClick();
+                control(a,"分模式学习").performClick();
                 control(a,"入门").performClick();
                 control(a,"抽卡").performClick();
             });
@@ -665,15 +688,15 @@ public final class InteractionTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             await(scene,"学习");
             scene.onActivity(a->control(a,"学习").performClick());
-            await(scene,"学习新词");
+            await(scene,"薄弱词");
             SystemClock.sleep(380);
             scene.onActivity(a->{
                 android.content.res.Configuration display=a.getResources().getConfiguration();
                 if(display.screenHeightDp<540 || display.screenWidthDp>=display.screenHeightDp)return;
-                View action=control(a,"学习新词"),navigation=control(a,"图鉴");
+                View action=control(a,"薄弱词"),navigation=control(a,"图鉴");
                 int[] button=new int[2],bar=new int[2];
                 action.getLocationOnScreen(button);navigation.getLocationOnScreen(bar);
-                assertTrue("The complete new-word action should be above the floating tabs",
+                assertTrue("The shortcuts below today's primary action should clear the floating tabs",
                         button[1]+action.getHeight()<=bar[1]);
             });
         }
@@ -732,7 +755,7 @@ public final class InteractionTest {
                     study.performClick();
                     assertTrue(study.isSelected());
                     assertFalse(album.isSelected());
-                    assertNotNull(find(a.getWindow().getDecorView(), "学习新词"));
+                    assertNotNull(find(a.getWindow().getDecorView(), "今日任务"));
                 }
             });
         }
@@ -749,7 +772,7 @@ public final class InteractionTest {
                 control(a,"学习").performClick();
                 View root=a.getWindow().getDecorView();
                 assertNull("Exited controls must leave the interactive tree", find(root,"五连抽"));
-                assertNotNull(find(root,"学习新词"));
+                assertNotNull(find(root,"今日任务"));
                 assertEquals("Keep the old page visible until the new one can draw",
                         !a.reduced(), button.isAttachedToWindow());
             });
@@ -803,6 +826,7 @@ public final class InteractionTest {
                 String[][] labels={{"全部","四级","六级"},{"入门","进阶","挑战"},{"全部","四级","六级"}};
                 for(int i=0;i<tabs.length;i++){
                     control(a,tabs[i]).performClick();
+                    if(i==1)control(a,"分模式学习").performClick();
                     String initial=labels[i][0];
                     for(String name:labels[i]) if(control(a,name).isSelected())initial=name;
                     View primary=i==1?control(a,"学习新词"):null;

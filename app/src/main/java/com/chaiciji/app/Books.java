@@ -105,7 +105,9 @@ final class Books {
         }
         Card next(WordIndex index,boolean review,long now){
             if(review){
-                for(Progress p:learned.values())if(p.due<=now)return card(index,p.id);
+                Progress best=null;
+                for(Progress p:learned.values())if(p.dueBefore(best,now))best=p;
+                if(best!=null)return card(index,best.id);
             }else{
                 if(album!=null)for(int id:album.queued.keySet())if(!learned.containsKey(id) && !reserved(id))return card(index,id);
                 if(album!=null)for(int id:album.counts.keySet())if(!learned.containsKey(id))return card(index,id);
@@ -134,6 +136,9 @@ final class Books {
             while(c.moveToNext()){
                 Volume v=shelf.get(c.getInt(0));
                 int id=c.getInt(1);
+                // A withdrawn membership can retain its ledger. Only available
+                // words participate in the current plan and its review lists.
+                if(v.card(index,id)==null)continue;
                 v.learned.put(id,new Progress(id,c.getInt(2),c.getInt(3),c.getLong(4)));
                 if(c.getInt(3)>=2)v.mastered++;
                 if(c.getInt(5)!=0)v.mistakes.add(id);

@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 from zipfile import ZipFile
 
-from check_speech import ASSETS, pronunciations
+from check_speech import ASSETS, SUBSETS, pronunciations
 
 
 def rows(files):
@@ -56,6 +56,7 @@ if __name__ == '__main__':
     arg = argparse.ArgumentParser(description=__doc__)
     arg.add_argument('files', type=Path, nargs='+', help='One complete set of CSV files, all at the same speed')
     arg.add_argument('--apk', type=Path, help='Check packaged lexicon, model and voices against local inputs')
+    arg.add_argument('--subset', choices=SUBSETS, default='all')
     args = arg.parse_args()
     summary = {}
     if args.apk:
@@ -64,7 +65,8 @@ if __name__ == '__main__':
             summary['apk_sha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
     with (ASSETS / 'cet.sqlite').open('rb') as stream:
         summary['lexicon_sha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
-    inputs = pronunciations()
+    inputs = pronunciations(args.subset)
+    summary['subset'] = args.subset
     summary['groups'] = verify(inputs, rows(args.files))
     summary['verified'] = len(inputs)
     print(json.dumps(summary, indent=2))

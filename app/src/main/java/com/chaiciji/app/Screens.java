@@ -34,6 +34,7 @@ final class Screens {
     private boolean hasParts;
     String route;
     final StudyPages studyPages;
+    final StudyHome dashboard;
     final ExamPages exam;
     final ReportPages reports;
     final PracticePages practice;
@@ -43,12 +44,14 @@ final class Screens {
     final BookPages books;
     final ReminderPage reminder;
     final GamePages games;
+    final WeakPages weak;
     private WordSheet currentSheet;
     private Pack lastPack;
     private int detailsId;
     private String detailsOrigin;
     private android.os.Bundle detailLocation;
     void pageChanged(){
+        dashboard.leaving();
         saveReading();
         reading=null;
         if(list!=null && list.isAttachedToWindow()){
@@ -64,7 +67,7 @@ final class Screens {
         route=null;currentSheet=null;lastPack=null;detailsId=0;detailsOrigin=null;detailLocation=null;
     }
     void save(android.os.Bundle out){
-        reminder.save(out);games.save(out);
+        dashboard.save(out);reminder.save(out);games.save(out);weak.save(out);
         books.save(out);topics.save(out);lookup.save(out);practice.save(out);reports.save(out);studyPages.save(out);backup.save(out);exam.save(out);
         if(dailySession())out.putLong("sessionDay",a.state.learning.date);
         saveReading();
@@ -93,9 +96,10 @@ final class Screens {
         int[] ids=bundle.getIntArray("lastPack");
         Pack pack=ids==null?null:new Pack(0,0,0,ids.length,ids.length,ids);
         String route=bundle.getString("route","");
-        studyPages.restore(bundle);
+        studyPages.restore(bundle);dashboard.restore(bundle);
         // A restored Activity is not a request to open new packs for a different day.
         if(bundle.containsKey("sessionDay") && bundle.getLong("sessionDay")!=a.state.learning.date)return false;
+        if(weak.restore(bundle,route))return true;
         if(games.restore(bundle,route) || books.restore(bundle,route) || topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
         switch(route){
             case "reminder":reminder.open(bundle.getBundle("reminderPicker"));break;
@@ -137,19 +141,20 @@ final class Screens {
         hasParts=a.prefs.getBoolean("albumParts",false);
         frequency=a.prefs.getInt("albumFrequency",0);
         lookup=new LookupPages(this);topics=new Topics(this);
-        studyPages=new StudyPages(this);reports=new ReportPages(this);
+        dashboard=new StudyHome(this);studyPages=new StudyPages(this);reports=new ReportPages(this);
         exam=new ExamPages(this);
         practice=new PracticePages(this);backup=new BackupPages(this);
         books=new BookPages(this);
-        reminder=new ReminderPage(this);games=new GamePages(this);
+        reminder=new ReminderPage(this);games=new GamePages(this);weak=new WeakPages(this);
     }
     private boolean dailySession(){
         return "today".equals(route) || "todaySummary".equals(route) || practice.inDailyQuiz();
     }
-    boolean dated(){return games.active() || books.dated() || "goals".equals(route) || "report".equals(route) || "exam".equals(route) || dailySession();}
+    boolean dated(){return games.active() || books.dated() || weak.active() || "goals".equals(route) || "report".equals(route) || "exam".equals(route) || dailySession();}
     void tick(){books.tick();if("goals".equals(route))studyPages.refreshGoals();}
     void newDay(){
         if(games.active())games.newDay();
+        else if(weak.active())weak.list();
         else if(books.dated())books.newDay();
         else if(dailySession()){
             if(practice.inDailyQuiz())practice.leave();else study();
@@ -209,6 +214,7 @@ final class Screens {
         int room=metrics.getBounds().height()-insets.top-insets.bottom;
         boolean shortPage=!u.wide() && room<u.dp(825);
         boolean compact=!u.wide() && room<u.dp(705);
+        boolean shortPhone=!u.wide() && room<u.dp(630);
         LinearLayout toolbar=u.row();
         u.add(toolbar,u.button("我的词书",AQUA,TEAL,books::shelf),94,42);
         u.gap(toolbar,6);
@@ -218,28 +224,41 @@ final class Screens {
         body.setPadding(u.dp(20),u.dp(4),u.dp(20),u.dp(28));
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
         TextView note=u.fitStart("",7,14,SUB,false),totals=u.txt("",14,SUB,false);
-        LinearLayout stats=panel(WHITE);
+        LinearLayout stats=u.col();
         totals.setMinHeight(u.dp(25));
         u.add(stats,totals,MATCH,WRAP);u.gap(stats,10);line(stats);
         TextView size=entry(stats,STACK,"我的学习列表","0 词",this::openEnrolled);
         line(stats);
         entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;hasParts=false;frequency=0;saveFilters();a.openTab(2);});
-        studyPages.daily(body,compact);
-        u.add(body,u.segment(MODES,a.mode,i->{
+        dashboard.daily(body,null,compact,this::startToday);
+        dashboard.shortcuts(body,compact,null,()->practice.setup(false),studyPages::mistakes,reports::open);
+        LinearLayout topicsCard=panel(WHITE);u.pad(topicsCard,14,2);
+        dashboard.topics(topicsCard);
+        u.add(body,topicsCard,MATCH,WRAP);u.gap(body,11);
+        LinearLayout modes=dashboard.section(body,true);
+        u.add(modes,u.segment(MODES,a.mode,i->{
             a.mode=i;a.prefs.edit().putInt("mode",i).apply();
             refreshStudy(note,totals,size);
-        }),MATCH,shortPage?45:47);u.gap(body,shortPage?8:12);
-        u.add(body,note,MATCH,shortPage?22:24);u.gap(body,shortPage?8:16);
-        LinearLayout pair=u.row(),card=panel(WHITE),pending=panel(WHITE);
+        }),MATCH,shortPage?45:47);u.gap(modes,shortPage?8:12);
+        u.add(modes,note,MATCH,shortPage?22:24);u.gap(modes,shortPage?8:16);
+        LinearLayout pair=u.row(),card=panel(WASH),pending=panel(WASH);
         u.pad(card,compact?9:13,compact?8:14);u.pad(pending,compact?9:13,compact?8:14);
         for(LinearLayout side:new LinearLayout[]{card,pending}){
             boolean review=side==card;
             LinearLayout top=u.row();
-            u.add(top,u.icon(review?CLOCK:BOOK,TEAL),20,20);u.gap(top,6);
+            if(!shortPhone){u.add(top,u.icon(review?CLOCK:BOOK,TEAL),20,20);u.gap(top,6);}
             u.add(top,u.fitStart(review?"到期复习":"待学新词",9,16,INK,true),0,MATCH,1);
-            u.add(side,top,MATCH,compact?24:30);
-            TextView count=u.fitStart("",10,compact?25:32,INK,true);count.setTypeface(HEAVY);
-            u.add(side,count,MATCH,compact?36:54);u.gap(side,compact?4:7);
+            TextView count;
+            if(shortPhone){
+                // Leave room for both actions on short screens.
+                count=u.fit("",9,18,TEAL,true);
+                u.gap(top,3);u.add(top,count,46,MATCH);u.add(side,top,MATCH,30);
+            }else{
+                u.add(side,top,MATCH,compact?24:30);
+                count=u.fitStart("",10,compact?25:32,INK,true);
+                u.add(side,count,MATCH,compact?36:54);
+            }
+            count.setTypeface(HEAVY);u.gap(side,compact?4:7);
             int height=compact?45:49;
             if(review){
                 dueCount=count;
@@ -252,16 +271,17 @@ final class Screens {
             if(!review)u.gap(pair,11);
             u.add(pair,side,0,WRAP,1);
         }
-        u.add(body,pair,MATCH,WRAP);u.gap(body,5);
-        upcoming=u.fitStart("",8,13,SUB,false);u.add(body,upcoming,MATCH,25);
-        u.gap(body,compact?6:13);
-        studyPages.shortcuts(body);
-        studyPages.extras(body);
+        u.add(modes,pair,MATCH,WRAP);u.gap(modes,5);
+        upcoming=u.fitStart("",8,13,SUB,false);u.add(modes,upcoming,MATCH,25);
+        u.gap(modes,8);u.add(modes,stats,MATCH,WRAP);
+        dashboard.games(dashboard.section(body,false));
         int recent=a.prefs.getInt("recentBook",0);
         Books.Volume last=a.state.books.get(recent);
-        if(last!=null){line(stats);entry(stats,BOOK,"继续学「"+last.name+"」","",()->books.open(recent));}
-        line(stats);entry(stats,BOOK,"词根词缀专题","拆词记忆",topics::open);
-        u.add(body,stats,MATCH,WRAP);
+        if(last!=null){
+            LinearLayout recentBook=panel(WHITE);u.pad(recentBook,14,3);
+            entry(recentBook,BOOK,"继续学「"+last.name+"」","",()->books.open(recent));
+            u.add(body,recentBook,MATCH,WRAP);
+        }
         a.page(view,null,true);
         resumeReading(scroll,"studyScroll");
         refreshStudy(note,totals,size);
@@ -272,7 +292,9 @@ final class Screens {
         Map<Integer,Progress> entries=a.state.modes.get(a.mode);
         int reviews=0,learned=0;
         for(Progress p:entries.values()){reviews+=p.reviews;if(p.reviews>0)learned++;}
-        Motion.text(u,totals,"已学 "+learned+" 词   ·   累计自评 "+reviews+" 次");
+        String hint=learned==entries.size() && a.state.learning.needed()>0
+                ?"本模式暂无待学新词。今日学习会汇总三个模式，按需自动补包。\n":"";
+        Motion.text(u,totals,hint+"已学 "+learned+" 词   ·   累计自评 "+reviews+" 次");
         setCount(size,entries.size());refreshCounts();
     }
     private void setCount(TextView label,int count) {
@@ -282,7 +304,7 @@ final class Screens {
         if(dueCount==null)return;
         long now=System.currentTimeMillis();
         int[] count=a.state.counts(a.mode,now);
-        studyPages.refreshDaily(now);
+        dashboard.refresh(null,now);
         setCount(dueCount,count[1]);setCount(studyCount,count[0]);
         reviewText.setText(count[1]>0?"开始复习":"暂无到期单词");
         reviewText.setEnabled(count[1]>0);
@@ -292,7 +314,7 @@ final class Screens {
         Motion.text(u,upcoming,soon<Long.MAX_VALUE?"下次到期  "+dueDate.format(new Date(soon)):count[1]>0?"趁现在，回想一下这些词吧":"学习并自评后，会在这里安排复习");
     }
     void rules(){
-        notice("怎样安排复习","按「忘了 / 模糊 / 记住了」顺序，首次间隔为\n\n入门　5 分钟 / 2 小时 / 1 天\n进阶　15 分钟 / 6 小时 / 3 天\n挑战　30 分钟 / 12 小时 / 7 天\n\n连续记住会让间隔翻倍，最长 60 天。忘了或模糊会重新开始计算连续次数。三档独立记录，同一模式重复抽到不改变原定时间。");
+        notice("怎样安排复习","按「忘了 / 模糊 / 记住了」顺序，首次间隔为\n\n入门　5 分钟 / 2 小时 / 1 天\n进阶　15 分钟 / 6 小时 / 3 天\n挑战　30 分钟 / 12 小时 / 7 天\n\n连续记住会让间隔翻倍，最长 60 天。忘了或模糊会重新开始计算连续次数。三档独立记录，同一模式重复抽到不改变原定时间。\n\n"+WeakPages.ORDER);
     }
     private void review(boolean pending,boolean finishedOne){review(pending,finishedOne,null);}
     void openDue(int mode){

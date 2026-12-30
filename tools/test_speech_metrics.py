@@ -3,9 +3,21 @@ import csv
 import io
 import unittest
 from verify_speech_metrics import verify
+from check_speech import pronunciations
 
 
 class SpeechMetricsTest(unittest.TestCase):
+    def test_extended_examples_have_both_accents_and_distinct_keys(self):
+        jobs = pronunciations()
+        extended = [(card, accent) for card, idx, _, accent, _ in jobs if idx == 0 and card > 100000]
+        self.assertEqual(1106, len(set(extended)))
+        self.assertEqual(34580, len(jobs))
+        self.assertIn((100012, 'uk'), extended)
+        self.assertIn((100012, 'us'), extended)
+        self.assertEqual(extended, [(card, accent) for card, _, _, accent, _ in pronunciations("shared")])
+        self.assertEqual(21784, len(pronunciations("cet")))
+        self.assertEqual(12796, len(pronunciations("extra")))
+
     jobs = [(1, 1, 'a', 'uk', b'\x53'), (1, 0, 'a', 'us', b'\x55'), (100001, 1, 'abandoned', 'uk', b'\x62')]
 
     def rows(self):

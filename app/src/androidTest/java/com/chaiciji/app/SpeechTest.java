@@ -13,6 +13,7 @@ import android.os.Handler;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.widget.TextView;
 import androidx.test.platform.app.InstrumentationRegistry;
 import androidx.test.core.app.ActivityScenario;
@@ -31,6 +32,7 @@ import static com.chaiciji.app.InteractionTest.control;
 import static com.chaiciji.app.InteractionTest.await;
 
 public class SpeechTest {
+    @org.junit.Rule public final TestHome home=new TestHome(0);
     private final Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
 
     /** Exercise the protected headset event without broadcasting anything to other apps. */
@@ -238,7 +240,7 @@ public class SpeechTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             await(scene,"我的");
             AtomicReference<WordSheet> visible=new AtomicReference<>();
-            AtomicReference<android.view.View> primary=new AtomicReference<>();
+            CountDownLatch playing=new CountDownLatch(1);
             scene.onActivity(a->{
                 WordSheet back=new WordSheet(a.u,a.state.card(3914),0,false,null);
                 WordSheet sheet=new WordSheet(a.u,a.state.card(3914),2,false,null);
@@ -254,16 +256,21 @@ public class SpeechTest {
                 WordSheet sheet=visible.get();
                 before[0]=a.u.speech.session();
                 assertTrue(sheet.showHint());
-                primary.set(findDescription(sheet,"播放英音，record，读法 1"));
-                assertNotNull(primary.get());
+                View primary=findDescription(sheet,"播放英音，record，读法 1");
+                assertNotNull(primary);
+                // ActivityScenario waits for UI idle. Polling through it can
+                // miss a short word entirely while the speaker animates.
+                a.root.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+                    @Override public boolean onPreDraw(){
+                        if(primary.isShown() && "正在播放".equals(primary.getStateDescription())){
+                            a.root.getViewTreeObserver().removeOnPreDrawListener(this);
+                            playing.countDown();
+                        }
+                        return true;
+                    }
+                });
             });
-            long deadline=SystemClock.elapsedRealtime()+15000;
-            boolean[] heard={false};
-            while(!heard[0] && SystemClock.elapsedRealtime()<deadline){
-                scene.onActivity(a->heard[0]="正在播放".equals(primary.get().getStateDescription()));
-                SystemClock.sleep(40);
-            }
-            assertTrue("First UK reading was never played",heard[0]);
+            assertTrue("First UK reading was never played",playing.await(15,TimeUnit.SECONDS));
             scene.onActivity(a->{
                 WordSheet sheet=visible.get();
                 assertNull(findDescription(sheet,"播放英音，record，读法 2").getStateDescription());

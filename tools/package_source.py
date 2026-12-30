@@ -6,7 +6,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT_FILES = [
-    ".gitattributes", ".gitignore", "README.md", "settings.gradle", "build.gradle",
+    ".gitattributes", ".gitignore", "AGENTS.md", "README.md", "settings.gradle", "build.gradle",
     "gradle.properties", "gradlew", "gradlew.bat", "app/build.gradle",
     "gradle/wrapper/gradle-wrapper.properties", "gradle/wrapper/gradle-wrapper.jar",
     "app/src/androidTest/assets/history-v1.ccj",

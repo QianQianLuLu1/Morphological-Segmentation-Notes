@@ -15,6 +15,7 @@ import static org.junit.Assert.*;
 import static com.chaiciji.app.InteractionTest.*;
 
 public class AppearanceTest {
+    @org.junit.Rule public final TestHome home=new TestHome(0);
     private static final String[] MODES={"跟随系统","浅色","深色"};
 
     private void choose(ActivityScenario<MainActivity> scene,String label){

@@ -6,6 +6,24 @@ import java.util.*;
 import static com.chaiciji.app.Rules.*;
 
 public class RulesTest {
+    @Test public void reviewRankNeverChangesEligibilityOrTheNextInterval(){
+        Progress old=new Progress(1,1,1,100);
+        Progress pinned=old.ordered(ReviewOrder.MANUAL);
+        assertFalse(pinned.dueBefore(null,99));
+        assertFalse(new Progress(2,0,0,0).ordered(ReviewOrder.MANUAL).dueBefore(null,100));
+        assertTrue(pinned.dueBefore(old,100));
+        assertFalse(old.dueBefore(old,100));
+        assertFalse(new Progress(2,1,1,101).dueBefore(old,101));
+        for(ReviewOrder order:ReviewOrder.values()){
+            for(int grade=0;grade<3;grade++){
+                Progress expected=rate(old,1,grade,200),actual=rate(old.ordered(order),1,grade,200);
+                assertEquals(expected.due,actual.due);
+                assertEquals(expected.streak,actual.streak);
+                assertEquals(expected.reviews,actual.reviews);
+                assertEquals(ReviewOrder.NORMAL,actual.order);
+            }
+        }
+    }
     private Card fake(int id,String spell,int level) {
         return new Card(id,spell,spell,"","","",level,id%4,"","","","","");
     }

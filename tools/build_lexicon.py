@@ -10,9 +10,11 @@ else:
 BASE=Path(__file__).resolve().parents[1]
 SRC=BASE/'tools/lexicon.tsv'
 EXAMPLES=BASE/'tools/examples.tsv'
+EXTRA_EXAMPLES=BASE/'tools/extra_examples.tsv'
 BOOKS=BASE/'tools/books.tsv'
 TAGS=('gk','ky','ielts','toefl')
 MORPHOLOGY=BASE/'tools/morphology.tsv'
+ASSOCIATIONS=BASE/'tools/associations.tsv'
 OUT=BASE/'app/src/main/assets/cet.sqlite'
 # v1 identified a syllabus sense by its numbered source row, even for homographs.
 V1_KEYS='c60f80d80c8a023356a07bb7394d6e3b25c70dfe4c0bdc5201363271a693f03e'
@@ -201,6 +203,13 @@ def frequency(rows):
     require(set(bank)<={r[1].casefold() for r in rows},'unknown frequency word')
     return [(r[0],*bank.get(r[1].casefold(),(0,0,0,0))) for r in rows]
 
+def bilingual(r):
+    translation=r['translation']
+    require(3<=len(translation)<=100 and translation==translation.strip()
+            and re.search('[一-龥]',translation) and translation[-1] in '。？！…”'
+            and not re.search(r'[\r\t\n|]|待补|<think>|原文：|译文：',translation),f"bad translation {r['card']}")
+    return (translation,pronunciation.sentence(r['uk_phones'],'uk'),pronunciation.sentence(r['us_phones'],'us'))
+
 def examples(rows):
     with EXAMPLES.open(encoding='utf8',newline='') as stream:
         records=list(csv.DictReader(stream,delimiter='\t'))
@@ -209,15 +218,35 @@ def examples(rows):
     for r,word in zip(records,rows):
         card=int(r['card'])
         require((card,r['word'],r['example'])==(word[0],word[1],word[5]),f'example mismatch {card}')
-        translation=r['translation']
-        require(3<=len(translation)<=100 and translation==translation.strip()
-                and re.search('[一-龥]',translation) and translation[-1] in '。？！…”'
-                and not re.search(r'[\r\t\n|]|待补|<think>|原文：|译文：',translation),f'bad translation {card}')
-        result.append((card,translation,pronunciation.sentence(r['uk_phones'],'uk'),
-                       pronunciation.sentence(r['us_phones'],'us')))
+        result.append((card,*bilingual(r)))
     for i in (2,3):
         require(len(set(e[i] for e in result))==len(rows),'repeated example speech')
     return result
+
+def extra_examples(extra,members,rows,sentences):
+    # One sentence per permanent extension ID, even when shared by four books.
+    counts=collections.Counter(card for _,card in members)
+    expected={x[0]:x for x in extra if counts[x[0]]>=3}
+    english={norm(w[5]) for w in rows}
+    used=[{s[i] for s in sentences} for i in (2,3)]
+    result=[]
+    with EXTRA_EXAMPLES.open(encoding='utf8',newline='') as stream:
+        for r in csv.DictReader(stream,delimiter='\t'):
+            card,word,line=int(r['card']),r['word'],r['example']
+            entry=expected.pop(card,None)
+            require(entry and entry[1]==word,f'unknown or duplicate extra example {card}')
+            require(line==line.strip() and line.endswith(('.','!','?')) and not re.search(r'[\r\t\n|]',line)
+                    and re.search(r'(?<!\w)'+re.escape(word)+r'(?!\w)',line,re.I)
+                    and norm(line) not in english,f'invalid or repeated extra example {card}')
+            english.add(norm(line))
+            translation,uk,us=bilingual(r)
+            for seen,tokens,reading in zip(used,(uk,us),entry[5:7]):
+                require(tokens not in seen and reading in tokens and tokens!=reading,
+                        f'wrong or repeated extra example speech {card}')
+                seen.add(tokens)
+            result.append((card,line,translation,uk,us))
+    require(not expected,'missing shared examples '+str(list(expected)[:3]))
+    return sorted(result)
 
 def books(rows):
     extra=[]
@@ -273,7 +302,7 @@ def extra_rank(extra):
 def associations(rows,extra):
     names={r[0]:r[1] for r in rows+extra}
     edges=set()
-    with (BASE/'tools/associations.tsv').open(encoding='utf8',newline='') as stream:
+    with ASSOCIATIONS.open(encoding='utf8',newline='') as stream:
         for r in csv.DictReader(stream,delimiter='\t'):
             card,other=int(r['card']),int(r['other'])
             kind,note,phrase=r['kind'],r['note'],r['example']
@@ -299,19 +328,28 @@ def run(verify=False,pdf=None):
     counts=frequency(rows)
     sentences=examples(rows)
     extra,members=books(rows)
+    shared=extra_examples(extra,members,rows,sentences)
     parts=morphology(extra,BASE/'tools/extra_parts.tsv',extended=True)
     high={c for c,a,b,*_ in counts if a or b}
     covered=len(high & {n[0] for n in notes})
     require(covered>=420,'insufficient high-frequency morphology coverage')
     ranks=extra_rank(extra)
     links=associations(rows,extra)
+    aids={r[0] for r in notes+parts+links}
+    missing=high-aids
+    require(not missing,'high frequency cards without memory aids '+str(sorted(missing)[:5]))
+    # All four extension books can reuse a CET card. Each sense needs its own hint.
+    common={c for c,n in collections.Counter(c for book,c in members).items() if n==len(TAGS)}
+    missing=common-aids
+    require(not missing,'shared cards without memory aids '+str(sorted(missing)[:8]))
+    print('Distinct cards with memory aids:',len(aids),'shared by all four exam books:',len(common))
     if not verify:
         OUT.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:
             tmp=Path(temp)/'new.db'
             c=sqlite3.connect(tmp)
             c.executescript("""PRAGMA page_size=4096;
-              PRAGMA user_version=6;
+              PRAGMA user_version=7;
               CREATE TABLE extra_rank(card INTEGER PRIMARY KEY REFERENCES extra(id),rarity INTEGER NOT NULL,difficulty REAL NOT NULL);
               CREATE TABLE extra_parts(card INTEGER PRIMARY KEY REFERENCES extra(id),
                 parts TEXT NOT NULL,types TEXT NOT NULL,meanings TEXT NOT NULL,hint TEXT NOT NULL);
@@ -331,6 +369,8 @@ def run(verify=False,pdf=None):
                 uk_tokens BLOB NOT NULL,us_tokens BLOB NOT NULL);
               CREATE TABLE extra(id INTEGER PRIMARY KEY CHECK(id>100000),word TEXT UNIQUE NOT NULL,
                 meaning TEXT NOT NULL,uk_ipa TEXT NOT NULL,us_ipa TEXT NOT NULL,uk_tokens BLOB NOT NULL,us_tokens BLOB NOT NULL);
+              CREATE TABLE extra_examples(card INTEGER PRIMARY KEY REFERENCES extra(id),example TEXT NOT NULL,
+                translation TEXT NOT NULL,uk_tokens BLOB NOT NULL,us_tokens BLOB NOT NULL);
               CREATE TABLE book_cards(book INTEGER NOT NULL CHECK(book BETWEEN 1 AND 4),card INTEGER NOT NULL,
                 PRIMARY KEY(book,card)) WITHOUT ROWID;
               CREATE TABLE frequency(card INTEGER PRIMARY KEY REFERENCES words(id),reading4 INTEGER NOT NULL,
@@ -344,6 +384,7 @@ def run(verify=False,pdf=None):
             c.executemany("INSERT INTO frequency VALUES(?,?,?,?,?)",counts)
             c.executemany("INSERT INTO examples VALUES(?,?,?,?)",sentences)
             c.executemany("INSERT INTO extra VALUES(?,?,?,?,?,?,?)",extra)
+            c.executemany("INSERT INTO extra_examples VALUES(?,?,?,?,?)",shared)
             c.executemany("INSERT INTO extra_parts VALUES(?,?,?,?,?)",parts)
             c.executemany("INSERT INTO extra_rank VALUES(?,?,?)",ranks)
             c.executemany("INSERT INTO associations VALUES(?,?,?,?,?)",links)
@@ -353,13 +394,14 @@ def run(verify=False,pdf=None):
             os.replace(tmp,OUT)
     db=sqlite3.connect(OUT.resolve().as_uri()+'?mode=ro',uri=True)
     require(db.execute('PRAGMA integrity_check').fetchone()[0]=='ok','broken database')
-    require(db.execute('PRAGMA user_version').fetchone()[0]==6,'Expected v6 lexicon')
+    require(db.execute('PRAGMA user_version').fetchone()[0]==7,'Expected v7 lexicon')
+    require(db.execute('SELECT * FROM extra_examples ORDER BY card').fetchall()==shared,'shared examples differ')
     for table,sort,actual in [('extra_rank','card',ranks),('extra_parts','card',parts),('associations','card,kind,other,example',links)]:
         require(db.execute(f'SELECT * FROM {table} ORDER BY {sort}').fetchall()==actual,table+' data differs')
     print('Extra morphology:',len(parts),'high frequency:',covered,'linked cards:',len({r[0] for r in links}),'links:',len(links))
     require(db.execute('SELECT * FROM frequency ORDER BY card').fetchall()==counts,'frequency data differs')
     require(db.execute('SELECT * FROM examples ORDER BY card').fetchall()==sentences,'example data differs')
-    print('Translated examples:',len(sentences),'UK/US sentence readings:',len(sentences)*2)
+    print('Translated examples: CET',len(sentences),'extended',len(shared),'UK/US sentence readings:',(len(sentences)+len(shared))*2)
     require(db.execute('SELECT * FROM extra ORDER BY id').fetchall()==extra,'extra data differs')
     require(db.execute('SELECT * FROM book_cards ORDER BY book,card').fetchall()==members,'books differ')
     print('Extra words:',len(extra),'book memberships:',len(members))
@@ -375,7 +417,7 @@ def run(verify=False,pdf=None):
     digest=hashlib.sha256(OUT.read_bytes()).hexdigest()
     if not verify: OUT.with_suffix('.sha256').write_bytes((digest+'\n').encode())
     require(OUT.with_suffix('.sha256').read_text().strip()==digest,'checksum mismatch')
-    print('Validated all rows and %s unique sentences. SHA-256 %s'%(len(rows),digest))
+    print('Validated all rows and %s unique sentences. SHA-256 %s'%(len(sentences)+len(shared),digest))
     print('Active cards:',sum(r[-2] for r in rows),'Context clues:',sum(bool(r[-1]) for r in rows))
     print('Readings:',len(speech),'UK and US pronunciations:',len(speech)*2)
     print('Morphology cards:',len(notes),'CET-4:',sum(rows[n[0]-1][6]==4 for n in notes),

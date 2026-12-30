@@ -40,6 +40,16 @@ V140_ASSETS = {
     "cet.sha256": "00cdbf8cba5acfb8b071a822bbc4674f93bdf3560f5f8415773a01bbf72f29c3",
     "credits.txt": "dc0dad3d669713530c543a9baadc24ac3488f9a74b57f68972997859aeeef66d",
 }
+V150_ASSETS = {
+    "cet.sqlite": "dc81b9f61073fc8ac5b91b006b3c55211c22dd2ee40aa7b12f1a58c42eac34e2",
+    "cet.sha256": "26a9a78ef013f7b84e8dddddaa8070c0139a4ee02d3879a39b6a956387b092c7",
+    "credits.txt": "05faa4c7c3eea9dda24e3f07f363c36e59613ae3a0706e90c8f3461c9f1d9ea5",
+}
+V160_ASSETS = {
+    "cet.sqlite": "3407ef818e5fc4c61e37a2d6c43d63cc36509ddda9cb036636e3bce100db827f",
+    "cet.sha256": "b262fb26dabb81ba487d78d1d6a65bc12e3e63dea864061cc4b44439e68e889a",
+    "credits.txt": "349b3ec597c5e3982108f6ea37b49d8e3ac1cd0c129295145099933b9f03d043",
+}
 LEGAL_TEXTS = {
     "Creative Commons Legal Code\n\nCC0 1.0 Universal": "6d489af6292662d9e36d34ce49423784984a5f6e41d7b58f49b01264df59fa03",
     "Paternité - 2.0": "4d4b1942075e20c8d74ea44916a1b0edf065be02a206a2d232679297222fda8b",
@@ -99,19 +109,20 @@ def verify(apk, sdk, expected, debug=False):
                    "targetSdkVersion:'35'", "launchable-activity: name='" + PACKAGE + ".MainActivity'"]:
         require(marker in badging, "Missing " + marker)
     require(("application-debuggable" in badging) == debug, "Debuggable flag does not match the requested build")
-    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0"), 1)
+    version = next((v for i, v in enumerate(("1.0.0", "1.0.1", "1.1.0", "1.2.0", "1.3.0", "1.4.0", "1.5.0", "1.6.0", "1.7.0"), 1)
                     if f"versionCode='{i}' versionName='{v}'" in badging), None)
     require(version, "Unexpected app version")
     required = {"android.permission.VIBRATE"}
-    if version in ("1.4.0","1.5.0"):
+    if version in ("1.4.0","1.5.0","1.6.0","1.7.0"):
         required.update({"android.permission.POST_NOTIFICATIONS", "android.permission.RECEIVE_BOOT_COMPLETED"})
-    if version == "1.5.0":
+    if version in ("1.5.0","1.6.0","1.7.0"):
         required.add("android.permission.RECORD_AUDIO")
     require(required <= used, "Missing permission: " + repr(required - used))
     allowed = required | {package + ".DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"}
     require(used <= allowed, "Unexpected permission: " + repr(used - allowed))
     historical = {"1.0.0": V1_ASSETS, "1.0.1": V101_ASSETS, "1.1.0": V110_ASSETS,
-                  "1.2.0": V120_ASSETS, "1.3.0": V130_ASSETS, "1.4.0": V140_ASSETS}.get(version)
+                  "1.2.0": V120_ASSETS, "1.3.0": V130_ASSETS, "1.4.0": V140_ASSETS,
+                  "1.5.0": V150_ASSETS, "1.6.0": V160_ASSETS}.get(version)
     with zipfile.ZipFile(apk) as z:
         require(len(set(z.namelist())) == len(z.namelist()), "Duplicate APK entry")
         require(z.testzip() is None, "APK ZIP CRC failure")

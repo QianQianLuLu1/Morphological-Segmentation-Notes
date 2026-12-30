@@ -49,7 +49,16 @@ public final class Store extends Application {
     void update(Action action, Consumer<State> result, Consumer<Exception> failed) {
         worker.execute(()->{
             try {
-                if(db==null) db=new Local(this,readLibrary(this),"learning.db");
+                if(db==null){
+                    // Decide before the first open creates the file. An interruption on
+                    // the welcome screen must not turn a new install into an upgrade.
+                    android.content.SharedPreferences prefs=getSharedPreferences("preferences",MODE_PRIVATE);
+                    if(!prefs.contains("welcomePending")){
+                        boolean fresh=!getDatabasePath("learning.db").exists() && !prefs.contains("startup");
+                        if(!prefs.edit().putBoolean("welcomePending",fresh).commit())throw new IOException();
+                    }
+                    db=new Local(this,readLibrary(this),"learning.db");
+                }
                 if(action!=null) action.run(db);
                 State s=db.state();
                 if(s.learning.achieved && dismissedDay!=s.learning.date && Reminders.enabled(this)){
@@ -125,8 +134,9 @@ public final class Store extends Application {
             if(albums[book]==null)albums[book]=new Album(this,book);
             return albums[book];
         }
-        boolean hasUndo;
+        boolean hasUndo,hasRating;
         Learning.Overview learning=new Learning.Overview();
+        final WeakWords weak=new WeakWords();
         Rewards rewards=new Rewards();
         Pack active;
         State(Catalog catalog,int[] copies,Books books) {
@@ -151,9 +161,12 @@ public final class Store extends Application {
                 Progress priority=Priority.first(this,mode,0);
                 if(priority!=null)return priority;
             }
-            for(Progress p:modes.get(mode).values())
-                if(pending ? p.reviews==0 : p.reviews>0 && p.due<=now) return p;
-            return null;
+            Progress best=null;
+            for(Progress p:modes.get(mode).values()){
+                if(pending && p.reviews==0)return p;
+                if(!pending && p.dueBefore(best,now))best=p;
+            }
+            return best;
         }
         int dueAll(long now){
             int n=0;
@@ -487,10 +500,11 @@ public final class Store extends Application {
             try(Cursor c=db.rawQuery("SELECT * FROM (SELECT 0 AS book,at FROM reviews ORDER BY id DESC LIMIT 1) "+
                     "UNION ALL SELECT * FROM (SELECT book,at FROM book_reviews ORDER BY id DESC LIMIT 1) ORDER BY at DESC LIMIT 1",null)){
                 // Compare only the last committed rating in each ledger.
-                if(c.moveToFirst())s.lastBook=c.getInt(0);
+                if(c.moveToFirst()){s.lastBook=c.getInt(0);s.hasRating=true;}
             }
             Album.read(s,db);
             Priority.read(s,db);
+            s.weak.read(s,db);
             Games.read(s,db);
             return s;
         }
