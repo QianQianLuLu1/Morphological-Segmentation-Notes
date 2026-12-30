@@ -1,13 +1,13 @@
 # 离线英美发音
 
-拆词记在手机上用 Kokoro 合成英文单词和例句。每条读法都可分别点读英音和美音。1.7.0 在每档语速下共有 **34,580 组发音**。与 1.6.0 相比，英文例句、音标、合成输入、语音模型和两套声线均未改变。统计口径见[词库说明](LEXICON.md#依据及数量)，操作见[听英音和美音](GUIDE.md#听英音和美音)。
+拆词记在手机上用 Kokoro 合成英文单词和例句。每条读法都可以分别点读英音和美音，每档语速下共有 **34,580 组发音**。统计口径见[词库说明](LEXICON.md#依据及数量)，操作见[听英音和美音](GUIDE.md#听英音和美音)。
 
 | 内容 | 读法或句数 | 两种口音合计 |
 | --- | ---: | ---: |
 | 5,377 张四六级词卡的主词 | 5,515 | 11,030 |
 | 四六级例句 | 5,377 | 10,754 |
-| 四本备考词书新增的词条 | 5,845 | 11,690 |
-| 多本备考词书共用的新增例句 | 553 | 1,106 |
+| 四本备考词书的扩展词 | 5,845 | 11,690 |
+| 多本备考词书共用的扩展词例句 | 553 | 1,106 |
 
 多本书引用同一词条时共用读法。自建词书关联了内置词条时可用该条的读音。仅有用户自填内容的库外词、并列词形和相关词不单独合成。
 
@@ -57,7 +57,7 @@
 
 ## 跟读与录音
 
-[ReadAlong](../app/src/main/java/com/chaiciji/app/ReadAlong.java) 对单词使用主读音，对有例句的词另提供整句跟读。先点「播放示范」并选择口音。示范播放后点「开始录音」才检查 `RECORD_AUDIO` 权限。用户授权后仍需主动点击开始，拒绝或设备无可用输入时可继续听示范。无自动评分。
+[ReadAlong](../app/src/main/java/com/chaiciji/app/ReadAlong.java) 对单词使用主读音，对有例句的词另提供整句跟读。先选择「英式」或「美式」，再点「播放示范」。切换口音后需重新听示范才能录音。点「开始录音」时才检查 `RECORD_AUDIO` 权限，首次授权后要再点一次「开始录音」。拒绝授权或设备无可用输入时仍可听示范。应用不对跟读自动评分。
 
 录音使用 `AudioRecord` 读取 16 kHz 单声道 16 位 PCM。单词一次最多 8 秒，例句最多 20 秒。回放与示范共用播放控制。录音只保留在当前会话的内存中，重新录制、关闭弹窗或切到后台会停止并清除。录音不写入语音缓存、文件、学习库或 `.ccj`，也不会发往网络。切换设备时麦克风授权由新设备单独管理。
 
@@ -69,7 +69,7 @@
 
 [APK 校验脚本](../tools/verify_apk.py)核对模型和声线的摘要与未压缩状态、四种 ABI 的原生库、16 KiB 对齐、权限及包内是否出现 MP3、WAV 或 OGG 文件。
 
-如需逐条验证模型能否输出有效信号，在开发机的 Python 环境中准备 NumPy 和 ONNX Runtime CPU 版，然后运行 [check_speech.py](../tools/check_speech.py)。1.4.0 的全量检查使用主机 ONNX Runtime 1.31.1 和 1.0× 语速。1.6.0 用主机 ONNX Runtime 1.28.0 重新合成新增例句的三档语速。Android 应用依赖版本为 1.28.0。可按机器负载调整 `--jobs`。每次运行会覆盖指定的 CSV。
+逐条合成耗时较长，仅在需要复核语音信号时单独运行。下面的示例使用开发机上的 NumPy 和 ONNX Runtime CPU 版，以及已构建的调试 APK。[合成脚本](../tools/check_speech.py) 会覆盖指定的 CSV，可按机器负载调整 `--jobs`。
 
 ```powershell
 python -m pip install numpy onnxruntime==1.28.0
@@ -78,9 +78,9 @@ python -B tools/check_speech.py build/speech/extra.csv --subset extra --jobs 2 -
 python -B tools/verify_speech_metrics.py build/speech/cet.csv build/speech/extra.csv --apk app/build/outputs/apk/debug/app-debug.apk
 ```
 
-两次合成均成功后，运行[复核脚本](../tools/verify_speech_metrics.py)逐条核对卡号、读法、单词、口音和完整输入编号，检查遗漏、重复和异常波形，并比对 APK 中的词库、模型和两套声线。1.6.0 的常速验证记录分为原四六级、原扩展词和新增例句三份 CSV，复核时可把三份一同传给最后一条命令。省略 `--subset` 可一次合成所有读音。若另测 0.8× 或 1.2×，请分别命名和核验。同一轮复核只传入同一语速的数据。
+两次合成均成功后，运行[复核脚本](../tools/verify_speech_metrics.py)逐条核对卡号、读法、单词、口音和完整输入编号，检查遗漏、重复和异常波形，并比对 APK 中的词库、模型和两套声线。省略 `--subset` 可一次合成所有读音。若另测 0.8× 或 1.2×，请分别命名和核验。同一轮复核只传入同一语速的数据。
 
-若只检查新增的 553 句，生成和复核都指定 `--subset shared`。可将下方的语速和输出文件名一起改为 `0.8` 或 `1.2`。
+`--subset extra` 已包含全部 553 条扩展词例句。若只检查这些例句，合成和复核都指定 `--subset shared`。将 `shared` 和 `extra` 的 CSV 一起传入会导致重复输入错误。
 
 ```powershell
 python -B tools/check_speech.py build/speech/shared-1.0.csv --subset shared --jobs 2 --speed 1.0

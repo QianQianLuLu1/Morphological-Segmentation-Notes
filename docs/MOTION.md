@@ -32,7 +32,7 @@
 - [Glass](../app/src/main/java/com/chaiciji/app/Glass.java) 在每个窗口维护材质配置。「真实」「自然」「柔和」的模糊半径分别为 6 dp、14 dp、24 dp，着色层浓度和取样分辨率也随之变化。默认「自然」，选择保存在本机偏好中。
 - `Glass.Source` 用 `RenderNode` 记录显示列表。`Glass.Pane` 在硬件加速且显示列表可用时降采样并应用 `RenderEffect` 模糊，背景不可用时提高底色不透明度。悬浮导航与标签页内容重叠时取样页面，取样源排除导航自身。切换材质时在两个固定半径的模糊结果之间插值，时长 212 ms。
 - [Motion](../app/src/main/java/com/chaiciji/app/Motion.java) 的 `Press` 和 `Light` 在按下处点亮径向光晕，松开后约 196 ms 内衰减。列表接管触摸、取消按压、禁用或移除视图时清理状态。`FoilSweep` 绘制翻面时的斜向反光，`Deck` 绘制至多两层牌堆边缘。
-- [RewardArt](../app/src/main/java/com/chaiciji/app/RewardArt.java) 在闪卡与金卡的边框绘制一次扫光，时长分别为 1,750 ms 和 2,250 ms。卡面保持白色阅读区和原有稀有度标志。减少动态效果时只保留静态边框和文字标志。
+- [RewardArt](../app/src/main/java/com/chaiciji/app/RewardArt.java) 在闪卡与金卡的边框绘制一次扫光，时长分别为 1,750 ms 和 2,250 ms。卡面保留原有稀有度标志，阅读区底色随[浅色或深色外观](../app/src/main/java/com/chaiciji/app/Appearance.java)切换。减少动态效果时只保留静态边框和文字标志。
 - `MainActivity` 在拆包和翻面时按[刷新率选择规则](../app/src/main/java/com/chaiciji/app/Rules.java)请求当前分辨率下的显示模式。优先取 89–120.5 Hz 范围内的最高值，若只有更高的候选值则取其中最低值。揭晓时星光约 3.4 秒内淡出，随后释放高刷请求。实际刷新率由设备决定。
 
 ## 页面过渡与返回手势
