@@ -84,7 +84,6 @@ final class WeakPages {
 
     void list(){
         round.clear();sheet=null;groups=null;
-        List<Entry> rows=entries();
         boolean inline=book==CET && u.wide();
         LinearLayout root=u.col(),top=inline?u.row():u.col();
         u.add(root,a.bar("薄弱词",true,u.tool(INFO,"薄弱词规则",()->s.notice("怎样判断薄弱词",
@@ -96,24 +95,39 @@ final class WeakPages {
         TextView title=u.fitStart(name(book),11,17,INK,true);
         title.setEllipsize(TextUtils.TruncateAt.END);
         u.add(summary,title,0,38,1);u.gap(summary,8);
-        u.add(summary,u.fit("近 7 天 · "+rows.size()+" 词",10,14,TEAL,true),inline?118:134,38);
+        TextView count=u.add(summary,u.fit("",10,14,TEAL,true),inline?118:134,38);
+        count.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        Motion.Slot results=new Motion.Slot(u);
         u.add(top,summary,inline?0:MATCH,WRAP,inline?1:0);
         if(book==CET){
             if(inline)u.gap(top,12);
-            u.add(top,u.segment(Quiz.SCOPES,mode+1,i->{mode=i-1;list();}),inline?0:MATCH,46,inline?1.2f:0);
+            u.add(top,u.segment(Quiz.SCOPES,mode+1,i->{
+                s.saveListPosition();
+                int direction=i-1>mode?1:-1;
+                mode=i-1;groups=null;
+                showRows(results,count,direction);
+            }),inline?0:MATCH,46,inline?1.2f:0);
             if(!inline)u.gap(top,7);
         }
         u.add(root,top,MATCH,WRAP);
+        u.add(root,results,MATCH,0,1);
+        a.page(root,this::back,false);s.route="weakList";
+        showRows(results,count,0);
+    }
+    private void showRows(Motion.Slot results,TextView count,int direction){
+        List<Entry> rows=entries();
+        Motion.text(u,count,"近 7 天 · "+rows.size()+" 词");
+        LinearLayout content=u.col();
         if(rows.isEmpty()){
-            u.add(root,u.placeholder(CHECK,"近 7 天暂无薄弱词\n继续学习，按时复习就好"),MATCH,0,1);
+            u.add(content,u.placeholder(CHECK,"近 7 天暂无薄弱词\n继续学习，按时复习就好"),MATCH,0,1);
         }else{
-            u.add(root,s.list("weak/"+book+"/"+mode,rows.size(),i->row(rows.get(i))),MATCH,0,1);
+            u.add(content,s.list("weak/"+book+"/"+mode,rows.size(),i->row(rows.get(i))),MATCH,0,1);
             LinearLayout footer=u.row();u.pad(footer,19,10);
             u.add(footer,u.fitStart("每组最多 5 词 · 不计成绩",9,13,SUB,false),0,48,1);u.gap(footer,10);
             u.add(footer,u.button("专项练习",INK,WHITE,()->start(0)),128,50);
-            u.add(root,footer,MATCH,WRAP);
+            u.add(content,footer,MATCH,WRAP);
         }
-        a.page(root,this::back,false);s.route="weakList";
+        results.show(content,MATCH,14*direction,0);
     }
     private View row(Entry e){
         Card word=a.state.word(e.card);
@@ -150,9 +164,7 @@ final class WeakPages {
     }
     private void study(boolean answer,boolean hint,boolean fresh){
         Entry e=round.get(index);
-        LinearLayout root=u.col(),body=u.col(),controls=u.col();
-        View count=single?null:u.chip((index+1)+" / "+round.size(),AQUA,TEAL);
-        u.add(root,a.bar(single?"薄弱词详情":"专项练习",true,count),MATCH,54);
+        LinearLayout body=u.col(),controls=u.col();
         u.pad(body,17,8);
         WordSheet face=new WordSheet(u,a.state.word(e.card),2,answer,null,true,e.book);
         sheet=face;
@@ -160,8 +172,8 @@ final class WeakPages {
         String after=single?"返回薄弱词":index+1==round.size()?"完成练习":"下一个";
         TextView action=u.button(answer?after:"查看答案",MINT,INK,()->{});
         action.setOnClickListener(v->{
-            if(sheet!=face)return;
-            if(!face.answered){face.showAnswer();action.setText(after);return;}
+            if(sheet!=face || !u.onPage(face))return;
+            if(!face.answered){face.showAnswer();Motion.text(u,action,after);return;}
             if(single)list();
             else if(index+1==round.size())complete();
             else{index++;study(false,false,true);}
@@ -174,8 +186,8 @@ final class WeakPages {
         }else{
             u.add(body,face,MATCH,0,1);u.add(body,controls,MATCH,WRAP);
         }
-        u.add(root,body,MATCH,0,1);
-        a.page(root,this::list,false);s.route="weakStudy";face.present(fresh);
+        s.cardStep("weakStudy",single?"薄弱词详情":"专项练习",index,single?0:round.size(),body,this::list);
+        face.present(fresh);
     }
     private void complete(){
         sheet=null;

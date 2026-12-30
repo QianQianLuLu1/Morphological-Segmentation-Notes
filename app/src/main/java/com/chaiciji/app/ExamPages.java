@@ -94,33 +94,33 @@ final class ExamPages {
             exam=LocalDate.of(y,m+1,d).toEpochDay();preview();u.haptics.fire(Cue.SELECT);
         },day.getYear(),day.getMonthValue()-1,day.getDayOfMonth());
         picker.getDatePicker().setMinDate(LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
-        u.modal=picker;picker.show();
+        Motion.picker(u,picker);
     }
     private int days(){
         try{return Integer.parseInt(reserve.getText().toString());}catch(NumberFormatException e){return -1;}
     }
     private void preview(){
-        date.setText(a.getString(R.string.exam_picker,DATE.format(LocalDate.ofEpochDay(exam))));
+        Motion.text(u,date,a.getString(R.string.exam_picker,DATE.format(LocalDate.ofEpochDay(exam))));
         long today=LocalDate.now().toEpochDay();
         boolean valid=exam>today && days()>=0;
-        save.setEnabled(valid);save.setAlpha(valid?1:.55f);
+        Motion.enabled(u,save,valid,.55f);
         if(exam==today && a.state.learning.plan!=null && a.state.learning.plan.exam==today){
-            count.setText("今天考试");
-            summary.setText(a.getString(R.string.exam_today,a.state.learning.target));
+            Motion.text(u,count,"今天考试");
+            Motion.text(u,summary,a.getString(R.string.exam_today,a.state.learning.target));
             return;
         }
         if(!valid){
-            count.setText("计划待调整");
-            summary.setText(exam<=today?"请重新选择未来的考试日期。":"请填写预留的复习天数。");return;
+            Motion.text(u,count,"计划待调整");
+            Motion.text(u,summary,exam<=today?"请重新选择未来的考试日期。":"请填写预留的复习天数。");return;
         }
         ExamPlan p=ExamPlan.revise(a.state.learning.plan,pool,exam,days(),today);
         int quota=p.target(today,remaining[pool],a.state.learning.todayNew[pool]);
-        count.setText(a.getString(R.string.exam_countdown,exam-today));
+        Motion.text(u,count,a.getString(R.string.exam_countdown,exam-today));
         if(p.days(today)==0){
-            summary.setText(a.getString(R.string.exam_revision,ExamPlan.POOLS[pool],remaining[pool],p.reserve));
+            Motion.text(u,summary,a.getString(R.string.exam_revision,ExamPlan.POOLS[pool],remaining[pool],p.reserve));
             return;
         }
-        summary.setText(a.getString(R.string.exam_preview,ExamPlan.POOLS[pool],totals[pool],remaining[pool],
+        Motion.text(u,summary,a.getString(R.string.exam_preview,ExamPlan.POOLS[pool],totals[pool],remaining[pool],
                 p.days(today),p.reserve,quota,a.state.learning.todayNew[pool],
                 days()!=p.reserve?"\n已缩短复习期，保留至少一天学习新词。":""));
     }

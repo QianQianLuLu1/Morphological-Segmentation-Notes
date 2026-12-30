@@ -28,12 +28,15 @@ final class RewardArt {
                 new int[]{0x00ffffff,0x99ffffff,0xffffffff,0x22ffffff,0x00ffffff},null,Shader.TileMode.CLAMP));
     }
     void draw(Canvas canvas,View view){
-        if(u.glass.reduced() || !view.isShown() || !view.hasWindowFocus())return;
+        if(u.glass.reduced()){start=0;return;}
+        if(start==0 || !view.isShown() || !view.hasWindowFocus())return;
         long t=SystemClock.uptimeMillis();
         if(start<0)start=t;
         float f=(t-start)/(finish==2?2250f:1750f);
         if(f>=1)return;
-        float left=(view.getWidth()+view.getHeight()*.46f+u.dp(240))*f-u.dp(200);
+        float glide=.55f*f+.45f*MotionSpec.between(f,0,1);
+        float left=(view.getWidth()+view.getHeight()*.46f+u.dp(240))*glide-u.dp(200);
+        light.setAlpha(Math.round(255*MotionSpec.between(f,0,.16f)*(1-MotionSpec.between(f,.75f,1))));
         shift.setTranslate(left,0);light.getShader().setLocalMatrix(shift);
         float i=u.dp(4);
         bounds.set(i,i,view.getWidth()-i,view.getHeight()-i);

@@ -53,11 +53,7 @@ final class Popups {
             u.add(option,text,0,WRAP,1);
             if(active){
                 Icon check=u.add(option,u.icon(CHECK,TEAL),22,22);
-                if(!u.glass.reduced()){
-                    check.setScaleX(.68f);check.setScaleY(.68f);
-                    check.animate().scaleX(1).scaleY(1).setStartDelay(64)
-                            .setDuration(Motion.SWAP).setInterpolator(Motion.SETTLE).start();
-                }
+                Motion.mark(u,check,64);
             }
             option.setSelected(active);option.setContentDescription(values[i]);
             option.setMinimumHeight(u.dp(50));

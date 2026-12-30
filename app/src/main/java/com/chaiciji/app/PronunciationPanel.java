@@ -4,7 +4,6 @@ import android.content.SharedPreferences;
 import android.graphics.*;
 import android.os.SystemClock;
 import android.view.View;
-import android.view.ViewParent;
 import android.widget.*;
 import androidx.core.view.OneShotPreDrawListener;
 import java.util.ArrayList;
@@ -58,7 +57,7 @@ final class PronunciationPanel extends LinearLayout {
             String label="";
             if(!labels.isEmpty()){
                 label=answer?reading.label:"读法 "+(i+1);
-                labels.get(i).setText(label);
+                Motion.text(u,labels.get(i),label);
             }
             lines.get(i*2).describe(label);
             lines.get(i*2+1).describe(label);
@@ -86,9 +85,8 @@ final class PronunciationPanel extends LinearLayout {
         return rate>=0 && rate<RATES.length?RATES[rate]:1f;
     }
     private boolean visiblePage(){
-        if(!isAttachedToWindow() || !isShown())return false;
-        for(ViewParent p=getParent();p!=null;p=p.getParent())if(p==u.currentPage)return true;
-        return false;
+        return isShown() && (u.onPage(this) || u.modal!=null && u.modal.isShowing()
+                && getRootView()==u.modal.getWindow().getDecorView());
     }
 
     @android.annotation.SuppressLint("ViewConstructor")
@@ -132,10 +130,17 @@ final class PronunciationPanel extends LinearLayout {
             u.speech.play(card,reading,us,speed(u),this::state);
         }
         void state(Status status){
+            if(!visiblePage())return;
             boolean playing=status==Status.PLAYING,loading=status==Status.PREPARING;
             boolean failed=status==Status.FAILED;
-            text.setTextColor(u.colors.foreground(playing || loading?TEAL:INK));
-            setBackground(playing || loading?u.shape(AQUA,14):null);
+            int start=text.getCurrentTextColor(),end=u.colors.foreground(playing || loading?TEAL:INK);
+            android.graphics.drawable.GradientDrawable surface=u.shape(AQUA,14);
+            int from=getBackground()==null?0:getBackground().getAlpha(),to=playing || loading?255:0;
+            setBackground(surface);
+            Motion.tween(u,this,Motion.QUICK,0,Motion.EASE,t->{
+                text.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(start,end,t));
+                surface.setAlpha(Math.round(from+(to-from)*t));
+            });
             setStateDescription(playing?"正在播放":loading?"正在准备":failed?"播放失败，点按重试":null);
             speaker.state=status;speaker.invalidate();
             if(failed && visiblePage() && u.ctx instanceof MainActivity)

@@ -4,6 +4,30 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public final class CardTurnTest {
+    @Test public void deckCaptionAndActionsAppearInOrderEvenWithSkippedFrames(){
+        for(boolean first:new boolean[]{true,false})for(int tier=0;tier<=3;tier++){
+            CardTurn turn=new CardTurn(first,tier);
+            turn.sample(0);
+            if(!first){
+                assertTrue(turn.scale>.9f);
+                assertEquals(0,turn.alpha,0);
+            }
+            turn.sample(.5f);
+            assertEquals(0,turn.deck+turn.caption+turn.actions,0);
+            turn.sample(.74f);
+            assertTrue(turn.front && turn.deck>0);
+            assertEquals(0,turn.caption+turn.actions,0);
+            turn.sample(.78f);
+            assertTrue(turn.caption>0 && turn.actions==0);
+            turn.sample(.89f);
+            assertTrue(turn.actions>0 && turn.caption<1);
+            turn.sample(1);
+            assertEquals(1,turn.deck,0);
+            assertEquals(1,turn.caption,0);
+            assertEquals(1,turn.actions,0);
+        }
+    }
+
     @Test public void theFirstBackIsSolidAndKeepsItsSizeUntilItClearsTheMouth(){
         for(int tier=0;tier<4;tier++){
             CardTurn turn=new CardTurn(true,tier);

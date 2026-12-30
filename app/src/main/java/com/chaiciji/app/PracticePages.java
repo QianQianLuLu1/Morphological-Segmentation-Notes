@@ -112,6 +112,9 @@ final class PracticePages {
         String names=rewards.earnedToday();
         u.gap(earned,7);u.add(earned,u.txt(names.isEmpty()?"累计解锁 "+rewards.badges()+" 枚勋章":names,14,DARK[3],false),MATCH,WRAP);
         u.add(body,earned,MATCH,WRAP);u.gap(body,18);
+        if(("today".equals(s.route) || "quizFeedback".equals(s.route)) &&
+                (!names.isEmpty() || rewards.todayGold+rewards.todayFlash>0))
+            Motion.enter(u,earned,0,9,Motion.PAGE,104);
         if(due>0 || o.needed()>0){
             u.add(body,u.button("继续今日学习",SUN,INK,s::startToday),MATCH,52);u.gap(body,10);
         }
@@ -146,19 +149,13 @@ final class PracticePages {
             if(u.haptics.current(session))u.pageFeedback(Cue.SELECT);
         });
     }
-    private LinearLayout top(Question q){
-        LinearLayout view=u.col();
-        String title=daily?"随堂小测":q.kind==CHOICE?"看中文选英文":KINDS[q.kind];
-        u.add(view,a.bar(title,true,u.chip((index+1)+" / "+round.questions.size(),AQUA,TEAL)),MATCH,63);
-        LinearLayout track=u.col();u.pad(track,20,4);
-        u.add(track,u.track(responses.size(),round.questions.size(),TEAL,LINE),MATCH,7);
-        u.add(view,track,MATCH,15);
-        return view;
+    private String heading(Question q){
+        return daily?"随堂小测":q.kind==CHOICE?"看中文选英文":KINDS[q.kind];
     }
     private void question(String draft,boolean fresh){
         input=null;
         Question q=round.questions.get(index);
-        LinearLayout view=top(q),body=u.col(),prompt=u.wide()?u.col():body;
+        LinearLayout view=u.col(),body=u.col(),prompt=u.wide()?u.col():body;
         u.pad(body,u.wide()?12:20,u.wide()?6:14);
         Runnable play;
         if(q.kind!=CHOICE)play=spelling(prompt,body,q,draft);
@@ -180,9 +177,9 @@ final class PracticePages {
             }
             u.add(view,pair,MATCH,0,1);
         }else u.add(view,u.scroll(body),MATCH,0,1);
-        a.page(view,this::leave,false);s.route="quiz";
+        s.quizStep("quiz",heading(q),index,round.questions.size(),false,view,this::leave);
         if(fresh && play!=null)OneShotPreDrawListener.add(view,()->view.post(()->{
-            if(view==u.currentPage && view.isShown() && u.speech.session()>=0)play.run();
+            if(u.onPage(view) && view.isShown() && u.speech.session()>=0)play.run();
         }));
     }
     private Runnable spelling(LinearLayout prompt,LinearLayout body,Question q,String draft){
@@ -203,10 +200,10 @@ final class PracticePages {
         u.add(control,u.icon(AUDIO,INK),30,30);u.gap(control,7);
         TextView replay=u.fit("再听一次",10,16,INK,true);u.add(control,replay,90,31);
         Runnable play=()->{
-            if(a.busy || !control.isAttachedToWindow() || !"quiz".equals(s.route))return;
+            if(a.busy || !u.onPage(control) || !"quiz".equals(s.route))return;
             u.speech.play(q.word,q.word.primaryReading(),us,rate,state->{
-                if(!control.isAttachedToWindow())return;
-                replay.setText(state==SpeechPlayer.Status.PREPARING?"准备中…":state==SpeechPlayer.Status.PLAYING?"正在播放":
+                if(!u.onPage(control))return;
+                Motion.text(u,replay,state==SpeechPlayer.Status.PREPARING?"准备中…":state==SpeechPlayer.Status.PLAYING?"正在播放":
                         state==SpeechPlayer.Status.FAILED?"点按重试":"再听一次");
                 if(state==SpeechPlayer.Status.FAILED)a.toast("未能播放，请重试或返回选择中文选词");
             });
@@ -260,7 +257,7 @@ final class PracticePages {
         Question q=round.questions.get(index);
         String given=responses.get(index);
         boolean right=q.right(given);
-        LinearLayout bar=top(q),body=u.col(),actions=u.col(),status=u.col();
+        LinearLayout bar=u.col(),body=u.col(),actions=u.col(),status=u.col();
         u.pad(body,20,12);
         status.setBackground(u.shape(right?AQUA:BLUSH,16));u.pad(status,14,9);
         TextView verdict=u.fitStart(right?"回答正确":"回答错误",10,17,right?TEAL:0xff943909,true);
@@ -279,19 +276,21 @@ final class PracticePages {
             if(!"quizFeedback".equals(s.route) || round.questions.get(index)!=q)return;
             if(last){if(daily)today();else results();}else{index++;question(null,true);}
         });
+        View content;
         if(u.wide()){
             u.pad(actions,15,10);
             u.add(actions,status,MATCH,WRAP);u.gap(actions,13);
             u.add(actions,next,MATCH,52);u.add(bar,actions,MATCH,WRAP);
-            a.page(u.split(body,bar,277,false),this::leave,false);
+            content=u.split(body,bar,277,false);
         }else{
             LinearLayout wrap=u.col();u.pad(wrap,20,3);
             u.add(wrap,status,MATCH,WRAP);u.add(bar,wrap,MATCH,WRAP);
             u.gap(body,13);u.add(body,next,MATCH,53);
             u.add(bar,body,MATCH,0,1);
-            a.page(bar,this::leave,false);
+            content=bar;
         }
-        s.route="quizFeedback";sheet.present(false);
+        s.quizStep("quizFeedback",heading(q),index,round.questions.size(),true,content,this::leave);
+        sheet.present(false);
     }
     private void results(){
         Set<Integer> incorrect=new LinkedHashSet<>();

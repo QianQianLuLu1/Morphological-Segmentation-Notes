@@ -90,10 +90,8 @@ final class GamePages {
         if(round.done()){result();return;}
         Question q=round.quiz.questions.get(slot);
         String label=q.kind==ARRANGE?"字母排序":q.kind==MEANING?"看义拼写":KINDS[q.kind];
-        LinearLayout root=u.col(),body=u.col(),box=s.panel(WHITE);
-        u.add(root,a.bar(title(),true,u.chip((slot+1)+" / "+round.size(),AQUA,TEAL)),MATCH,58);
+        LinearLayout body=u.col(),box=s.panel(WHITE);
         u.pad(body,19,10);
-        u.add(body,u.track(slot,round.size(),TEAL,LINE),MATCH,7);u.gap(body,15);
         u.add(box,u.txt(label+"  ·  "+(round.attempt==0?"首答计分":"重试练习"),14,TEAL,true),MATCH,WRAP);u.gap(box,13);
         if(q.kind==SPELL){
             u.add(box,u.txt(q.hint?"同音提示  "+Quiz.definition(q.word):"听发音，写出英文单词",19,INK,true),MATCH,WRAP);
@@ -103,7 +101,8 @@ final class GamePages {
                 String caption=us?"播放美音":"播放英音";
                 TextView play=u.button(caption,AQUA,TEAL,()->{});
                 u.click(play,()->u.speech.play(q.word,q.word.primaryReading(),us,PronunciationPanel.speed(u),status->{
-                    play.setText(status==SpeechPlayer.Status.PLAYING?"正在播放":status==SpeechPlayer.Status.PREPARING?"准备中…":caption);
+                    if(!u.onPage(play))return;
+                    Motion.text(u,play,status==SpeechPlayer.Status.PLAYING?"正在播放":status==SpeechPlayer.Status.PREPARING?"准备中…":caption);
                     if(status==SpeechPlayer.Status.FAILED)a.toast("无法朗读，请点按重试");
                 }));
                 u.add(voices,play,0,50,1);
@@ -133,8 +132,7 @@ final class GamePages {
         }
         u.gap(body,14);u.add(body,u.button("不会，查看答案",WASH,SUB,()->submit(q,"")),MATCH,48);
         u.add(body,u.mid("查看答案会计为本题答错",13,SUB,false),MATCH,33);
-        u.add(root,u.scroll(body),MATCH,0,1);
-        a.page(root,this::home,false);s.route="gameQuestion";
+        s.quizStep("gameQuestion",title(),slot,round.size(),false,u.scroll(body),this::home);
     }
     private void arrange(LinearLayout body,Question q,List<Integer> restored){
         String word=q.word.word.toLowerCase(Locale.ROOT);
@@ -151,11 +149,11 @@ final class GamePages {
         Runnable render=()->{
             spelling.setLength(0);
             for(int i:tileOrder)spelling.append(tiles.get(i));
-            entered.setText(tileOrder.isEmpty()?"依次点选字母":spelling.toString());
+            Motion.text(u,entered,tileOrder.isEmpty()?"依次点选字母":spelling.toString());
             for(int i=0;i<buttons.size();i++){
                 TextView key=buttons.get(i);
                 boolean available=!tileOrder.contains(i);
-                key.setEnabled(available);key.setAlpha(available?1f:.25f);
+                Motion.enabled(u,key,available,.25f);
             }
         };
         for(int i=0;i<tiles.size();i+=5){
@@ -164,7 +162,7 @@ final class GamePages {
                 if(j>i)u.gap(line,6);
                 int at=j;
                 TextView key=u.button(tiles.get(at),AQUA,TEAL,()->{
-                    if(!a.busy && !tileOrder.contains(at)){tileOrder.add(at);render.run();}
+                    if(!a.busy && u.onPage(entered) && !tileOrder.contains(at)){tileOrder.add(at);render.run();}
                 });
                 buttons.add(key);u.add(line,key,0,50,1);
             }
@@ -173,7 +171,7 @@ final class GamePages {
         render.run();u.gap(body,4);
         LinearLayout actions=u.row();
         u.add(actions,u.button("退一格",WASH,INK,()->{
-            if(!a.busy && !tileOrder.isEmpty()){tileOrder.remove(tileOrder.size()-1);render.run();}
+            if(!a.busy && u.onPage(entered) && !tileOrder.isEmpty()){tileOrder.remove(tileOrder.size()-1);render.run();}
         }),0,50,1);u.gap(actions,10);
         u.add(actions,u.button("提交答案",INK,WHITE,()->{
             if(spelling.length()<word.length())a.toast("还有字母没有使用");else submit(q,spelling.toString());
@@ -199,8 +197,7 @@ final class GamePages {
         slot=index;input=null;tileOrder.clear();
         Question q=round.quiz.questions.get(index);String typed=round.replies.get(slot);
         boolean right=q.right(typed);
-        LinearLayout root=u.col(),box=u.col();
-        u.add(root,a.bar(right?"回答正确":"回答错误",true,u.chip((index+1)+" / "+round.size(),AQUA,TEAL)),MATCH,54);
+        LinearLayout box=u.col();
         u.pad(box,18,7);
         if(!right){
             String text=(typed.isEmpty()?"已查看答案":"你的答案  "+typed)+(round.attempt==0?"  ·  已加入本书错词":"  ·  仅计闯关成绩");
@@ -209,13 +206,18 @@ final class GamePages {
         WordSheet face=new WordSheet(u,q.word,0,true,null);
         if(q.kind==CLOZE)face.showTranslation();
         u.add(box,face,MATCH,0,1);u.gap(box,11);
-        u.add(box,u.button(round.done()?"查看成绩":"下一题",INK,WHITE,this::resume),MATCH,48);
-        u.add(root,box,MATCH,0,1);a.page(root,this::home,false);s.route="gameFeedback";face.present(true);
+        u.add(box,u.button(round.done()?"查看成绩":"下一题",INK,WHITE,()->{
+            if(u.onPage(face) && !a.busy)resume();
+        }),MATCH,48);
+        s.quizStep("gameFeedback",right?"回答正确":"回答错误",index,round.size(),true,box,this::home);
+        face.present(true);
     }
     private void result(){
         input=null;tileOrder.clear();slot=round.size();
         LinearLayout body=u.col(),hero=s.panel(INK);
-        u.add(hero,u.icon(round.won?STAR:TARGET,SUN),36,36);u.gap(hero,10);
+        Icon badge=u.add(hero,u.icon(round.won?STAR:TARGET,SUN),36,36);
+        if(round.won && "gameFeedback".equals(s.route))Motion.mark(u,badge,148);
+        u.gap(hero,10);
         String heading=daily?"今日挑战完成":round.won?"第 "+round.number+" 关通过":"还差一点";
         u.add(hero,u.txt(heading,22,WHITE,true),MATCH,WRAP);u.gap(hero,10);
         u.add(hero,u.txt("答对 "+round.right()+" / "+round.size()+" 题  ·  "+(round.won?"已获得 1 颗星":"达到 80% 即可过关"),16,MINT,true),MATCH,WRAP);

@@ -31,7 +31,7 @@ final class Glass {
     private Level level;
     private ValueAnimator change;
     private float blend=1;
-    boolean systemQuiet;
+    float durationScale=1;
     Source ambient;
 
     Glass(Context context,Appearance colors) {
@@ -42,7 +42,7 @@ final class Glass {
         level=n>=0 && n<Level.values().length ? Level.values()[n] : Level.NATURAL;
     }
     Level level(){return level;}
-    boolean reduced(){return systemQuiet || prefs.getBoolean("reduced",false) || !android.animation.ValueAnimator.areAnimatorsEnabled();}
+    boolean reduced(){return durationScale<=0 || prefs.getBoolean("reduced",false) || !android.animation.ValueAnimator.areAnimatorsEnabled();}
     boolean light(){return prefs.getBoolean("touchLight",true);}
     void select(int index) {
         Level next=Level.values()[index];

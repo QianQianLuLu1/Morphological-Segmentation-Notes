@@ -23,6 +23,7 @@ final class PaperFlight extends Drawable {
     private ValueAnimator animator;
     private boolean opening;
     private float progress;
+    private float lift;
     private int paperColor;
     private RectF from,to;
 
@@ -57,6 +58,7 @@ final class PaperFlight extends Drawable {
             if(from==null || to==null || !animate || u.glass.reduced() ||
                     !host.isHardwareAccelerated() || !start.isAttachedToWindow())return;
             source=start;target=end;
+            lift=Math.min(u.dp(10),Math.abs(from.centerY()-to.centerY())*.05f);
             View face=opening?end:start;
             paperColor=face instanceof WordSheet?Ui.SOFT[((WordSheet)face).w.tier]:Ui.PAPER;
             record(source,first);record(target,last);
@@ -100,14 +102,15 @@ final class PaperFlight extends Drawable {
         float t=progress,open=opening?t:1-t;
         box.set(mix(from.left,to.left,t),mix(from.top,to.top,t),
                 mix(from.right,to.right,t),mix(from.bottom,to.bottom,t));
+        box.offset(0,-Math.min(Math.max(0,box.top),4*t*(1-t)*lift));
         float radius=mix(u.dp(15),u.dp(26),open);
         mask.rewind();mask.addRoundRect(box,radius,radius,Path.Direction.CW);
         paint.setColor(Glass.alpha(Ui.INK,Math.round(78*t*(1-t))));
         c.save();c.translate(0,u.dp(5));c.drawPath(mask,paint);c.restore();
         c.save();c.clipPath(mask);
         c.drawColor(paperColor);
-        surface(c,first,(.32f-t)*4.5f,!opening);
-        surface(c,last,(t-.30f)*4f,opening);
+        surface(c,first,1-MotionSpec.between(t,.08f,.35f),!opening);
+        surface(c,last,MotionSpec.between(t,.30f,.60f),opening);
         c.restore();
     }
     @Override public void setAlpha(int a){}

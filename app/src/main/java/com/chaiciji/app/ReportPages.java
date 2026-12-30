@@ -105,14 +105,16 @@ final class ReportPages {
         u.add(mastery,u.fitStart("掌握程度",9,16,INK,true),0,MATCH,1);
         u.add(mastery,u.fit(percent(r.mastered,r.learned),9,17,TEAL,true),63,MATCH);
         u.add(summary,mastery,MATCH,27);u.gap(summary,8);
-        u.add(summary,u.track(r.mastered,Math.max(1,r.learned),TEAL,WASH),MATCH,8);u.gap(summary,8);
+        u.add(summary,u.track("report/"+book+"/"+scope,r.mastered,Math.max(1,r.learned),TEAL,WASH),MATCH,8);u.gap(summary,8);
         String pending=book==ALL_BOOKS?"":"    待学习 "+(book==CET?r.pending:a.state.books.get(book).remaining());
         u.add(summary,u.fitStart("已掌握 "+r.mastered+"    学习中 "+(r.learned-r.mastered)+pending,8,13,SUB,false),MATCH,23);
         u.gap(summary,8);s.line(summary);s.weak.link(summary,book,scope);
         u.add(body,summary,MATCH,WRAP);
         s.label(body,"学习趋势");
-        LinearLayout trend=s.panel(WHITE),display=u.col();
+        LinearLayout trend=s.panel(WHITE);
+        Motion.Slot display=new Motion.Slot(u);
         u.add(trend,u.segment(new String[]{"近 7 天","近 30 天"},span==7?0:1,n->{
+            Motion.followBelow(u,trend);
             span=n==0?7:30;bars(display);
         }),MATCH,43);
         u.add(trend,display,MATCH,WRAP);bars(display);
@@ -134,8 +136,8 @@ final class ReportPages {
         Statistics.Day d=report.days.getOrDefault(date,new Statistics.Day());
         return DATE.format(LocalDate.ofEpochDay(date))+"   新词 "+d.newWords()+"   复习 "+d.reviews()+"   测试 "+d.correct()+"/"+d.questions();
     }
-    private void bars(LinearLayout box){
-        box.removeAllViews();
+    private void bars(Motion.Slot display){
+        LinearLayout box=u.col();
         LinearLayout legend=u.row();u.gap(box,14);
         u.add(legend,u.chip("新词",AQUA,TEAL),WRAP,26);u.gap(legend,8);
         u.add(legend,u.chip("复习",SUN,INK),WRAP,26);u.grow(legend);
@@ -148,6 +150,7 @@ final class ReportPages {
         u.add(legend,u.fit(volume==0?"暂无记录":"最高 "+max,8,12,SUB,false),85,25);
         u.add(box,legend,MATCH,27);u.gap(box,12);
         LinearLayout bars=u.row();TextView selected=u.txt(caption(report.today),13,TEAL,true);
+        List<View> stacks=new ArrayList<>();
         for(int i=0;i<span;i++){
             long date=start+i;
             Statistics.Day d=report.days.getOrDefault(date,new Statistics.Day());
@@ -156,8 +159,14 @@ final class ReportPages {
             int fresh=d.newWords()==0?0:Math.max(3,Math.round(84f*d.newWords()/max));
             int repeats=d.reviews()==0?0:Math.max(3,Math.round(84f*d.reviews()/max));
             if(span==7)u.add(col,u.fit(""+(d.newWords()+d.reviews()),7,11,SUB,true),MATCH,21);
-            if(repeats>0)bar(col,SUN,width,repeats);
-            if(fresh>0)bar(col,TEAL,width,fresh);
+            if(repeats+fresh>0){
+                LinearLayout stack=u.col();
+                if(repeats>0)bar(stack,SUN,width,repeats);
+                if(fresh>0)bar(stack,TEAL,width,fresh);
+                u.add(col,stack,width,repeats+fresh);
+                stack.setPivotY(u.dp(repeats+fresh));
+                stacks.add(stack);
+            }
             if(repeats+fresh==0)bar(col,LINE,width,3);
             u.gap(col,6);
             if(span==7)u.add(col,u.fit(""+LocalDate.ofEpochDay(date).getDayOfMonth(),8,12,SUB,false),MATCH,21);
@@ -173,24 +182,44 @@ final class ReportPages {
         u.gap(box,8);s.line(box);u.gap(box,8);
         selected.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         selected.setMinHeight(u.dp(24));u.add(box,selected,MATCH,WRAP);
+        display.show(box,WRAP,span==7?-12:12,0);
+        if(display.isLaidOut() && !stacks.isEmpty()){
+            Motion.tween(u,bars,330,36,Motion.TRAVEL,t->{
+                for(int i=0;i<stacks.size();i++)stacks.get(i).setScaleY(.48f+.52f*t);
+            });
+        }
     }
     private void bar(LinearLayout parent,int color,int width,int height){
         int tint=color==SUN?u.colors.action(color):u.colors.foreground(color);
         View v=new View(a);v.setBackground(u.shape(tint,3));u.add(parent,v,width,height);
     }
     private void calendar(LinearLayout box){
-        box.removeAllViews();
         LinearLayout line=u.row();
-        u.add(line,u.tool(LEFT,"上个月",()->{month=month.minusMonths(1);calendar(box);}),42,42);
-        u.add(line,u.fit(month.getYear()+" 年 "+month.getMonthValue()+" 月",9,16,INK,true),0,42,1);
-        View next=u.tool(RIGHT,"下个月",()->{month=month.plusMonths(1);calendar(box);});
-        next.setEnabled(month.isBefore(YearMonth.now()));next.setAlpha(next.isEnabled()?1:.32f);
+        Motion.Slot dates=new Motion.Slot(u);
+        TextView label=u.fit("",9,16,INK,true);
+        View next=u.tool(RIGHT,"下个月",()->{});
+        java.util.function.IntConsumer change=direction->{
+            Motion.followBelow(u,box);
+            month=month.plusMonths(direction);
+            Motion.text(u,label,month.getYear()+" 年 "+month.getMonthValue()+" 月");
+            Motion.enabled(u,next,month.isBefore(YearMonth.now()),.32f);
+            dates.show(days(),WRAP,direction*18,0);
+        };
+        u.add(line,u.tool(LEFT,"上个月",()->change.accept(-1)),42,42);
+        u.add(line,label,0,42,1);
+        next.setOnClickListener(v->{if(next.isEnabled() && u.onPage(next))change.accept(1);});
         u.add(line,next,42,42);u.add(box,line,MATCH,43);u.gap(box,8);
         LinearLayout week=u.row();
         for(String d:"一 二 三 四 五 六 日".split(" "))u.add(week,u.fit(d,8,12,SUB,false),0,28,1);
         u.add(box,week,MATCH,28);
+        u.add(box,dates,MATCH,WRAP);
+        change.accept(0);
+    }
+    private View days(){
+        LinearLayout box=u.col();
         int first=month.atDay(1).getDayOfWeek().getValue()-1,learned=0,done=0;
         TextView detail=u.txt("",13,TEAL,true);
+        View[] selection={null};
         for(int k=0;k<first+month.lengthOfMonth();k+=7){
             LinearLayout row=u.row();
             for(int i=0;i<7;i++){
@@ -202,7 +231,13 @@ final class ReportPages {
                 TextView cell=u.fit(""+n,8,14,d.achieved?WHITE:d.studied?TEAL:day>report.today?0xff96a29d:INK,d.studied);
                 cell.setBackground(u.shape(d.achieved?TEAL:d.studied?AQUA:0,11,TEAL,day==report.today?1.5f:0));
                 cell.setContentDescription(caption(day)+(d.achieved?" 已达标":d.studied?" 已学习":""));
-                if(day<=report.today)u.click(cell,11,()->Motion.text(u,detail,caption(day)));
+                if(day<=report.today)u.click(cell,11,()->{
+                    if(selection[0]==cell)return;
+                    if(selection[0]!=null)Motion.outline(u,selection[0],false,TEAL);
+                    selection[0]=cell;
+                    Motion.outline(u,cell,true,d.achieved?MINT:TEAL);
+                    Motion.text(u,detail,caption(day));
+                });
                 LinearLayout.LayoutParams p=u.lp(0,33,1);p.setMargins(u.dp(1),u.dp(2),u.dp(1),u.dp(2));row.addView(cell,p);
             }
             u.add(box,row,MATCH,37);
@@ -214,6 +249,7 @@ final class ReportPages {
         u.add(box,legend,MATCH,28);u.gap(box,9);
         detail.setText("点选日期，查看当天记录");detail.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         detail.setMinHeight(u.dp(23));u.add(box,detail,MATCH,WRAP);
+        return box;
     }
     private void history(){
         Statistics r=report;

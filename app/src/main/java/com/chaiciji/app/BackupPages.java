@@ -121,7 +121,7 @@ final class BackupPages {
     private void run(String label,Store.Action action,boolean replacing){
         if(a.busy)return;
         a.busy=true;
-        a.page(u.placeholder(ARCHIVE,label),()->{},false);s.route="backup";
+        s.waiting("backup",label);
         int session=u.haptics.session();
         a.app.update(action,state->{
             if(a.isFinishing()||a.isDestroyed())return;

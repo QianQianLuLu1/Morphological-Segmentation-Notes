@@ -7,7 +7,7 @@ final class CardTurn {
     final int duration;
     private final boolean first;
     private final float lift;
-    float scale,alpha,rotation,rotationY,y,actions;
+    float scale,alpha,rotation,rotationY,y,actions,deck,caption;
     // The wrapper and back use the same sample, even if a frame is skipped.
     float foilMs,extraction,slide,fall,release;
     boolean front;
@@ -32,7 +32,7 @@ final class CardTurn {
         release=first?smooth(unit((t-CLEAR)/.24f)):1;
         if(time>=1){
             front=true;
-            scale=alpha=actions=1;
+            scale=alpha=actions=deck=caption=1;
             y=rotation=rotationY=0;
             return;
         }
@@ -43,14 +43,17 @@ final class CardTurn {
         float land=unit((t-.76f)/.24f);
         float settle=(float)Math.sin(land*Math.PI)*(1-land);
         // While inside, the pack's matrix supplies the entire 2D pose.
-        y=((first?.13f:.106f)*(1-rise)-lift*arc+.023f*settle)*release;
-        float start=first?.43f:.64f;
+        // Later backs peel up from the deck edge instead of growing from the centre.
+        y=((first?.13f:.026f)*(1-rise)-lift*arc+.023f*settle)*release;
+        float start=first?.43f:.94f;
         scale=start+(1-start)*rise-.083f*arc-.127f*edge+.026f*settle;
         if(release<1)scale=1+(scale-1)*release;
-        rotation=((first?-7.5f:5.5f)*(1-rise)-1.1f*edge)*release;
-        alpha=first?1:unit(t*8);
+        rotation=((first?-7.5f:2.2f)*(1-rise)-1.1f*edge)*release;
+        alpha=first?1:MotionSpec.between(t,0,.15f);
         front=spin>=.5f;
         rotationY=180*(front?spin-1:spin);
+        deck=MotionSpec.between(t,.71f,.96f);
+        caption=MotionSpec.between(t,.75f,.95f);
         actions=out(unit((t-.79f)/.21f));
     }
 }

@@ -55,7 +55,7 @@ final class StudyHome {
         instruction=u.add(hero,u.txt("",18,WHITE,true),MATCH,WRAP);
         instruction.setBreakStrategy(android.graphics.text.LineBreaker.BREAK_STRATEGY_BALANCED);
         u.gap(hero,compact?10:13);
-        if(required>0)u.add(hero,u.track(fresh,required,MINT,0x44ffffff),MATCH,7);
+        if(required>0)u.add(hero,u.track("daily/"+(cet?0:book.id)+"/"+o.date,fresh,required,MINT,0x44ffffff),MATCH,7);
         String label=empty?"还没有单词":reviewing?"暂停自动学新词":required==0?"新词已学完":"新词 "+fresh+" / "+required;
         u.add(progress,u.fitStart(label,10,14,WHITE,false),0,MATCH,1);
         u.add(progress,u.fit(cet?"每日目标":"词书计划",10,14,MINT,true),76,MATCH);
@@ -181,16 +181,16 @@ final class StudyHome {
             boolean open=expanded.getBoolean(key);
             content.setVisibility(open?View.VISIBLE:View.GONE);
             header.setStateDescription(open?"已展开":"已收起");
-            arrow.setRotation(open?180:0);
-            summary.setText(open?"收起":modes?"当前 · "+MODES[a.mode]:"自由练习");
+            Motion.rotate(u,arrow,open);
+            Motion.text(u,summary,open?"收起":modes?"当前 · "+MODES[a.mode]:"自由练习");
         };
         display.run();
         u.click(header,14,()->{
             boolean open=!expanded.getBoolean(key);
-            expanded.putBoolean(key,open);display.run();
+            expanded.putBoolean(key,open);
+            Reflow.change(u,card,!open,display);
             u.haptics.fire(HapticPolicy.Cue.SELECT);
             if(open){
-                Motion.enter(u,content,0,-5,Motion.QUICK,0);
                 OneShotPreDrawListener.add(card,()->{
                     if(!content.isShown() || !(body.getParent() instanceof ScrollView))return;
                     // Measure after expansion. The floating tab bar occupies the

@@ -54,6 +54,12 @@ python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
 
 `--verify` 对照母表校验已有词库。重建词库或核对外部原件见[词库复核](LEXICON.md)。逐条合成检查见[离线发音](SPEECH.md)。
 
+仅修改[交互动效](MOTION.md)的计算或时序时，可以运行以下 JVM 用例。它们覆盖触摸压缩、弹簧倍率、返回距离、不同采样频率的滑动和翻面阶段。
+
+```powershell
+.\gradlew.bat :app:testDebugUnitTest --tests "com.chaiciji.app.MotionSpecTest" --tests "com.chaiciji.app.CardTurnTest"
+```
+
 ## 设备测试
 
 自动化设备验收使用脚本创建的临时模拟器，保留开发者手机和已有模拟器数据。下方命令供开发者在独立、可丢弃的测试模拟器上定位专项问题。测试会写入抽卡、评分、答题和目标记录。使用全新调试数据，避免已有卡包、挑战和关卡进度影响用例。
@@ -73,6 +79,8 @@ if ([int](adb -s $serial shell getprop ro.build.version.sdk) -ge 33) {
 ```
 
 按需选择设备套件或单项测试。设备套件使用 `motionProfile=true` 启用写入与交互用例。
+
+[MotionFlowTest](../app/src/androidTest/java/com/chaiciji/app/MotionFlowTest.java) 针对搜索结果更新和返回焦点、译文恢复、返回回弹中断、快速折叠与减少动态效果。[StudyFlowTest](../app/src/androidTest/java/com/chaiciji/app/StudyFlowTest.java) 同时检查换题时返回键保持焦点、旧按钮失效和答案不可见。仅构建测试 APK 无法确认这些设备用例通过。
 
 ```powershell
 adb -s $serial shell am instrument -w -e motionProfile true com.chaiciji.app.debug.test/androidx.test.runner.AndroidJUnitRunner

@@ -63,6 +63,22 @@ public class StudyFlowTest {
             await(scene,"abstract   ·   attract   ·   contract");
             click(scene,"tract");await(scene,"8 张词卡");
             click(scene,"专题学习");await(scene,"1 / 8");
+            scene.onActivity(a->{
+                View page=a.u.currentPage;
+                View back=findDescription(page,"返回");
+                assertTrue(back.requestFocusFromTouch());
+                control(a,"查看答案").performClick();
+                View next=control(a,"下一个");
+                next.performClick();
+                next.performClick();
+                assertSame(page,a.u.currentPage);
+                assertSame(back,findDescription(page,"返回"));
+                assertTrue(back.isFocused());
+                assertNotNull(find(page,"2 / 8"));
+                assertNotNull(find(page,"查看答案"));
+                assertNull(find(page,"拆词记忆"));
+                assertNull(find(page,"下一个"));
+            });
         }
     }
     @Test public void rootsOfferRelatedWordsAndAnUnscoredStudySession(){

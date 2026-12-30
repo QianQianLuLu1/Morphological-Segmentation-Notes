@@ -30,6 +30,10 @@ final class Ui {
     Haptics haptics;
     final SpeechPlayer speech;
     View currentPage;
+    private final android.util.LruCache<String,Float> progress=new android.util.LruCache<>(64);
+    boolean onPage(View v){
+        return currentPage!=null && v.isAttachedToWindow() && Motion.active(v,currentPage);
+    }
     Ui(Context c){this(c,null);}
     Ui(Context c,View root){
         ctx=c; density=c.getResources().getDisplayMetrics().density;
@@ -148,7 +152,9 @@ final class Ui {
         click(v,17,action);
     }
     void click(View v,int radius,Runnable action) {
-        v.setOnClickListener(view->action.run());
+        v.setOnClickListener(view->{
+            if(view.isEnabled() && Motion.active(view,null))action.run();
+        });
         v.setFocusable(true);
         Motion.bind(this,v,radius,null);
     }
@@ -162,17 +168,36 @@ final class Ui {
         glass.finish(t,16,colors.action(bg));click(t,16,action);return t;
     }
     EditText field(String hint,int type,int length){
-        EditText field=new EditText(ctx);
+        EditText field=new EditText(ctx){
+            @Override public void setError(CharSequence error,Drawable icon){
+                super.setError(error,icon);
+                if(error!=null && isLaidOut() && !glass.reduced()){
+                    Motion.finishEffect(this);
+                    Motion.tween(Ui.this,this,216,0,Motion.EASE,t->
+                            setTranslationX(t==1?0:(float)(Math.sin(t*Math.PI*3)*dp(4)*(1-t))));
+                }
+            }
+        };
         field.setSingleLine(true);field.setInputType(type);
         field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_DONE |
                 android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         field.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(length)});
         field.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
         field.setHint(hint);field.setTextSize(19);field.setTextColor(colors.foreground(INK));field.setHintTextColor(colors.foreground(SUB));
-        field.setBackground(shape(WHITE,15,TEAL,1.3f));pad(field,14,8);field.setGravity(CENTER);
+        GradientDrawable surface=shape(WHITE,15,TEAL,1.3f);
+        field.setBackground(surface);pad(field,14,8);field.setGravity(CENTER);
         field.setMinimumHeight(dp(56));
+        int normal=colors.outline(TEAL),active=colors.foreground(TEAL);
+        float[] focus={0};
         field.setOnFocusChangeListener((v,focused)->{
-            if(focused)v.postDelayed(()->{if(v.hasFocus())v.requestRectangleOnScreen(new Rect(0,0,v.getWidth(),v.getHeight()+dp(64)));},360);
+            if(focused)KeyboardMotion.focused(this,field);
+            float start=focus[0],end=focused?1:0;
+            v.setTranslationX(0);
+            Motion.tween(this,v,Motion.QUICK,0,Motion.EASE,t->{
+                focus[0]=start+(end-start)*t;
+                surface.setStroke(Math.max(1,dp(1.3f+focus[0]*.75f)),
+                        androidx.core.graphics.ColorUtils.blendARGB(normal,active,focus[0]));
+            });
         });
         return field;
     }
@@ -181,13 +206,13 @@ final class Ui {
         ctx.getSystemService(android.view.inputmethod.InputMethodManager.class).hideSoftInputFromWindow(v.getWindowToken(),0);
         v.clearFocus();
     }
-    View track(int done,int max,int color,int base){
-        LinearLayout track=row();track.setBackground(shape(base,6));
-        float f=max>0?Math.min(1,done/(float)max):1;
-        View bar=new View(ctx);bar.setBackground(shape(colors.action(color),6));
-        if(f>0)add(track,bar,0,MATCH,f);
-        if(f<1)add(track,new Space(ctx),0,MATCH,1-f);
-        return track;
+    ProgressTrack track(int done,int max,int color,int base){
+        return track(null,done,max,color,base);
+    }
+    ProgressTrack track(String key,int done,int max,int color,int base){
+        float f=MotionSpec.fraction(done,max);
+        Float old=key==null?null:progress.put(key,f);
+        return new ProgressTrack(this,old==null?f:old,f,color,base);
     }
     Icon icon(int type,int color){return new Icon(ctx,type,colors.foreground(color));}
     FrameLayout tool(int type,String description,Runnable action){

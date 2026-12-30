@@ -53,49 +53,57 @@ final class LookupPages {
         TextView label=u.txt("",14,SUB,false);u.pad(label,20,12);
         label.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         u.add(view,label,MATCH,WRAP);
-        FrameLayout results=new FrameLayout(a);
+        SearchResults results=new SearchResults(u);
         u.add(view,results,MATCH,0,1);
         Runnable filter=()->{
-            if(!input.isAttachedToWindow() || !"lookup".equals(s.route))return;
-            results.removeAllViews();
-            if(query.trim().isEmpty()){
-                label.setText("可查看未收集的单词。查词不增加图鉴收集数。");
-                LinearLayout samples=u.col();u.pad(samples,19,4);
-                s.label(samples,"试试这些词");
-                for(String term:new String[]{"impossible","lead","colour","记忆"}){
-                    s.entry(samples,SEARCH,term,"",()->{input.setText(term);input.setSelection(term.length());u.dismissKeyboard(input);});
-                    s.line(samples);
+            String text=query;
+            Store.State snapshot=a.state;
+            results.load(()->find(snapshot,text),hits->{
+                if(text.trim().isEmpty()){
+                    Motion.text(u,label,"可查看未收集的单词。查词不增加图鉴收集数。");
+                    LinearLayout samples=u.col();u.pad(samples,19,4);
+                    s.label(samples,"试试这些词");
+                    for(String term:new String[]{"impossible","lead","colour","记忆"}){
+                        s.entry(samples,SEARCH,term,"",()->{
+                            if(!results.current(samples))return;
+                            input.setText(term);input.setSelection(term.length());u.dismissKeyboard(input);
+                        });
+                        s.line(samples);
+                    }
+                    return u.scroll(samples);
                 }
-                results.addView(u.scroll(samples));
-                return;
-            }
-            List<Card> source=a.state.dictionary.all;
-            if(!a.state.books.terms.isEmpty()){
-                source=new ArrayList<>(source);
-                for(Card c:a.state.books.terms.values()){
-                    Card original=a.state.dictionary.exact(c.word);
-                    if(original==null || !original.meaning.equals(c.meaning))source.add(c);
-                }
-            }
-            List<Card> hits=Lookup.find(source,query);
-            label.setText(hits.isEmpty()?"没有匹配的单词，试试更短的拼写或中文释义。":"找到 "+hits.size()+" 条结果");
-            if(!hits.isEmpty())results.addView(s.list("lookupRows",hits.size(),i->
-                    result(hits.get(i),()->{u.dismissKeyboard(input);preview(hits.get(i),true);})));
+                Motion.text(u,label,hits.isEmpty()?"没有匹配的单词，试试更短的拼写或中文释义。":"找到 "+hits.size()+" 条结果");
+                if(hits.isEmpty())return u.placeholder(SEARCH,"试试单词的一部分");
+                return s.words("lookupRows",hits,word->{
+                    View rowItem=result(word);
+                    rowItem.setTag("lookup/"+word.id);
+                    u.click(rowItem,()->{
+                        if(!results.current(rowItem))return;
+                        u.dismissKeyboard(input);preview(word,true,rowItem);
+                    });
+                    return rowItem;
+                });
+            });
         };
-        input.addTextChangedListener(new TextWatcher(){
-            public void beforeTextChanged(CharSequence t,int start,int count,int after){}
-            public void onTextChanged(CharSequence t,int start,int before,int count){}
-            public void afterTextChanged(Editable t){
-                query=t.toString();s.resetPosition("lookupRows");
-                results.removeAllViews();label.setText("");
-                input.removeCallbacks(filter);input.postDelayed(filter,95);
-            }
-        });
+        results.watch(input,text->{query=text;s.resetPosition("lookupRows");filter.run();});
         input.setOnEditorActionListener((v,id,event)->{u.dismissKeyboard(input);return true;});
+        filter.run();
         a.page(view,()->{u.dismissKeyboard(input);a.selectTab(a.tab);},false);
-        s.route="lookup";input.post(filter);
+        s.route="lookup";
     }
-    private View result(Card c,Runnable click){
+    private static List<Card> find(Store.State snapshot,String text){
+        if(text.trim().isEmpty())return Collections.emptyList();
+        List<Card> source=snapshot.dictionary.all;
+        if(!snapshot.books.terms.isEmpty()){
+            source=new ArrayList<>(source);
+            for(Card c:snapshot.books.terms.values()){
+                Card original=snapshot.dictionary.exact(c.word);
+                if(original==null || !original.meaning.equals(c.meaning))source.add(c);
+            }
+        }
+        return Lookup.find(source,text);
+    }
+    private View result(Card c){
         LinearLayout item=s.panel(WHITE),line=u.row();
         u.pad(item,15,12);
         u.add(line,u.fitStart(c.word,12,19,INK,true),0,32,1);
@@ -103,10 +111,11 @@ final class LookupPages {
         u.add(item,line,MATCH,WRAP);
         TextView gloss=u.txt(c.meaning,14,SUB,false);
         gloss.setMaxLines(2);gloss.setEllipsize(TextUtils.TruncateAt.END);
-        u.add(item,gloss,MATCH,WRAP);u.click(item,click);
+        u.add(item,gloss,MATCH,WRAP);
         return item;
     }
-    private void preview(Card card,boolean fresh){
+    private void preview(Card card,boolean fresh){preview(card,fresh,null);}
+    private void preview(Card card,boolean fresh,View source){
         selected=card.id;
         LinearLayout view=u.col();
         String status=card.id<0?"自定义":a.inCollection(card)?(a.collection().copies(card.id)>0?"已收集":"未收集"):"其他词书";
@@ -116,6 +125,7 @@ final class LookupPages {
         u.add(box,face,MATCH,0,1);u.gap(box,10);
         u.add(box,u.button("加入单词本",MINT,INK,()->s.books.notebooks.offer(card)),MATCH,49);
         u.add(view,box,MATCH,0,1);
-        a.page(view,this::open,false);s.route="lookupDetail";face.present(fresh);
+        s.wordDetail("lookupDetail",view,this::open,source,face);
+        face.present(fresh);
     }
 }

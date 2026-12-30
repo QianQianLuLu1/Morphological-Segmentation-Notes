@@ -93,7 +93,7 @@ final class BookPages {
                 u.add(heading,u.fitStart(v.name,12,21,INK,true),0,35,1);
                 u.add(heading,u.icon(RIGHT,DARK[slot-1]),16,16);
                 u.add(tile,heading,MATCH,WRAP);u.gap(tile,11);
-                u.add(tile,u.track(v.learned.size(),v.words.size(),DARK[slot-1],WHITE),MATCH,6);u.gap(tile,6);
+                u.add(tile,u.track("shelf/"+v.id,v.learned.size(),v.words.size(),DARK[slot-1],WHITE),MATCH,6);u.gap(tile,6);
                 u.add(tile,u.fitStart(progress(v),9,14,DARK[slot-1],true),MATCH,25);
                 u.click(tile,()->open(v.id));
                 if(slot>k)u.gap(row,11);
@@ -176,7 +176,7 @@ final class BookPages {
         Volume v=book();
         LinearLayout body=u.col(),hero=s.panel(INK);
         u.add(hero,u.txt(progress(v)+" 词",21,WHITE,true),MATCH,WRAP);u.gap(hero,12);
-        u.add(hero,u.track(v.learned.size(),v.words.size(),MINT,0x44ffffff),MATCH,7);
+        u.add(hero,u.track("stats/"+v.id,v.learned.size(),v.words.size(),MINT,0x44ffffff),MATCH,7);
         u.gap(hero,10);
         u.add(hero,u.txt("已掌握 "+v.mastered+" 词  ·  学习 "+v.days+" 天",15,MINT,true),MATCH,WRAP);
         u.add(body,hero,MATCH,WRAP);u.gap(body,13);
@@ -208,47 +208,54 @@ final class BookPages {
         input.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
         LinearLayout row=u.row();u.add(row,input,0,WRAP,1);u.gap(row,6);u.add(row,u.tool(CLOSE,"清空搜索",()->input.setText("")),40,40);
         u.add(box,row,MATCH,WRAP);u.gap(box,9);
-        FrameLayout hits=new FrameLayout(a);
+        SearchResults hits=new SearchResults(u);
         TextView count=u.fitStart("",10,14,SUB,true);
+        count.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         Runnable filterWords=()->{
-            if(!input.isAttachedToWindow() || !"bookList".equals(s.route))return;
+            String text=query;
+            int type=filter;
             long now=System.currentTimeMillis();
-            List<Card> found=new ArrayList<>();
-            for(Card card:query.trim().isEmpty()?v.words:Lookup.find(v.words,query)){
-                Progress p=v.learned.get(card.id);
-                if(filter==0 || filter==1 && p==null || filter==2 && p!=null ||
-                        filter==3 && p!=null && p.due<=now || filter==4 && v.mistakes.contains(card.id))found.add(card);
-            }
-            count.setText(a.getString(R.string.book_matches,found.size()));hits.removeAllViews();
-            if(found.isEmpty())hits.addView(u.mid(filter==4?"没有匹配的错词":"没有匹配的单词",15,SUB,false));
-            else hits.addView(s.list(key(),found.size(),i->{
-                Card card=found.get(i);Progress p=v.learned.get(card.id);
-                LinearLayout item=s.panel(WHITE),header=u.row();u.pad(item,14,10);
-                u.add(header,u.fitStart(card.word,11,19,INK,true),0,33,1);u.gap(header,6);
-                String label=v.mistakes.contains(card.id)?"错词":p==null?"未学":p.due<=now?"到期":p.streak>=2?"掌握":"已学";
-                u.add(header,u.chip(label,AQUA,TEAL),WRAP,28);
-                u.add(item,header,MATCH,WRAP);
-                TextView gloss=u.txt(card.meaning,14,SUB,false);
-                gloss.setMaxLines(2);gloss.setEllipsize(TextUtils.TruncateAt.END);u.add(item,gloss,MATCH,WRAP);
-                u.click(item,()->{u.dismissKeyboard(input);detail(card.id,true);});return item;
-            }));
+            hits.load(()->matches(v,text,type,now),found->{
+                Motion.text(u,count,a.getString(R.string.book_matches,found.size()));
+                if(found.isEmpty())return u.placeholder(SEARCH,type==4?"没有匹配的错词":"没有匹配的单词");
+                return s.words(key(),found,card->{
+                    Progress p=v.learned.get(card.id);
+                    LinearLayout item=s.panel(WHITE),header=u.row();u.pad(item,14,10);
+                    u.add(header,u.fitStart(card.word,11,19,INK,true),0,33,1);u.gap(header,6);
+                    String label=v.mistakes.contains(card.id)?"错词":p==null?"未学":p.due<=now?"到期":p.streak>=2?"掌握":"已学";
+                    u.add(header,u.chip(label,AQUA,TEAL),WRAP,28);
+                    u.add(item,header,MATCH,WRAP);
+                    TextView gloss=u.txt(card.meaning,14,SUB,false);
+                    gloss.setMaxLines(2);gloss.setEllipsize(TextUtils.TruncateAt.END);u.add(item,gloss,MATCH,WRAP);
+                    item.setTag(key()+"/"+card.id);
+                    u.click(item,()->{
+                        if(!hits.current(item))return;
+                        u.dismissKeyboard(input);detail(card.id,true,item);
+                    });return item;
+                });
+            });
         };
         u.add(box,u.segment(FILTERS,filter,i->{filter=i;s.resetPosition(key());filterWords.run();}),MATCH,44);
         LinearLayout foot=u.row();u.add(foot,count,0,42,1);
         if(!v.mistakes.isEmpty())u.add(foot,u.button("错词练习",AQUA,TEAL,()->{u.dismissKeyboard(input);quiz.setup(true);}),104,39);
         u.add(box,foot,MATCH,WRAP);u.add(root,box,MATCH,WRAP);u.add(root,hits,MATCH,0,1);
-        input.addTextChangedListener(new TextWatcher(){
-            public void beforeTextChanged(CharSequence v,int i,int n,int next){}
-            public void onTextChanged(CharSequence v,int i,int n,int next){}
-            public void afterTextChanged(Editable value){
-                query=value.toString();s.resetPosition(key());
-                input.removeCallbacks(filterWords);input.postDelayed(filterWords,100);
-            }
-        });
+        hits.watch(input,text->{query=text;s.resetPosition(key());filterWords.run();});
         input.setOnEditorActionListener((view,action,event)->{u.dismissKeyboard(input);return true;});
-        a.page(root,()->{u.dismissKeyboard(input);dashboard();},false);s.route="bookList";input.post(filterWords);
+        filterWords.run();
+        a.page(root,()->{u.dismissKeyboard(input);dashboard();},false);s.route="bookList";
     }
-    void detail(int word,boolean fresh){
+    private static List<Card> matches(Volume v,String text,int type,long now){
+        if(type==0 && text.trim().isEmpty())return v.words;
+        List<Card> found=new ArrayList<>();
+        for(Card card:text.trim().isEmpty()?v.words:Lookup.find(v.words,text)){
+            Progress p=v.learned.get(card.id);
+            if(type==0 || type==1 && p==null || type==2 && p!=null ||
+                    type==3 && p!=null && p.due<=now || type==4 && v.mistakes.contains(card.id))found.add(card);
+        }
+        return found;
+    }
+    void detail(int word,boolean fresh){detail(word,fresh,null);}
+    private void detail(int word,boolean fresh,View source){
         selected=word;Card c=card(word);
         if(c==null){browse();return;}
         LinearLayout root=u.col(),box=u.col(),actions=u.row();
@@ -265,7 +272,8 @@ final class BookPages {
         }
         u.add(box,actions,MATCH,WRAP);
         u.add(root,box,MATCH,0,1);
-        a.page(root,this::browse,false);s.route="bookDetail";face.present(fresh);
+        s.wordDetail("bookDetail",root,this::browse,source,face);
+        face.present(fresh);
     }
 
     private int reviews(int word){
@@ -299,25 +307,32 @@ final class BookPages {
     }
     private void learn(Card c,boolean answer,boolean fresh){
         selected=c.id;revision=reviews(selected);revealed=answer;
-        LinearLayout root=u.col(),box=u.col(),actions=u.row();
-        u.add(root,a.bar(revision>0?"词书复习":"词书学习",true,u.chip((completed+1)+" / "+limit,AQUA,TEAL)),MATCH,52);
+        LinearLayout box=u.col();
+        Motion.Slot controls=new Motion.Slot(u);
         u.pad(box,u.compact()?12:17,7);
         WordSheet sheet=new WordSheet(u,c,2,answer,null,true);
         u.add(box,sheet,MATCH,0,1);u.gap(box,9);
         Runnable grades=()->{
-            actions.removeAllViews();
+            LinearLayout actions=u.row();
             String[] names={"忘记了","有点模糊","记住了"};
             int[] colors={BLUSH,SUN,MINT};
             for(int i=0;i<3;i++){
                 int grade=i;
                 if(i>0)u.gap(actions,7);
-                u.add(actions,u.button(names[i],colors[i],INK,()->grade(c,grade)),0,50,1);
+                u.add(actions,u.button(names[i],colors[i],INK,()->{
+                    if(u.onPage(sheet))grade(c,grade);
+                }),0,50,1);
             }
+            controls.show(actions,MATCH,0,7);
         };
         if(answer)grades.run();
-        else u.add(actions,u.button("查看答案",INK,WHITE,()->{revealed=true;sheet.showAnswer();grades.run();}),MATCH,50);
-        u.add(box,actions,MATCH,WRAP);u.add(root,box,MATCH,0,1);
-        a.page(root,this::dashboard,false);s.route="bookLearn";sheet.present(fresh);
+        else controls.show(u.button("查看答案",INK,WHITE,()->{
+            if(sheet.answered || !u.onPage(sheet))return;
+            revealed=true;sheet.showAnswer();grades.run();
+        }),MATCH,0,7);
+        u.add(box,controls,MATCH,50);
+        s.cardStep("bookLearn",revision>0?"词书复习":"词书学习",completed,limit,box,this::dashboard);
+        sheet.present(fresh);
     }
     private void grade(Card c,int grade){
         if(a.busy || c.id!=selected || !revealed)return;
@@ -329,7 +344,7 @@ final class BookPages {
         a.update(db->Books.grade(db,book,c.id,expected,grade,now),token->{
             completed++;if(grade==2)remembered++;
             advance();
-            if(!checked && a.state.learning.achieved)a.toast("今日目标已达成，打卡成功！");
+            if(!checked && a.state.learning.achieved)a.reward("今日目标已达成，打卡成功！");
         });
     }
     private void summary(){

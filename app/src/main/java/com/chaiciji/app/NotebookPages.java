@@ -206,7 +206,7 @@ final class NotebookPages {
         Books.Volume v=pages.book();Store app=a.app;
         app.pendingTerms=null;app.importBook=v.id;
         a.busy=true;
-        a.page(u.placeholder(ARCHIVE,"正在核对单词…"),()->{},false);s.route="bookPreview";
+        s.waiting("bookPreview","正在核对单词…");
         app.update(db->{
             Set<String> existing=new HashSet<>();
             for(Card c:v.words)existing.add(c.key.main);

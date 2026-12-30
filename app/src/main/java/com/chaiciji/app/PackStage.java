@@ -53,9 +53,9 @@ final class PackStage extends View {
     private final int[] origin=new int[2];
     private float startX,startY,startScale,startAngle;
     private long heldAt,releasedAt;
-    private float releasedLook,releasedPressure,tiltY,pull,speed,lastX;
+    private float releasedLook,releasedPressure,initialPressure,tiltY,pull,speed,lastX;
     private long sampledAt;
-    private boolean drag,swiped;
+    private boolean drag,swiped,releasedDrag;
     private long ripTime,showTime,nudge;
     private long turnTime;
     private int pointer=-1,tier=-1;
@@ -386,12 +386,16 @@ final class PackStage extends View {
         if(hold>0)model.postSkew(.017f*tiltY*hold,gaze*.003f);
         model.postRotate(angle);model.postTranslate(x,y);model.invert(inverse);
     }
+    private float pressure(long now){
+        if(reduced)return 0;
+        if(pointer<0)return releasedPressure*(1-curve((now-releasedAt)/(float)Motion.RELEASE));
+        return initialPressure+(1-initialPressure)*curve((now-heldAt)/85f);
+    }
     private void drawFoil(Canvas c,long now,float t) {
         if(art!=null) {
             float shake=(now-nudge)*.001f;
             float idle=reduced?0:unit((awakeUntil-now)/630f);
-            float release=1-curve((now-releasedAt)/180f);
-            float hold=reduced?0:pointer>=0?curve((now-heldAt)/85f):releasedPressure*release;
+            float hold=pressure(now);
             float gaze=(pointer>=0?look:releasedLook)*hold;
             if(ripTime==0){
                 float entrance=reduced?1:curve(t/.46f);
@@ -400,7 +404,7 @@ final class PackStage extends View {
                 float x=cx+wiggle+(1-entrance)*(startScale>0?startX-origin[0]-cx:getWidth()*.55f);
                 float y=cy+bob+(1-entrance)*(startScale>0?startY-origin[1]-cy:0);
                 angle=-4.5f+(startScale>0?startAngle+4.5f:12)*(1-entrance)+(float)Math.sin(t*1.32)*1.3f*idle+gaze*.52f;
-                float zoom=scale*(1+(drag?.014f:-.012f)*hold);
+                float zoom=scale*(1+((pointer<0?releasedDrag:drag)?.014f:-.012f)*hold);
                 if(startScale>0)zoom+=(1-entrance)*(startScale-scale);
                 position(x,y,zoom,hold,gaze);
             }
@@ -510,7 +514,7 @@ final class PackStage extends View {
             c.translate(a*(71+100*speed),-a*(325+pull*60)+92*a*a);
             c.rotate(a*(39+14*speed),150,SEAL);
         }
-        int alpha=Math.round(255*(1-a));
+        int alpha=Math.round(255*(1-MotionSpec.between(a,.08f,1)));
         c.save();c.clipPath(curl);
         fill(WHITE).setAlpha(alpha);
         c.drawBitmapMesh(strip,SEGMENTS,1,mesh,0,null,0,p);
@@ -547,7 +551,7 @@ final class PackStage extends View {
         if(front==W){
             getLocationInWindow(origin);
             ripTime=SystemClock.uptimeMillis();
-            releasedAt=ripTime;releasedLook=look;releasedPressure=1;
+            releasedAt=ripTime;releasedLook=look;releasedPressure=1;releasedDrag=drag;
             drag=false;pointer=-1;
             if(getParent()!=null)getParent().requestDisallowInterceptTouchEvent(false);
             for(int i=0;i<8;i++) {
@@ -575,6 +579,7 @@ final class PackStage extends View {
             // Freeze the input transform. The foil can flex under a stationary finger
             // without the tear advancing by itself.
             fingerSpace.set(inverse);
+            initialPressure=pressure(SystemClock.uptimeMillis());
             pointer=event.getPointerId(0);
             if(!reduced && touchLight)light.flash(event.getX(),event.getY());
             downX=point[0];downY=point[1];startFront=front;swiped=false;
@@ -598,8 +603,7 @@ final class PackStage extends View {
                 look=Math.max(-3,Math.min(3,(point[0]-150)*.02f));
                 tiltY=Math.max(-1,Math.min(1,(point[1]-204)/204));
                 pull=Math.max(-1,Math.min(1,(downY-point[1])/48));
-                float instantaneous=(point[0]-lastX)/Math.max(4,event.getEventTime()-sampledAt);
-                speed=.62f*speed+.38f*Math.max(-1,Math.min(1,instantaneous));
+                speed=MotionSpec.foilSpeed(speed,point[0]-lastX,event.getEventTime()-sampledAt);
                 lastX=point[0];sampledAt=event.getEventTime();
                 invalidate();
                 float dx=point[0]-downX;
@@ -613,7 +617,7 @@ final class PackStage extends View {
         if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL||action==MotionEvent.ACTION_POINTER_UP) {
             if(!reduced && ripTime==0) {
                 releasedAt=SystemClock.uptimeMillis();releasedLook=look;
-                releasedPressure=curve((releasedAt-heldAt)/85f);
+                releasedPressure=pressure(releasedAt);releasedDrag=drag;
             }
             pointer=-1;drag=false;look=0;
             wake(false);

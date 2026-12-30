@@ -73,17 +73,17 @@ final class BookPlanPage {
         picker=new DatePickerDialog(a,(view,y,m,d)->{exam=LocalDate.of(y,m+1,d).toEpochDay();refresh();},
                 day.getYear(),day.getMonthValue()-1,day.getDayOfMonth());
         picker.getDatePicker().setMinDate(LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli());
-        u.modal=picker;picker.show();
+        Motion.picker(u,picker);
     }
     private ExamPlan proposed(){
         try{return ExamPlan.revise(pages.book().plan,0,exam,Integer.parseInt(reserve.getText().toString()),LocalDate.now().toEpochDay());}
         catch(IllegalArgumentException e){return null;}
     }
     private void refresh(){
-        date.setText(a.getString(R.string.book_exam,LocalDate.ofEpochDay(exam).toString()));
+        Motion.text(u,date,a.getString(R.string.book_exam,LocalDate.ofEpochDay(exam).toString()));
         ExamPlan p=proposed();Books.Volume v=pages.book();
-        if(p==null)preview.setText("请选择未来的考试日期并填写复习天数");
-        else preview.setText(a.getString(R.string.book_forecast,v.remaining(),p.reserve,
+        if(p==null)Motion.text(u,preview,"请选择未来的考试日期并填写复习天数");
+        else Motion.text(u,preview,a.getString(R.string.book_forecast,v.remaining(),p.reserve,
                 p.days(v.date)==0?"已进入复习期":a.getString(R.string.book_new_goal,p.target(v.date,v.remaining(),v.fresh))));
     }
     private void apply(ExamPlan plan){

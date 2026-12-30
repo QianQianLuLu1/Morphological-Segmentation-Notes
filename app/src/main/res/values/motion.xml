@@ -1,0 +1,9 @@
+<resources>
+    <item name="motion_effect" type="id"/>
+    <item name="motion_layout" type="id"/>
+    <item name="motion_retired" type="id"/>
+    <item name="motion_anchor" type="id"/>
+    <item name="reading_card" type="id"/>
+    <integer name="surface_enter_ms">224</integer>
+    <integer name="surface_exit_ms">142</integer>
+</resources>

@@ -1,4 +1,15 @@
-拆词记 1.0.0  /  运行库与构建工具
+拆词记  /  运行库与构建工具
+
+1.7.0 交互动效使用的附加依赖
+
+AndroidX DynamicAnimation · Android Open Source Project · Apache License 2.0
+androidx.dynamicanimation:dynamicanimation:1.1.0
+https://developer.android.com/jetpack/androidx/releases/dynamicanimation
+JSpecify · Apache License 2.0
+org.jspecify:jspecify:1.0.0
+https://github.com/jspecify/jspecify
+
+下方保留 1.0.0 的依赖记录。当前工程的直接依赖见 app/build.gradle。
 
 AndroidX · Android Open Source Project
 https://android.googlesource.com/platform/frameworks/support/
@@ -11,7 +22,7 @@ https://github.com/JetBrains/java-annotations
 Gradle Wrapper 8.13 · Gradle Inc.
 https://github.com/gradle/gradle
 
-以下是本次 releaseRuntimeClasspath 的依赖坐标，其中部分仅用于编译或提供版本约束。
+以下是 1.0.0 releaseRuntimeClasspath 的依赖坐标，其中部分仅用于编译或提供版本约束。
 
 androidx.activity:activity:1.10.1
 androidx.annotation:annotation-experimental:1.4.0

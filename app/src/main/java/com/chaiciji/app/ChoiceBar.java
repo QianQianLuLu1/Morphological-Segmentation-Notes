@@ -1,6 +1,5 @@
 package com.chaiciji.app;
 
-import android.animation.ValueAnimator;
 import android.graphics.*;
 import android.view.View;
 import android.widget.LinearLayout;
@@ -20,14 +19,17 @@ final class ChoiceBar extends LinearLayout {
     private final Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect=new RectF();
     private int selection;
-    private float position,extension;
-    private ValueAnimator slide;
+    private float position,extension,begin,stretch;
+    private final int[] initial;
+    private final float[] lifts;
+    private final Motion.Spring slide=new Motion.Spring(this::move);
     private Glass.Source source;
 
     ChoiceBar(Ui ui,String[] names,int selected,IntConsumer pick,Glass.Source backdrop,boolean rail){
         super(ui.ctx);
         u=ui;nav=backdrop!=null;this.rail=rail;
         labels=new TextView[names.length];icons=new Icon[names.length];
+        initial=new int[names.length];lifts=new float[names.length];
         setOrientation(rail?VERTICAL:HORIZONTAL);
         setGravity(CENTER);
         setWillNotDraw(false);
@@ -70,35 +72,31 @@ final class ChoiceBar extends LinearLayout {
         u.glass.panel(this,32,WHITE,source);
     }
     void select(int index,boolean animate){
-        if(slide!=null)slide.cancel();
         boolean move=animate && isLaidOut() && !u.glass.reduced();
         selection=index;
-        float begin=position,stretch=extension;
-        int[] initial=new int[labels.length];
+        begin=position;stretch=extension;
         for(int i=0;i<labels.length;i++){
             initial[i]=labels[i].getCurrentTextColor();
+            if(nav)lifts[i]=-icons[i].getTranslationY()/u.dp(2);
             labels[i].setTypeface(i==index?BOLD:MEDIUM);
             getChildAt(i).setSelected(i==index);
         }
-        if(!move){settle();return;}
-        slide=ValueAnimator.ofFloat(0,1);
-        slide.setDuration(nav?Motion.TAB:Motion.SWAP);slide.setInterpolator(Motion.TRAVEL);
-        slide.addUpdateListener(v->{
-            float f=(float)v.getAnimatedValue();
-            position=begin+(index-begin)*f;
-            // Stretch along the direction of movement, not across the label.
-            extension=stretch*(1-f)+Math.min(1,Math.abs(index-begin))*4*f*(1-f);
-            for(int i=0;i<labels.length;i++){
-                tint(i,androidx.core.graphics.ColorUtils.blendARGB(initial[i],labelColor(i),f));
-                if(nav){
-                    float lift=i==index?extension:0;
-                    icons[i].setTranslationY(-u.dp(2)*lift);
-                    icons[i].setScaleX(1+.078f*lift);icons[i].setScaleY(1+.078f*lift);
-                }
+        if(!move || begin==index){settle();return;}
+        slide.to(u,begin,index,nav?1500:1900,1);
+    }
+    private void move(float value){
+        position=Math.max(0,Math.min(labels.length-1,value));
+        float f=MotionSpec.unit((position-begin)/(selection-begin));
+        extension=Math.min(1,stretch*(1-f)+MotionSpec.reach(position,begin,selection));
+        for(int i=0;i<labels.length;i++){
+            tint(i,androidx.core.graphics.ColorUtils.blendARGB(initial[i],labelColor(i),f));
+            if(nav){
+                float lift=i==selection?extension:lifts[i]*(1-f);
+                icons[i].setTranslationY(-u.dp(2)*lift);
+                icons[i].setScaleX(1+.075f*lift);icons[i].setScaleY(1+.075f*lift);
             }
-            invalidate();
-        });
-        slide.start();
+        }
+        invalidate();
     }
     private int labelColor(int i){
         return u.colors.foreground(i==selection?INK:0xff50675f);
@@ -108,7 +106,7 @@ final class ChoiceBar extends LinearLayout {
         if(nav && icons[i].color!=color){icons[i].color=color;icons[i].invalidate();}
     }
     void settle(){
-        if(slide!=null){slide.cancel();slide=null;}
+        slide.stop();
         position=selection;extension=0;
         for(int i=0;i<labels.length;i++){
             tint(i,labelColor(i));

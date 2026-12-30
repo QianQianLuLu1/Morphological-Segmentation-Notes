@@ -1,6 +1,7 @@
 package com.chaiciji.app;
 
 import android.graphics.*;
+import android.os.Bundle;
 import android.text.*;
 import android.text.style.*;
 import android.view.*;
@@ -25,7 +26,9 @@ final class WordSheet extends LinearLayout {
     private boolean soundShown,presented;
     private PronunciationPanel sounds;
     private LinearLayout foot,exampleBox;
-    private TextView translation;
+    private Runnable toggleTranslation;
+    private boolean translated;
+    private final boolean restored;
     private final RewardArt foil;
     private final int sourceBook;
     boolean answered,hint;
@@ -38,7 +41,7 @@ final class WordSheet extends LinearLayout {
     WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer,boolean externalAnswer,int volume){
         super(u.ctx);
         this.u=u;this.w=w;this.mode=mode;this.answered=answered||mode==0;this.onAnswer=onAnswer;
-        setOrientation(VERTICAL);
+        setOrientation(VERTICAL);setId(R.id.reading_card);
         MainActivity owner=u.ctx instanceof MainActivity?(MainActivity)u.ctx:null;
         // A report can show a card belonging to a different book from the
         // current tab. Keep its badges and related words in the source book.
@@ -88,7 +91,39 @@ final class WordSheet extends LinearLayout {
             foot=u.row();u.pad(foot,14,10);u.add(paper,foot,MATCH,71);
             u.add(foot,u.button("查看答案",INK,WHITE,this::showAnswer),MATCH,MATCH);
         }
+        Bundle saved=owner==null?null:owner.takeReading();
+        restored=saved!=null && saved.getInt("card")==w.id && saved.getInt("mode")==mode &&
+                saved.getInt("book")==sourceBook && saved.getBoolean("answered")==this.answered;
+        if(restored && !this.answered && mode==2)hint=saved.getBoolean("hint");
         render();
+        if(restored){
+            if(saved.getBoolean("translated") && toggleTranslation!=null)toggleTranslation.run();
+            int section=saved.getInt("section",-1);
+            if(section>=0 && section<body.getChildCount()){
+                View anchor=body.getChildAt(section);
+                androidx.core.view.OneShotPreDrawListener.add(this,()->{
+                    int y=anchor.getTop()+Math.round(saved.getFloat("offset")*anchor.getHeight());
+                    scroller.scrollTo(0,y);
+                });
+            }
+        }
+    }
+    // Preserve the section being read even if larger type or landscape rewraps the text.
+    // The caller still determines the actual word, mode and whether the answer is visible.
+    Bundle saveReading(){
+        Bundle saved=new Bundle();
+        saved.putInt("card",w.id);saved.putInt("mode",mode);saved.putInt("book",sourceBook);
+        saved.putBoolean("answered",answered);saved.putBoolean("hint",hint);
+        saved.putBoolean("translated",translated);
+        int y=scroller.getScrollY();
+        for(int i=0;y>0 && i<body.getChildCount();i++){
+            View section=body.getChildAt(i);
+            if(y<section.getTop() || y>=section.getBottom())continue;
+            saved.putInt("section",i);
+            saved.putFloat("offset",(y-section.getTop())/(float)section.getHeight());
+            break;
+        }
+        return saved;
     }
     private void cardHeader(LinearLayout head,int finish,String label){
         TextView rarity=u.chip(TIERS[w.tier],SOFT[w.tier],DARK[w.tier]);
@@ -123,7 +158,7 @@ final class WordSheet extends LinearLayout {
         if(presented)return;
         presented=true;
         if(foil!=null)invalidate();
-        if(sounds!=null)sounds.ready(fresh);
+        if(sounds!=null)sounds.ready(fresh && !restored);
     }
     boolean showHint(){
         if(mode!=2 || answered || hint)return false;
@@ -241,7 +276,7 @@ final class WordSheet extends LinearLayout {
                 if(isAttachedToWindow())Motion.enter(u,attribution,0,5,Motion.SWAP,68);
         }
     }
-    void showTranslation(){if(translation!=null && answered)translation.performClick();}
+    void showTranslation(){if(!restored && !translated && toggleTranslation!=null)toggleTranslation.run();}
     static void exampleAnswer(Ui u,LinearLayout box,Card card){
         if(card.example.isEmpty())return;
         u.gap(box,12);u.add(box,u.txt(card.example,17,INK,true),MATCH,WRAP);
@@ -263,14 +298,23 @@ final class WordSheet extends LinearLayout {
         u.gap(exampleBox,6);
         TextView zh=u.txt(w.bilingual.translation,15,INK,false);
         zh.setLineSpacing(u.dp(3),1.05f);
-        TextView toggle=translation=u.fit("查看译文",10,14,TEAL,true);
+        TextView toggle=u.fit("查看译文",10,14,TEAL,true);
         toggle.setBackground(u.shape(AQUA,12));
-        u.click(toggle,()->{
-            boolean open=zh.getParent()!=null;
-            if(open)exampleBox.removeView(zh);
-            else u.add(exampleBox,zh,MATCH,WRAP);
-            toggle.setText(open?"查看译文":"收起译文");
-        });
+        toggle.setStateDescription("已收起");
+        toggleTranslation=()->{
+            boolean open=translated;
+            translated=!open;
+            Reflow.change(u,example,open,()->{
+                if(open)exampleBox.removeView(zh);
+                else u.add(exampleBox,zh,MATCH,WRAP);
+            });
+            Motion.text(u,toggle,open?"查看译文":"收起译文");
+            toggle.setStateDescription(open?"已收起":"已展开");
+            if(!open && isLaidOut())androidx.core.view.OneShotPreDrawListener.add(zh,()->{
+                if(zh.isShown())zh.requestRectangleOnScreen(new Rect(0,0,zh.getWidth(),zh.getHeight()+u.dp(8)),u.glass.reduced());
+            });
+        };
+        u.click(toggle,toggleTranslation);
         u.add(tools,toggle,0,48,1);
         for(boolean us:new boolean[]{false,true}){
             u.gap(tools,4);
@@ -282,9 +326,10 @@ final class WordSheet extends LinearLayout {
                 if(!isShown() || !isAttachedToWindow() || u.ctx instanceof MainActivity && ((MainActivity)u.ctx).busy)return;
                 if(play.isSelected()){u.speech.stop();return;}
                 u.speech.play(w,w.bilingual.audio,us,PronunciationPanel.speed(u),status->{
+                    if(!u.onPage(play))return;
                     boolean loading=status==SpeechPlayer.Status.PREPARING,playing=status==SpeechPlayer.Status.PLAYING;
                     play.setSelected(playing||loading);
-                    play.setText(loading?"准备中":playing?"停止朗读":label);
+                    Motion.text(u,play,loading?"准备中":playing?"停止朗读":label);
                     play.setContentDescription((playing || loading?"停止":"播放")+"例句，"+(us?"美音":"英音")+"，"+w.word);
                     play.setBackground(u.shape(playing||loading?AQUA:WHITE,12));
                     if(status==SpeechPlayer.Status.FAILED && u.ctx instanceof MainActivity)
@@ -330,6 +375,7 @@ final class WordSheet extends LinearLayout {
                 u.add(tile,type,MATCH,17);u.add(tile,part,MATCH,28);
                 u.add(tile,gloss,MATCH,22);u.add(parts,tile,0,WRAP,1);
             }
+            if(isAttachedToWindow())Motion.enter(u,tile,vertical?0:4,vertical?5:2,Motion.QUICK,32+MotionSpec.stagger(i));
         }
         u.add(memory,parts,MATCH,WRAP);u.gap(memory,8);
         TextView hint=u.txt(m.hint,14,INK,false);hint.setLineSpacing(u.dp(3),1.07f);

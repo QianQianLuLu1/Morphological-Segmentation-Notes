@@ -10,7 +10,7 @@
 | --- | --- |
 | Java 与 Android SDK | JDK 17、Platform 35、Build Tools 35.0.1。compileSdk 和 targetSdk 均为 35。设备调试另用 Platform Tools 中的 `adb` |
 | 构建工具 | [Android Gradle Plugin 8.7.3](../build.gradle)、[Gradle Wrapper 8.13](../gradle/wrapper/gradle-wrapper.properties) |
-| 运行依赖 | AndroidX Activity 1.10.1、RecyclerView 1.4.0、Concurrent Futures 1.2.0、ONNX Runtime Android 1.28.0 |
+| 运行依赖 | AndroidX Activity 1.10.1、RecyclerView 1.4.0、DynamicAnimation 1.1.0、Concurrent Futures 1.2.0、ONNX Runtime Android 1.28.0 |
 | 测试依赖 | JUnit 4.13.2、AndroidX Test Runner 1.6.2、Test Ext JUnit 1.2.1 |
 
 让 `JAVA_HOME` 和 `ANDROID_HOME` 分别指向本机 JDK 与 Android SDK。使用 Android Studio 时也可在项目设置中指定 Gradle JDK 和 SDK 路径。
@@ -21,6 +21,8 @@
 ```
 
 输出文件为 `app/build/outputs/apk/debug/app-debug.apk`，使用开发机的调试证书签名。首次构建可能从 Gradle、Google Maven 和 Maven Central 下载依赖。Wrapper 分发包和相应任务的依赖已缓存时，可加 `--offline`。源码已包含词库、[模型与声线](SPEECH.md)，构建 APK 无需 Python 或重新制库。
+
+[交互动效](MOTION.md)使用 AndroidX 的 Java 弹簧接口。首次构建需在本机缓存 `androidx.dynamicanimation:dynamicanimation:1.1.0` 和它引用的 `org.jspecify:jspecify:1.0.0`。应用运行时继续离线使用。
 
 按变更[选择检查范围](TESTS.md#选择检查范围)。需要运行 JVM 测试或 Android Lint 时，可分别追加 `:app:testDebugUnitTest` 或 `:app:lintDebug`。
 

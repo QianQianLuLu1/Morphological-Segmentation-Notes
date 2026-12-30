@@ -30,7 +30,7 @@ final class ReadAlong {
         permission=a.registerForActivityResult(new ActivityResultContracts.RequestPermission(),granted->{
             Session owner=pending;pending=null;
             if(owner==null || owner!=session)return;
-            owner.status.setText(granted?"已允许麦克风。点「开始录音」后跟读。":"未允许麦克风，仍可听示范。可在系统设置中开启录音权限。");
+            Motion.text(u,owner.status,granted?"已允许麦克风。点「开始录音」后跟读。":"未允许麦克风，仍可听示范。可在系统设置中开启录音权限。");
             owner.controls();
         });
     }
@@ -57,6 +57,7 @@ final class ReadAlong {
         final int seconds;
         boolean us,heard,playing,replaying,registered;
         TextView status,demo,record,replay;
+        ProgressTrack elapsed;
         Dialog dialog;
         Capture capture;
         short[] recording;
@@ -76,12 +77,13 @@ final class ReadAlong {
             u.add(body,u.segment(new String[]{"英式","美式"},us?1:0,i->{
                 if(capture!=null)discard();
                 u.speech.stop();us=i==1;heard=false;controls();
-                status.setText("点「播放示范」听选定读音");
+                Motion.text(u,status,"点「播放示范」听选定读音");
             }),MATCH,46);u.gap(body,10);
             demo=u.button("播放示范",AQUA,TEAL,()->play(false));u.add(body,demo,MATCH,49);
             status=u.txt("先听示范，再跟读录音。",15,TEAL,true);
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
             u.pad(status,1,12);u.add(body,status,MATCH,WRAP);
+            elapsed=u.add(body,u.track(0,seconds,TEAL,LINE),MATCH,4);u.gap(body,10);
             LinearLayout row=u.row();
             record=u.button("开始录音",MINT,INK,this::toggle);
             replay=u.button("回放录音",AQUA,TEAL,()->play(true));
@@ -94,16 +96,16 @@ final class ReadAlong {
             dialog=new Popups(u,example?"例句跟读":"单词跟读").content(body,()->{if(session==this)close();});
         }
         private void enable(TextView button,boolean active){
-            button.setEnabled(active);button.setAlpha(active?1f:.54f);
+            Motion.enabled(u,button,active,.54f);
         }
         void controls(){
             boolean mic=capture!=null;
             enable(record,heard && !playing && !replaying && pending==null);
             enable(replay,recording!=null && !mic && !playing);
             enable(demo,!mic && !replaying);
-            record.setText(mic?"停止录音":recording==null?"开始录音":"重新录音");
-            replay.setText(replaying?"停止回放":"回放录音");
-            demo.setText(playing?"停止示范":"播放示范");
+            Motion.text(u,record,mic?"停止录音":recording==null?"开始录音":"重新录音");
+            Motion.text(u,replay,replaying?"停止回放":"回放录音");
+            Motion.text(u,demo,playing?"停止示范":"播放示范");
         }
         void play(boolean own){
             if(session!=this || capture!=null || u.speech.session()<0)return;
@@ -117,7 +119,7 @@ final class ReadAlong {
             boolean running=st==Status.PREPARING || st==Status.PLAYING;
             playing=!own && running;replaying=own && running;
             if(!own && st==Status.PLAYING)heard=true;
-            status.setText(st==Status.FAILED?"播放失败，请重试":st==Status.PREPARING?"正在准备声音…":
+            Motion.text(u,status,st==Status.FAILED?"播放失败，请重试":st==Status.PREPARING?"正在准备声音…":
                     st==Status.PLAYING?(own?"正在回放你的录音":"正在播放示范"):
                     recording!=null?"可交替播放示范和自己的录音。":heard?"准备好后，点「开始录音」。":"请先听示范。");
             controls();
@@ -125,12 +127,12 @@ final class ReadAlong {
         void toggle(){
             if(session!=this || !heard || playing || replaying || pending!=null || u.speech.session()<0)return;
             if(capture!=null){
-                capture.stop=true;enable(record,false);status.setText("正在结束录音…");return;
+                capture.stop=true;enable(record,false);Motion.text(u,status,"正在结束录音…");return;
             }
             if(a.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
                 pending=this;controls();
                 try{permission.launch(Manifest.permission.RECORD_AUDIO);}
-                catch(RuntimeException e){pending=null;status.setText("无法请求麦克风权限，仍可听示范。");controls();}
+                catch(RuntimeException e){pending=null;Motion.text(u,status,"无法请求麦克风权限，仍可听示范。");controls();}
                 return;
             }
             discard();
@@ -143,10 +145,10 @@ final class ReadAlong {
                     .setOnAudioFocusChangeListener(change->{if(change<0 && session==this && capture!=null)close();},main).build();
                 if(audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new IllegalStateException();
                 capture=new Capture(this);
-                status.setText("正在打开麦克风…");controls();
+                Motion.text(u,status,"正在打开麦克风…");controls();
                 new Thread(capture,"Chaiciji microphone").start();
             }catch(RuntimeException e){
-                discard();status.setText("麦克风暂不可用，仍可听示范。");controls();
+                discard();Motion.text(u,status,"麦克风暂不可用，仍可听示范。");controls();
             }
         }
         void releaseFocus(){
@@ -159,13 +161,15 @@ final class ReadAlong {
                 return;
             }
             releaseFocus();capture=null;recording=pcm;controls();
-            if(pcm==null){status.setText("录音未完成，请检查麦克风权限或稍后重试。");return;}
+            elapsed.update(pcm==null?0:pcm.length,seconds*RATE);
+            if(pcm==null){Motion.text(u,status,"录音未完成，请检查麦克风权限或稍后重试。");return;}
             boolean silent=true;
             for(short sample:pcm)if(Math.abs((int)sample)>32){silent=false;break;}
-            status.setText(silent?"录音声音很小，请检查麦克风后重录。":"录音完成，可回放对比或重新录音。");
+            Motion.text(u,status,silent?"录音声音很小，请检查麦克风后重录。":"录音完成，可回放对比或重新录音。");
         }
         void discard(){
             u.speech.stop();
+            if(elapsed!=null)elapsed.update(0,seconds);
             if(capture!=null){capture.cancel=true;capture.stop=true;capture=null;}
             releaseFocus();
             if(recording!=null){Arrays.fill(recording,(short)0);recording=null;}
@@ -198,7 +202,10 @@ final class ReadAlong {
                             if(elapsed!=previous){
                                 previous=elapsed;
                                 main.post(()->{
-                                    if(owner.capture==this && !stop)owner.status.setText(a.getString(R.string.record_time,elapsed,owner.seconds));
+                                    if(owner.capture==this && !stop){
+                                        owner.status.setText(a.getString(R.string.record_time,elapsed,owner.seconds));
+                                        owner.elapsed.recording(start,owner.seconds,elapsed);
+                                    }
                                 });
                             }
                             int count=source.read(samples,used,Math.min(2048,samples.length-used),AudioRecord.READ_NON_BLOCKING);

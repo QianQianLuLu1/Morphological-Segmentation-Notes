@@ -25,6 +25,7 @@ final class Screens {
     final Ui u;
     private TextView dueCount,studyCount,reviewText,upcoming;
     private float lastCollection;
+    final BitSet shownMedals=new BitSet();
     private RecyclerView album;
     private int albumAnchor,albumOffset;
     private RecyclerView list;
@@ -50,7 +51,9 @@ final class Screens {
     private int detailsId;
     private String detailsOrigin;
     private android.os.Bundle detailLocation;
+    private SessionPage session;
     void pageChanged(){
+        session=null;
         dashboard.leaving();
         saveReading();
         reading=null;
@@ -82,8 +85,8 @@ final class Screens {
         if(lastPack!=null)out.putIntArray("lastPack",lastPack.ids);
         if(detailsId!=0){
             out.putInt("details",detailsId);out.putString("detailsFrom",detailsOrigin);
-            out.putBundle("detailLocation",detailLocation);
         }
+        if(detailLocation!=null)out.putBundle("detailLocation",detailLocation);
         saveAlbumPosition();
         out.putInt("albumAnchor",albumAnchor);
         out.putInt("albumOffset",albumOffset);
@@ -100,7 +103,11 @@ final class Screens {
         // A restored Activity is not a request to open new packs for a different day.
         if(bundle.containsKey("sessionDay") && bundle.getLong("sessionDay")!=a.state.learning.date)return false;
         if(weak.restore(bundle,route))return true;
-        if(games.restore(bundle,route) || books.restore(bundle,route) || topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route))return true;
+        if(games.restore(bundle,route) || books.restore(bundle,route) || topics.restore(bundle,route) || lookup.restore(bundle,route) || practice.restore(bundle,route) || reports.restore(bundle,route) || backup.restore(bundle,route)){
+            if("lookupDetail".equals(this.route) || "bookDetail".equals(this.route))
+                detailLocation=bundle.getBundle("detailLocation");
+            return true;
+        }
         switch(route){
             case "reminder":reminder.open(bundle.getBundle("reminderPicker"));break;
             case "medals":RewardPages.open(this);break;
@@ -180,13 +187,23 @@ final class Screens {
         return block;
     }
     void label(LinearLayout body,String title){u.add(body,u.txt(title,18,INK,true),MATCH,46);}
+    void waiting(String key,String label){
+        LinearLayout page=u.placeholder(ARCHIVE,label);
+        page.setTag("wait");
+        a.page(page,()->{},false);route=key;
+    }
     void subpage(String key,String title,LinearLayout body,View tool,Runnable back){
         LinearLayout view=u.col();
+        if(key.equals(route))view.setTag("replace");
+        boolean completing=session!=null || "today".equals(route);
         u.add(view,a.bar(title,true,tool),MATCH,65);
         body.setPadding(u.dp(19),u.dp(5),u.dp(19),u.dp(26));
         ScrollView scroll=u.scroll(body);
         u.add(view,scroll,MATCH,0,1);
         a.page(view,back,false);route=key;
+        if(completing && (key.endsWith("Result") || key.endsWith("Summary") || key.equals("weakEnd"))){
+            Motion.enter(u,body.getChildAt(0),0,10,Motion.PAGE,48);
+        }
         resumeReading(scroll,key+"Scroll");
     }
     void notice(String title,String msg){
@@ -306,9 +323,8 @@ final class Screens {
         int[] count=a.state.counts(a.mode,now);
         dashboard.refresh(null,now);
         setCount(dueCount,count[1]);setCount(studyCount,count[0]);
-        reviewText.setText(count[1]>0?"开始复习":"暂无到期单词");
-        reviewText.setEnabled(count[1]>0);
-        reviewText.setAlpha(count[1]>0?1:.65f);
+        Motion.text(u,reviewText,count[1]>0?"开始复习":"暂无到期单词");
+        Motion.enabled(u,reviewText,count[1]>0,.65f);
         long soon=Long.MAX_VALUE;
         for(Progress p:a.state.modes.get(a.mode).values())if(p.reviews>0&&p.due>now)soon=Math.min(soon,p.due);
         Motion.text(u,upcoming,soon<Long.MAX_VALUE?"下次到期  "+dueDate.format(new Date(soon)):count[1]>0?"趁现在，回想一下这些词吧":"学习并自评后，会在这里安排复习");
@@ -329,6 +345,40 @@ final class Screens {
     void startToday(){
         if(a.busy)return;
         a.update(null,token->new ReviewSession(false,true).advance(false,null));
+    }
+
+    /** Keep the real Back button, title, progress and focus while replacing just one exercise. */
+    private final class SessionPage {
+        final TextView title=u.fitStart("",13,21,INK,true);
+        final TextView counter=u.chip("",AQUA,TEAL);
+        final Motion.Slot stage=new Motion.Slot(u);
+        final ProgressTrack progress;
+        SessionPage(int total,int completed,Runnable back){
+            LinearLayout page=u.col();
+            u.add(page,a.bar(title,true,total>0?counter:null),MATCH,u.compact()?52:56);
+            if(completed>=0){
+                LinearLayout track=u.col();u.pad(track,19,3);
+                progress=u.add(track,u.track(completed,total,TEAL,LINE),MATCH,6);
+                u.add(page,track,MATCH,12);
+            }else progress=null;
+            u.add(page,stage,MATCH,0,1);
+            a.page(page,back,false);
+        }
+    }
+    void cardStep(String name,String title,int index,int total,View body,Runnable back){
+        step(name,title,index,total,-1,false,body,back);
+    }
+    void quizStep(String name,String title,int index,int total,boolean result,View body,Runnable back){
+        step(name,title,index,total,index+(result?1:0),result,body,back);
+    }
+    private void step(String name,String title,int index,int total,int completed,boolean result,View body,Runnable back){
+        if(session==null)session=new SessionPage(total,completed,back);
+        else{a.readAlong.close();u.speech.stop();}
+        route=name;
+        Motion.text(u,session.title,title);
+        if(total>0)Motion.text(u,session.counter,(index+1)+" / "+total);
+        if(session.progress!=null)session.progress.update(completed,total);
+        session.stage.show(body,MATCH,result?0:20,result?9:0);
     }
 
     /** The header, reading area and controls keep their bounds throughout a session. */
@@ -361,7 +411,7 @@ final class Screens {
                     return;
                 }
                 mode=task.mode;current=task.word;pending=task.fresh();
-                phase.setText(a.getString(R.string.today_phase,MODES[mode],pending?"新词":"复习"));
+                Motion.text(u,phase,a.getString(R.string.today_phase,MODES[mode],pending?"新词":"复习"));
             }else current=a.state.next(mode,pending,now);
             if(current==null) {
                 if(saved!=null){study();return;}
@@ -430,7 +480,7 @@ final class Screens {
                         Progress result=a.state.modes.get(submittedMode).get(current.id);
                         advance(true,null);
                         boolean done=!achieved && a.state.learning.achieved;
-                        if(done)a.toast("今日目标已达成，打卡成功！");
+                        if(done)a.reward("今日目标已达成，打卡成功！");
                         if(result!=null && result.reviews==current.reviews+1 && u.haptics.current(session)){
                             u.pageFeedback(done || currentSheet==null?Cue.SUCCESS:Cue.CONFIRM);
                         }
@@ -446,8 +496,8 @@ final class Screens {
     private static class Holder extends RecyclerView.ViewHolder {
         Holder(View v){super(v);}
     }
-    private void saveListPosition(){
-        if(list!=null && list.isAttachedToWindow())
+    void saveListPosition(){
+        if(list!=null && list.isAttachedToWindow() && !(list.getParent() instanceof SearchResults results && results.waiting()))
             listPositions.putParcelable((String)list.getTag(),list.getLayoutManager().onSaveInstanceState());
     }
     private void saveReading(){
@@ -461,6 +511,18 @@ final class Screens {
         if(y>0)OneShotPreDrawListener.add(view,()->view.scrollTo(0,y));
     }
     void resetPosition(String key){listPositions.remove(key);}
+    RecyclerView words(String key,List<Card> words,java.util.function.Function<Card,View> row){
+        if(detailLocation!=null && detailLocation.containsKey("word")){
+            int id=detailLocation.getInt("word");
+            int position=-1;
+            for(int i=0;i<words.size();i++)if(words.get(i).id==id){position=i;break;}
+            if(position!=detailLocation.getInt("position",-1)){
+                detailLocation.putBoolean("moved",true);
+                detailLocation.putInt("position",position);
+            }
+        }
+        return list(key,words.size(),i->row.apply(words.get(i)));
+    }
     RecyclerView list(String key,int count,java.util.function.IntFunction<View> factory) {
         RecyclerView view=new RecyclerView(a);
         list=view;view.setTag(key);
@@ -478,7 +540,7 @@ final class Screens {
                 host.removeAllViews();host.addView(factory.apply(p),new FrameLayout.LayoutParams(MATCH,WRAP));
                 if(deal && !presented.get(p)){
                     presented.set(p);
-                    Motion.enter(u,host.getChildAt(0),0,14,254,p*38);
+                    Motion.enter(u,host.getChildAt(0),0,13,242,MotionSpec.stagger(p));
                 }
             }
             @Override public int getItemCount(){return count;}
@@ -560,6 +622,7 @@ final class Screens {
         final TileAdapter cards=new TileAdapter();
         final Map<Integer,Integer> rank=new HashMap<>();
         final Album volume=a.collection();
+        final List<Card> ordered=new ArrayList<>();
         final RecyclerView grid=new RecyclerView(a){
             @Override protected void onMeasure(int widthSpec,int heightSpec){
                 int usable=MeasureSpec.getSize(widthSpec)-getPaddingLeft()-getPaddingRight();
@@ -583,6 +646,7 @@ final class Screens {
             for(int j=0;j<tiers.length;j++){
                 int t=j;
                 LinearLayout box=tiers[j]=u.col();box.setGravity(CENTER);
+                box.setBackground(u.shape(SOFT[j],14));
                 u.add(box,u.mid(TIERS[j],13,DARK[j],true),MATCH,22);
                 u.add(box,u.fit(volume.tiers[j]+" / "+volume.totals[j],7,12,DARK[j],true),MATCH,21);
                 if(j!=0)u.gap(meters,7);
@@ -651,29 +715,25 @@ final class Screens {
         }
         void renderResults(){
             Motion.text(u,tierLabel,tierNames[rarity]);Motion.text(u,statusLabel,kinds[status]);
-            Motion.text(u,freq,frequency==0?"高频筛选":frequency==1?"四级高频":"六级高频");
-            freq.setSelected(frequency!=0);freq.setTextColor(u.colors.foreground(frequency==0?TEAL:WHITE));
-            freq.setBackground(u.shape(frequency==0?AQUA:TEAL,14));
-            parts.setSelected(hasParts);parts.setTextColor(u.colors.foreground(hasParts?WHITE:TEAL));
-            parts.setBackground(u.shape(hasParts?TEAL:AQUA,14));
+            Motion.filter(u,freq,frequency!=0,frequency==0?"高频筛选":frequency==1?"四级高频":"六级高频");
+            Motion.filter(u,parts,hasParts,null);
             for(int j=0;j<tiers.length;j++){
-                boolean active=rarity==j+1;
-                tiers[j].setSelected(active);
-                tiers[j].setBackground(u.shape(SOFT[j],14,DARK[j],active?1.6f:0));
+                Motion.outline(u,tiers[j],rarity==j+1,DARK[j]);
             }
             // Index the full owned-first order so a removed anchor still has a position.
             ArrayList<Card> shown=new ArrayList<>();
-            int ordinal=0;
-            for(int owned=1;owned>=0;owned--){
+            // Ownership is fixed for the lifetime of this album page.
+            if(ordered.isEmpty())for(int owned=1;owned>=0;owned--){
                 for(Card w:volume.cards) {
-                    int copies=a.collection().copies(w.id);
-                    if((copies>0?1:0)!=owned)continue;
-                    rank.put(w.id,ordinal++);
-                    if(hasParts && w.morphology==null)continue;
-                    if(frequency!=0 && w.frequency.score(frequency)==0)continue;
-                    if(status>=3 && a.collection().rewards.tier(w.id)<status-2)continue;
-                    if(matches(w,course,rarity,status>=3?1:status,copies))shown.add(w);
+                    if((volume.copies(w.id)>0?1:0)!=owned)continue;
+                    rank.put(w.id,ordered.size());ordered.add(w);
                 }
+            }
+            for(Card w:ordered){
+                if(hasParts && w.morphology==null)continue;
+                if(frequency!=0 && w.frequency.score(frequency)==0)continue;
+                if(status>=3 && volume.rewards.tier(w.id)<status-2)continue;
+                if(matches(w,course,rarity,status>=3?1:status,volume.copies(w.id)))shown.add(w);
             }
             Motion.text(u,total,a.getString(R.string.card_count,shown.size()));
             boolean placeholder=shown.isEmpty() && empty.getVisibility()!=View.VISIBLE;
@@ -756,9 +816,12 @@ final class Screens {
                             tile.setTranslationX(dx*k);tile.setTranslationY(dy*k);
                             tile.setAlpha(.62f+.38f*k);
                         }
-                        tile.animate().translationX(0).translationY(0).alpha(1)
-                                .setStartDelay(before==null?Math.min(42,14*(i/columns)):0)
-                                .setDuration(Motion.SWAP).setInterpolator(Motion.TRAVEL).start();
+                        float x=tile.getTranslationX(),y=tile.getTranslationY(),alpha=tile.getAlpha();
+                        int delay=before==null?MotionSpec.stagger(i/columns):0;
+                        Motion.tween(u,tile,Motion.SWAP,delay,Motion.TRAVEL,f->{
+                            tile.setTranslationX(x*(1-f));tile.setTranslationY(y*(1-f));
+                            tile.setAlpha(alpha+(1-alpha)*f);
+                        });
                     }
                 });
             }
@@ -821,6 +884,7 @@ final class Screens {
         android.os.Bundle location=new android.os.Bundle();
         android.content.res.Configuration config=a.getResources().getConfiguration();
         location.putInt("width",config.screenWidthDp);location.putInt("height",config.screenHeightDp);
+        location.putFloat("font",config.fontScale);
         if(list!=null){
             View row=list.findContainingItemView(source);
             if(row!=null){
@@ -834,8 +898,16 @@ final class Screens {
     }
     private boolean detailLayoutChanged(){
         android.content.res.Configuration config=a.getResources().getConfiguration();
-        return detailLocation!=null && (config.screenWidthDp!=detailLocation.getInt("width") ||
+        return detailLocation!=null && (detailLocation.getBoolean("moved") ||
+                config.fontScale!=detailLocation.getFloat("font",config.fontScale) ||
+                config.screenWidthDp!=detailLocation.getInt("width") ||
                 config.screenHeightDp!=detailLocation.getInt("height"));
+    }
+    void wordDetail(String name,View page,Runnable back,View source,WordSheet sheet){
+        android.os.Bundle location=locateDetail(source);
+        if(location!=null)location.putInt("word",sheet.w.id);
+        a.page(page,back,false,source,sheet);
+        route=name;detailLocation=location;
     }
     private void detail(Card w,Runnable back,String origin,Pack pack){
         detail(w,back,origin,pack,null);
@@ -902,11 +974,11 @@ final class Screens {
         boolean queued=a.collection().queued.containsKey(word.id);
         TextView button=u.button(queued?"取消复习":"加入复习",AQUA,TEAL,()->{});
         button.setOnClickListener(v->{
-            if(a.busy || !v.isAttachedToWindow() || volume!=a.scope())return;
+            if(a.busy || !u.onPage(v) || volume!=a.scope())return;
             boolean on=!a.collection().queued.containsKey(word.id);
             int mode=a.mode;
             a.update(db->Priority.set(db,volume,word.id,mode,on,System.currentTimeMillis()),session->{
-                if(changed!=null)changed.run();else button.setText(on?"取消复习":"加入复习");
+                if(changed!=null)changed.run();else Motion.text(u,button,on?"取消复习":"加入复习");
                 boolean learned=learned(word.id);
                 a.toast(!on?"已取消优先安排":learned?"已提前到本书的到期复习":"已加入本书的优先新词，完成自评后计入进度");
                 if(u.haptics.current(session))u.haptics.fire(Cue.CONFIRM);
@@ -922,9 +994,11 @@ final class Screens {
         List<String> titles=new ArrayList<>(Arrays.asList("上次学习的词书","抽卡首页","四六级"));
         for(Books.Volume b:a.state.books.all.values()){ids.add(b.id);titles.add(b.name);}
         int current=Math.max(0,ids.indexOf(a.prefs.getInt("startup",-1)));
-        entry(links,CARD,"启动首页",titles.get(current),()->a.pick("启动首页",titles.toArray(new String[0]),current,i->{
+        TextView[] value=new TextView[1];
+        value[0]=entry(links,CARD,"启动首页",titles.get(current),()->a.pick("启动首页",titles.toArray(new String[0]),
+                Math.max(0,ids.indexOf(a.prefs.getInt("startup",-1))),i->{
             a.prefs.edit().putInt("startup",ids.get(i)).apply();
-            profile();a.toast("下次启动进入"+titles.get(i));
+            Motion.text(u,value[0],titles.get(i));a.toast("下次启动进入"+titles.get(i));
         }));
     }
     void profile(){

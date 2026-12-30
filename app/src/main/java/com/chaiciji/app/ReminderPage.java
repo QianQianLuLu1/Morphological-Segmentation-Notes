@@ -65,9 +65,8 @@ final class ReminderPage {
             Reminders.set(a,Reminders.enabled(a),60*h+m);
             refresh();
         },minutes/60,minutes%60,true);
-        u.modal=picker;
         if(state!=null)picker.onRestoreInstanceState(state);
-        picker.show();
+        Motion.picker(u,picker);
     }
     private void enable(){
         Reminders.channel(a);
@@ -92,13 +91,13 @@ final class ReminderPage {
         refreshing=true;
         toggle.setChecked(on);
         refreshing=false;
-        time.setText(Reminders.displayTime(a));
+        Motion.text(u,time,Reminders.displayTime(a));
         boolean blocked=!allowed && a.getSystemService(android.app.NotificationManager.class)
                 .getNotificationChannel(Reminders.CHANNEL)!=null;
-        settings.setVisibility(blocked?View.VISIBLE:View.GONE);
+        Reflow.visible(u,settings,blocked);
         String status=blocked?(on?"提醒已暂停。允许系统通知后将自动恢复。":"系统通知已关闭。请允许通知后再开启提醒。"):
                 !on?"提醒已关闭。开启时才会申请通知权限。":
                 a.state.learning.achieved?"今天已打卡，明天再提醒。":"每天 "+Reminders.displayTime(a)+" 左右提醒。";
-        summary.setText(status);
+        Motion.text(u,summary,status);
     }
 }

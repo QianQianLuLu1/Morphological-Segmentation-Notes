@@ -157,7 +157,6 @@ final class BookQuizPages {
         LinearLayout root=u.col(),body=u.col();
         String heading=q.kind==Books.TEXT?"看义拼写":Quiz.KINDS[q.kind];
         if(done)heading=correct(index)?"回答正确":"回答错误";
-        u.add(root,a.bar(heading,true,u.chip((index+1)+" / "+questions.size(),AQUA,TEAL)),MATCH,54);
         u.pad(body,18,8);
         if(done){
             if(!correct(index))u.add(body,u.fitStart("你的答案  "+submitted.get(index),9,15,SUB,true),MATCH,34);
@@ -166,10 +165,12 @@ final class BookQuizPages {
             u.add(body,face,MATCH,0,1);u.gap(body,11);
             boolean last=index+1==questions.size();
             u.add(body,u.button(last?"查看成绩":"下一题",MINT,INK,()->{
+                if(a.busy || !u.onPage(face))return;
                 if(last)result();else{index++;render("");}
             }),MATCH,49);
             u.add(root,body,MATCH,0,1);
-            a.page(root,()->setup(mistakes),false);s.route="bookQuizQuestion";face.present(false);
+            s.quizStep("bookQuizQuestion",heading,index,questions.size(),true,root,this::exitQuestion);
+            face.present(false);
             return;
         }
         LinearLayout form=s.panel(WHITE);
@@ -186,7 +187,8 @@ final class BookQuizPages {
                 u.click(play,()->{
                     if(a.busy)return;
                     u.speech.play(q.word,q.word.primaryReading(),us,PronunciationPanel.speed(u),status->{
-                        play.setText(status==SpeechPlayer.Status.PLAYING?"正在播放":status==SpeechPlayer.Status.PREPARING?"准备中":label);
+                        if(!u.onPage(play))return;
+                        Motion.text(u,play,status==SpeechPlayer.Status.PLAYING?"正在播放":status==SpeechPlayer.Status.PREPARING?"准备中":label);
                         if(status==SpeechPlayer.Status.FAILED)a.toast("无法朗读，请重试或切换到看义拼写");
                     });
                 });
@@ -201,23 +203,31 @@ final class BookQuizPages {
         u.add(body,form,MATCH,WRAP);u.gap(body,15);
         if(q.kind==Quiz.CHOICE){
             for(Card option:q.options){
-                TextView item=u.button(option.word,AQUA,INK,()->submit(option.word));
+                TextView item=u.button(option.word,AQUA,INK,()->{if(u.onPage(root))submit(option.word);});
                 item.setMaxLines(2);u.add(body,item,MATCH,53);u.gap(body,9);
             }
         }else{
             field=u.field("输入英文",InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,80);
             field.setContentDescription("拼写答案");field.setText(draft);field.setSelection(draft.length());
             field.setGravity(Gravity.START|Gravity.CENTER_VERTICAL);
-            field.setOnEditorActionListener((view,action,event)->{submit(field.getText().toString());return true;});
+            field.setOnEditorActionListener((view,action,event)->{
+                if(view==field && u.onPage(root))submit(view.getText().toString());
+                return true;
+            });
             u.add(body,field,MATCH,WRAP);u.gap(body,12);
         }
         u.add(root,u.scroll(body),MATCH,0,1);
         if(q.kind!=Quiz.CHOICE){
             LinearLayout foot=u.col();u.pad(foot,18,9);
-            u.add(foot,u.button("提交答案",MINT,INK,()->submit(field.getText().toString())),MATCH,49);
+            foot.setId(R.id.motion_anchor);
+            u.add(foot,u.button("提交答案",MINT,INK,()->{if(u.onPage(root))submit(field.getText().toString());}),MATCH,49);
             u.add(root,foot,MATCH,WRAP);
         }
-        a.page(root,()->{if(field!=null)u.dismissKeyboard(field);setup(mistakes);},false);s.route="bookQuizQuestion";
+        s.quizStep("bookQuizQuestion",heading,index,questions.size(),false,root,this::exitQuestion);
+    }
+    private void exitQuestion(){
+        u.dismissKeyboard(field);
+        setup(mistakes);
     }
     private void submit(String text){
         if(a.busy || submitted.size()>index)return;

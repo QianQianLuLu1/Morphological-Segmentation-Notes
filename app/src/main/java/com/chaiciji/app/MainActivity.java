@@ -28,6 +28,7 @@ public final class MainActivity extends ComponentActivity {
     private ChoiceBar navigation;
     private View bottomFade;
     private PageMotion pageMotion;
+    private KeyboardMotion keyboard;
     private boolean returning;
     private int lastTab=-1;
     SharedPreferences prefs;
@@ -76,7 +77,8 @@ public final class MainActivity extends ComponentActivity {
     Screens screens;
     private WelcomePage welcome;
     private static final String PAGE_STATE="com.chaiciji.app.page";
-    private Bundle restoringPage;
+    private Bundle restoringPage,restoringReading;
+    private boolean launching;
     ReadAlong readAlong;
     private TextView homeTip;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -127,6 +129,7 @@ public final class MainActivity extends ComponentActivity {
     @Override protected void onCreate(Bundle instance) {
         super.onCreate(instance);
         restoringPage=instance==null?null:instance.getBundle(PAGE_STATE);
+        launching=instance==null;
         app=(Store)getApplication();
         openStudy=instance==null?Reminders.OPEN.equals(getIntent().getAction()):instance.getBoolean("openStudy");
         prefs=getSharedPreferences("preferences",MODE_PRIVATE);
@@ -135,6 +138,8 @@ public final class MainActivity extends ComponentActivity {
         u=new Ui(this,root);screens=new Screens(this);readAlong=new ReadAlong(this);
         getWindow().setDecorFitsSystemWindows(false);
         getWindow().setNavigationBarContrastEnforced(false);
+        keyboard=new KeyboardMotion(u);
+        root.setWindowInsetsAnimationCallback(keyboard);
         FrameLayout window=new FrameLayout(this);
         window.setBackgroundColor(u.colors.paper);
         root.setOnApplyWindowInsetsListener((v,insets)->{
@@ -188,6 +193,7 @@ public final class MainActivity extends ComponentActivity {
             }
             if(openStudy)return;
             if(saved==null || saved.getBoolean("starting")){openHome();return;}
+            restoringReading=saved.getBundle("reading");
             book=saved.getInt("activeBook");
             if(book!=0 && state.books.get(book)==null)book=0;
             int previous=saved.getInt("tab",0);
@@ -244,6 +250,13 @@ public final class MainActivity extends ComponentActivity {
         }
         screens.save(out);
         pageMotion.saveDetail(out);
+        WordSheet sheet=pages.findViewById(R.id.reading_card);
+        if(sheet!=null)out.putBundle("reading",sheet.saveReading());
+        else if(restoringReading!=null)out.putBundle("reading",restoringReading);
+    }
+    Bundle takeReading(){
+        Bundle saved=restoringReading;restoringReading=null;
+        return saved;
     }
     @Override protected void onResume(){
         super.onResume();visible=true;u.haptics.resume();u.speech.resume();
@@ -257,11 +270,12 @@ public final class MainActivity extends ComponentActivity {
         getContentResolver().unregisterContentObserver(animationScale);
         visible=false;readAlong.pause();u.haptics.pause();u.speech.pause();main.removeCallbacks(tick);highFps(false);
         finishMotion();
+        settleContent();
         super.onPause();
     }
     void motionPreferenceChanged(){
-        u.glass.systemQuiet=Settings.Global.getFloat(getContentResolver(),
-                Settings.Global.ANIMATOR_DURATION_SCALE,1)==0;
+        u.glass.durationScale=Settings.Global.getFloat(getContentResolver(),
+                Settings.Global.ANIMATOR_DURATION_SCALE,1);
         boolean quiet=reduced();
         if(currentSeal!=null){currentSeal.reduceMotion(quiet);sealFrameRate(false);}
         if(currentGlow!=null)currentGlow.reduceMotion(quiet);
@@ -269,9 +283,15 @@ public final class MainActivity extends ComponentActivity {
             finishMotion();
             main.removeCallbacks(settleDisplay);
             settleDisplay.run();
-            Motion.settleTree(root);
+            settleContent();
             if(u.modal!=null)u.modal.getWindow().setWindowAnimations(0);
         }else highFps(stageActive);
+    }
+    private void settleContent(){
+        keyboard.finish();
+        if(hidingMessage)clearMessage();
+        Motion.settleTree(root);
+        if(u.modal!=null)Motion.settleTree(u.modal.getWindow().getDecorView());
     }
     private void finishMotion(){
         pageMotion.finish();u.glass.finishChanges();paper.settle();
@@ -305,13 +325,15 @@ public final class MainActivity extends ComponentActivity {
             busy=false;state=s;
             ensureBook();
             done.accept(session);
+            // Some saved quizzes fetch the committed answers before they create a face.
+            if(!busy)restoringReading=null;
             if(openStudy && !busy)showStudy();
             if(before!=null && userAction && visible){
                 Rewards previous=before.album(scope()).rewards,now=collection().rewards;
                 int medals=now.badges()-previous.badges();
-                String reward=now.gold>previous.gold?"解锁金卡":now.flash>previous.flash?"解锁闪卡":"";
-                if(medals>0)reward+=(reward.isEmpty()?"":"  ·  ")+"获得 "+medals+" 枚勋章";
-                if(!reward.isEmpty())toast(reward);
+                String label=now.gold>previous.gold?"解锁金卡":now.flash>previous.flash?"解锁闪卡":"";
+                if(medals>0)label+=(label.isEmpty()?"":"  ·  ")+"获得 "+medals+" 枚勋章";
+                if(!label.isEmpty())reward(label);
             }
         },e->{
             if(isDestroyed()||isFinishing())return;
@@ -326,27 +348,46 @@ public final class MainActivity extends ComponentActivity {
                     "重试",()->update(work,done,true),"返回",()->{if(state==null)finish();else if(welcome==null)selectTab(0);},false);
         });
     }
+    private LinearLayout banner;
     private TextView message;
-    private final Runnable hideMessage=()->{
-        TextView current=message;
-        if(current==null)return;
-        if(reduced()){root.removeView(current);message=null;return;}
-        current.animate().alpha(0).translationY(u.dp(6)).setDuration(150).setStartDelay(0)
-                .withEndAction(()->{root.removeView(current);if(current==message)message=null;}).start();
-    };
-    void toast(String s){
+    private Icon badge;
+    private boolean hidingMessage;
+    private void clearMessage(){
+        if(banner==null)return;
         main.removeCallbacks(hideMessage);
-        if(message!=null){
-            Motion.rest(message);
+        banner.animate().cancel();root.removeView(banner);
+        hidingMessage=false;banner=null;message=null;badge=null;
+    }
+    private final Runnable hideMessage=()->{
+        View current=banner;
+        if(current==null)return;
+        if(reduced() || !visible){clearMessage();return;}
+        hidingMessage=true;
+        Motion.finishEffect(current);
+        current.animate().alpha(0).translationY(u.dp(6)).setDuration(140).setStartDelay(0)
+                .setInterpolator(Motion.EXIT).withEndAction(()->{if(current==banner)clearMessage();}).start();
+    };
+    void toast(String s){notice(s,false);}
+    void reward(String s){notice(s,true);}
+    private void notice(String s,boolean earned){
+        main.removeCallbacks(hideMessage);
+        if(banner!=null){
+            if(hidingMessage){hidingMessage=false;Motion.rest(banner);}
             Motion.text(u,message,s);
         }else{
-            message=u.mid(s,14,WHITE,true);u.pad(message,19,12);
+            banner=u.row();u.pad(banner,19,12);
+            badge=u.add(banner,u.icon(SPARK,SUN),21,21);
+            badge.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            message=u.add(banner,u.mid(s,14,WHITE,true),WRAP,WRAP);
             message.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
-            u.glass.finish(message,24,INK);message.setElevation(u.dp(10));
+            u.glass.finish(banner,24,INK);banner.setElevation(u.dp(10));
             FrameLayout.LayoutParams size=new FrameLayout.LayoutParams(WRAP,WRAP,BOTTOM|CENTER_HORIZONTAL);
             size.setMargins(u.dp(12),0,u.dp(12),u.dp(u.wide()?24:backAction==null?90:78));
-            root.addView(message,size);Motion.enter(u,message,0,7,Motion.RELEASE,0);
+            root.addView(banner,size);Motion.enter(u,banner,0,7,Motion.RELEASE,0);
         }
+        badge.setVisibility(earned?View.VISIBLE:View.GONE);
+        message.setPadding(earned?u.dp(8):0,0,0,0);
+        if(earned)Motion.mark(u,badge,64);
         android.view.accessibility.AccessibilityManager manager=getSystemService(android.view.accessibility.AccessibilityManager.class);
         main.postDelayed(hideMessage,manager.getRecommendedTimeoutMillis(1850,android.view.accessibility.AccessibilityManager.FLAG_CONTENT_TEXT));
     }
@@ -394,6 +435,7 @@ public final class MainActivity extends ComponentActivity {
     }
     void page(View body,Runnable back,boolean tabs){page(body,back,tabs,null,null);}
     void page(View body,Runnable back,boolean tabs,View origin,View sheet){
+        keyboard.finish();
         readAlong.close();u.speech.stop();
         homeTip=null;
         main.removeCallbacks(settleDisplay);
@@ -401,10 +443,7 @@ public final class MainActivity extends ComponentActivity {
         stageActive=(pack||flip)&&!reduced();
         highFps(visible && stageActive);
         currentSeal=null;currentGlow=null;selectedPack=-1;revealed=null;prepared=null;
-        if(message!=null){
-            main.removeCallbacks(hideMessage);
-            message.animate().cancel();root.removeView(message);message=null;
-        }
+        clearMessage();
         screens.pageChanged();
         boolean wasTab=lastTab!=-1 && backAction==null;
         backAction=back;
@@ -415,8 +454,11 @@ public final class MainActivity extends ComponentActivity {
         boolean transition=visible && lastTab>=0 && !reduced();
         View old=pages.getChildAt(0);
         boolean sameFoil=old!=null && "pack".equals(old.getTag()) && (pack || flip);
+        boolean refresh=tabs && wasTab && lastTab==tab || "replace".equals(body.getTag()) ||
+                old!=null && "wait".equals(old.getTag());
         PageMotion.Kind kind=sameFoil?PageMotion.Kind.FOIL:flip?PageMotion.Kind.FLIP:
-                switchTab?PageMotion.Kind.TAB:leave?PageMotion.Kind.CLOSE:PageMotion.Kind.OPEN;
+                "wait".equals(body.getTag())?PageMotion.Kind.WAIT:
+                switchTab?PageMotion.Kind.TAB:leave?PageMotion.Kind.CLOSE:refresh?PageMotion.Kind.REPLACE:PageMotion.Kind.OPEN;
         paper.accent(tab==0 ? poolAccent() : tab==1?0xff85dfc9:tab==2?0xffabcff2:0xff99e6cc,transition);
         // The home pack and the landscape rail never overlap. Sample the
         // ambient layer directly there, avoiding a second draw of the active pack.
@@ -426,7 +468,15 @@ public final class MainActivity extends ComponentActivity {
         if(rail)lp.leftMargin=u.dp(79);
         else if(tabs && tab==0)lp.bottomMargin=u.dp(78);
         pageMotion.replace(body,lp,kind,tab>lastTab?1:-1,transition,origin,sheet);
+        if(launching && visible && !reduced() && !pack && !flip && !animating){
+            body.setAlpha(.58f);body.setTranslationY(u.dp(7));
+            body.animate().alpha(1).translationY(0).setStartDelay(0)
+                    .setInterpolator(Motion.TRAVEL).setDuration(Motion.SWAP).start();
+        }
+        launching=false;
         u.currentPage=body;
+        if(overlap && bottomFade.getVisibility()!=View.VISIBLE && transition)
+            Motion.enter(u,bottomFade,0,0,Motion.SWAP,0);
         bottomFade.setVisibility(overlap?View.VISIBLE:View.GONE);
         if(tabs){
             navigation.backdrop(overlap?pages:u.glass.ambient);
@@ -436,13 +486,15 @@ public final class MainActivity extends ComponentActivity {
         lastTab=tab;
     }
     LinearLayout bar(String title,boolean child,View tool){
+        return bar(u.fitStart(title,13,child?21:27,INK,true),child,tool);
+    }
+    LinearLayout bar(TextView text,boolean child,View tool){
         LinearLayout line=u.row();u.pad(line,u.narrowSide()?12:20,0);
         if(child){u.add(line,u.tool(BACK,"返回",()->{
             boolean accepted=!busy && !animating && backAction!=null;
             back();
             if(accepted)u.pageFeedback(Cue.SELECT);
         }),42,42);u.gap(line,u.narrowSide()?6:12);}
-        TextView text=u.fitStart(title,13,child?21:27,INK,true);
         text.setEllipsize(android.text.TextUtils.TruncateAt.END);
         if(tool!=null)text.setPadding(0,0,u.dp(8),0);
         u.add(line,text,0,MATCH,1);
@@ -469,16 +521,12 @@ public final class MainActivity extends ComponentActivity {
             if(busy || animating)return;
             run.run();
             if(u.modal!=null && u.modal.isShowing()){
-                arrow.animate().cancel();
-                if(reduced())arrow.setRotation(180);
-                else arrow.animate().rotation(180).setDuration(Motion.SWAP).setInterpolator(Motion.TRAVEL).start();
+                Motion.rotate(u,arrow,true);
                 u.modal.getWindow().getDecorView().addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
                     @Override public void onViewAttachedToWindow(View view){}
                     @Override public void onViewDetachedFromWindow(View view){
                         view.removeOnAttachStateChangeListener(this);
-                        arrow.animate().cancel();
-                        if(reduced() || !arrow.isAttachedToWindow())arrow.setRotation(0);
-                        else arrow.animate().rotation(0).setDuration(Motion.RELEASE).setInterpolator(Motion.EASE).start();
+                        Motion.rotate(u,arrow,false);
                     }
                 });
             }
@@ -496,6 +544,7 @@ public final class MainActivity extends ComponentActivity {
         u.add(top,u.fit(label,10,narrow?16:19,labelColor,true),narrow?0:WRAP,MATCH,narrow?1:0);
         u.add(raised,top,MATCH,55);
         raised.setOnClickListener(v->{
+            if(!u.onPage(v))return;
             View previous=u.currentPage;
             tap.run();
             if(previous!=u.currentPage)u.pageFeedback(Cue.SELECT);
@@ -655,7 +704,7 @@ public final class MainActivity extends ComponentActivity {
             }
             @Override protected boolean drawChild(Canvas canvas,View child,long drawingTime){
                 if(child!=shell)return super.drawChild(canvas,child,drawingTime);
-                deck.edges(canvas,shell,turn.actions);
+                deck.edges(canvas,shell,turn.deck);
                 int save=first?glow.placeBack(canvas,shell,turn):0;
                 boolean drawn=super.drawChild(canvas,child,drawingTime);
                 if(save!=0)canvas.restoreToCount(save);
@@ -761,6 +810,7 @@ public final class MainActivity extends ComponentActivity {
                 turn.sample(t);
                 if(first && glow.updateExit())scene.invalidate();
                 shell.setVisibility(View.VISIBLE);
+                if(!first)shell.setTranslationX(u.dp(4)*(1-turn.alpha));
                 shell.setTranslationY(scene.getHeight()*turn.y);
                 shell.setScaleX(turn.scale);shell.setScaleY(turn.scale);
                 shell.setAlpha(turn.alpha);
@@ -775,11 +825,14 @@ public final class MainActivity extends ComponentActivity {
                 }
                 shell.setRotationY(turn.rotationY);
                 sweep.progress(scene,t);
+                if(deck.count>0 && turn.deck>0)scene.invalidate();
+                if(turn.caption>0){
+                    collected.setVisibility(View.VISIBLE);collected.setAlpha(turn.caption);
+                    collected.setTranslationY(u.dp(5)*(1-turn.caption));
+                }
                 if(turn.actions>0){
-                    actions.setVisibility(View.VISIBLE);collected.setVisibility(View.VISIBLE);
-                    actions.setAlpha(turn.actions);collected.setAlpha(turn.actions);
-                    actions.setTranslationY(u.dp(9)*(1-turn.actions));collected.setTranslationY(u.dp(5)*(1-turn.actions));
-                    if(deck.count>0)scene.invalidate();
+                    actions.setVisibility(View.VISIBLE);actions.setAlpha(turn.actions);
+                    actions.setTranslationY(u.dp(9)*(1-turn.actions));
                 }
             });
             motion.addListener(new AnimatorListenerAdapter(){

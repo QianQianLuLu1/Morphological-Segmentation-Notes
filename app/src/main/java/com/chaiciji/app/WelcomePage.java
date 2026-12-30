@@ -108,7 +108,7 @@ final class WelcomePage {
     private void chooseGoal(int index){
         goal=index;
         if(goal==GOALS.length){
-            custom.setVisibility(View.VISIBLE);
+            Reflow.visible(u,custom,true);
             custom.requestFocus();
             custom.post(()->{
                 if(custom.hasFocus())a.getSystemService(InputMethodManager.class)
@@ -117,7 +117,7 @@ final class WelcomePage {
         }else{
             custom.setError(null);
             u.dismissKeyboard(custom);
-            custom.setVisibility(View.GONE);
+            Reflow.visible(u,custom,false);
         }
     }
 

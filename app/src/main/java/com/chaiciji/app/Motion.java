@@ -1,14 +1,21 @@
 package com.chaiciji.app;
 
+import android.animation.Animator;
+import android.animation.AnimatorListenerAdapter;
+import android.animation.TimeInterpolator;
 import android.animation.ValueAnimator;
 import android.graphics.*;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.SystemClock;
 import android.view.*;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import androidx.core.view.OneShotPreDrawListener;
+import androidx.dynamicanimation.animation.FloatValueHolder;
+import androidx.dynamicanimation.animation.SpringAnimation;
+import androidx.dynamicanimation.animation.SpringForce;
 
 /** Motion timing and transient interaction feedback. Never takes over a touch stream. */
 final class Motion {
@@ -16,10 +23,137 @@ final class Motion {
     static final PathInterpolator EXIT=new PathInterpolator(.33f,.08f,.36f,1);
     static final PathInterpolator SETTLE=new PathInterpolator(.22f,1.24f,.39f,1);
     static final PathInterpolator TRAVEL=new PathInterpolator(.22f,.66f,.18f,1);
-    static final int PRESS=78, RELEASE=196, QUICK=165, SWAP=212, TAB=252, PAGE=288, PAPER=345;
+    static final int RELEASE=194, QUICK=156, SWAP=210, TAB=246, PAGE=280, PAPER=332;
     private Motion(){}
 
+    interface Frame { void draw(float t); }
+
+    /** One spring per moving scalar. A second target keeps the current velocity. */
+    static final class Spring {
+        private final Frame apply;
+        private SpringAnimation spring;
+        Spring(Frame apply){this.apply=apply;}
+        void to(Ui u,float current,float target,float stiffness,float damping){
+            if(spring==null){
+                spring=new SpringAnimation(new FloatValueHolder(),target);
+                spring.setMinimumVisibleChange(.001f);
+                spring.addUpdateListener((a,x,v)->apply.draw(x));
+            }
+            if(!spring.isRunning())spring.setStartValue(current).setStartVelocity(0);
+            // DynamicAnimation reads the platform's duration scale from API 33 onward.
+            if(android.os.Build.VERSION.SDK_INT<33)stiffness=MotionSpec.stiffness(stiffness,u.glass.durationScale);
+            SpringForce force=spring.getSpring();
+            force.setStiffness(stiffness).setDampingRatio(damping);
+            spring.animateToFinalPosition(target);
+        }
+        void stop(){if(spring!=null)spring.cancel();}
+    }
+
+    // Only the owner knows its end state (a disabled key may be at 25% opacity).
+    // A keyed tag leaves the stable IDs used by PaperFlight and scrolling intact.
+    private static final class Effect extends AnimatorListenerAdapter implements View.OnAttachStateChangeListener {
+        final View owner;
+        final ValueAnimator clock=ValueAnimator.ofFloat(0,1);
+        Effect(View view,Frame frame,int ms,int delay,TimeInterpolator curve){
+            owner=view;
+            owner.setTag(R.id.motion_effect,this);
+            owner.addOnAttachStateChangeListener(this);
+            clock.setInterpolator(curve);
+            clock.setStartDelay(delay);clock.setDuration(ms);
+            clock.addUpdateListener(a->frame.draw(a.getAnimatedFraction()));
+            clock.addListener(this);
+            frame.draw(0);
+            clock.start();
+        }
+        @Override public void onAnimationEnd(Animator a){
+            if(owner.getTag(R.id.motion_effect)==this)owner.setTag(R.id.motion_effect,null);
+            owner.removeOnAttachStateChangeListener(this);
+        }
+        @Override public void onViewAttachedToWindow(View v){}
+        @Override public void onViewDetachedFromWindow(View v){clock.end();}
+    }
+    private static void stop(View v,boolean finish){
+        Effect effect=(Effect)v.getTag(R.id.motion_effect);
+        if(effect!=null){
+            if(finish)effect.clock.end();else effect.clock.cancel();
+        }
+    }
+    static void finishEffect(View view){stop(view,true);}
+
+    // An overlay can still be attached when a posted click or speech callback arrives.
+    static void retire(View view){
+        view.setTag(R.id.motion_retired,Boolean.TRUE);
+        view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        stop(view,false);
+        view.animate().cancel();
+    }
+    // A null page also admits independently hosted controls such as dialog buttons.
+    static boolean active(View view,View page){
+        for(View child=view;child!=null;child=child.getParent() instanceof View p?p:null){
+            if(child.getTag(R.id.motion_retired)!=null)return false;
+            if(child==page)return true;
+        }
+        return page==null;
+    }
+    static void tween(Ui u,View owner,int ms,int delay,TimeInterpolator curve,Frame frame){
+        stop(owner,false);
+        if(u.glass.reduced()){frame.draw(1);return;}
+        new Effect(owner,frame,ms,delay,curve);
+    }
+    static void rotate(Ui u,View arrow,boolean expanded){
+        float start=arrow.getRotation(),to=expanded?180:0;
+        if(!arrow.isAttachedToWindow()){stop(arrow,false);arrow.setRotation(to);return;}
+        tween(u,arrow,expanded?SWAP:RELEASE,0,TRAVEL,t->arrow.setRotation(start+(to-start)*t));
+    }
+    /** A one-shot confirmation on a small icon, never on the text beside it. */
+    static void mark(Ui u,View icon,int delay){
+        tween(u,icon,300,delay,SETTLE,t->{
+            float scale=.78f+.22f*t;
+            icon.setScaleX(scale);icon.setScaleY(scale);
+            icon.setRotation(-8*(1-t));icon.setAlpha(.62f+.38f*Math.min(1,t));
+        });
+    }
+    static void picker(Ui u,android.app.Dialog picker){
+        picker.getWindow().setWindowAnimations(u.glass.reduced()?0:R.style.DialogMotion);
+        picker.setOnDismissListener(d->{if(u.modal==picker)u.modal=null;});
+        u.modal=picker;
+        picker.show();
+    }
+    static void enabled(Ui u,View view,boolean enabled,float dim){
+        float start=view.getAlpha(),goal=enabled?1:dim;
+        boolean changed=enabled!=view.isEnabled();
+        view.setEnabled(enabled);
+        if(!view.isLaidOut() || u.glass.reduced()){
+            stop(view,true);view.setAlpha(goal);
+        }else if(changed){
+            stop(view,true);
+            tween(u,view,QUICK,0,EASE,t->view.setAlpha(start+(goal-start)*t));
+        }
+    }
+    static void filter(Ui u,TextView view,boolean selected,String label){
+        int fill=selected?Ui.TEAL:Ui.AQUA,ink=u.colors.foreground(selected?Ui.WHITE:Ui.TEAL);
+        boolean change=view.isSelected()!=selected && view.isLaidOut() && !u.glass.reduced();
+        view.setSelected(selected);
+        if(!change || !(view.getBackground() instanceof GradientDrawable shape) || shape.getColor()==null){
+            if(label!=null)text(u,view,label);
+            if(change || !view.isLaidOut() || view.getBackground()==null || u.glass.reduced()){
+                stop(view,true);
+                view.setTextColor(ink);view.setBackground(u.shape(fill,14));
+            }
+            return;
+        }
+        if(label!=null)view.setText(label);
+        int start=view.getCurrentTextColor(),end=u.colors.surface(fill);
+        int old=shape.getColor().getDefaultColor();
+        stop(view,true);
+        tween(u,view,QUICK,0,EASE,t->{
+            shape.setColor(androidx.core.graphics.ColorUtils.blendARGB(old,end,t));
+            view.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(start,ink,t));
+        });
+    }
+
     static void rest(View target){
+        stop(target,true);
         target.animate().cancel();
         target.setAlpha(1);
         target.setTranslationX(0);target.setTranslationY(0);
@@ -27,16 +161,25 @@ final class Motion {
     }
 
     /** Run layout once, then visually carry an existing row from its previous position. */
+    static void followBelow(Ui u,View panel){
+        if(!panel.isLaidOut() || u.glass.reduced() || !(panel.getParent() instanceof ViewGroup stack))return;
+        for(int i=stack.indexOfChild(panel)+1;i<stack.getChildCount();i++){
+            View row=stack.getChildAt(i);
+            if(row.isShown() && !(row instanceof android.widget.Space))follow(u,row);
+        }
+    }
     static void follow(Ui u,View view){
         if(u.glass.reduced() || !view.isLaidOut() || view.getHeight()==0)return;
         float y=view.getY();
         OneShotPreDrawListener.add(view,()->{
+            if(view.getParent() instanceof View parent && parent.getTag(R.id.motion_layout)!=null)return;
             float delta=y-view.getTop();
             if(Math.abs(delta)<1 || u.glass.reduced())return;
-            view.animate().cancel();
-            view.setAlpha(1);
-            view.setTranslationY(Math.max(-u.dp(38),Math.min(u.dp(38),delta)));
-            view.animate().translationY(0).setStartDelay(0).setDuration(SWAP).setInterpolator(TRAVEL).start();
+            float travel=Math.max(-u.dp(54),Math.min(u.dp(54),delta)),alpha=view.getAlpha();
+            tween(u,view,SWAP,0,TRAVEL,t->{
+                view.setAlpha(alpha+(1-alpha)*t);
+                view.setTranslationY(travel*(1-t));
+            });
         });
     }
 
@@ -44,26 +187,30 @@ final class Motion {
     static void text(Ui u,TextView label,CharSequence value){
         if(value.toString().contentEquals(label.getText()))return;
         boolean visible=label.isLaidOut() && label.isAttachedToWindow() && !u.glass.reduced();
-        label.animate().cancel();
+        float opacity=label.getAlpha(),offset=label.getTranslationY();
+        boolean moving=label.getTag(R.id.motion_effect)!=null;
+        stop(label,true);
         label.setText(value);
-        if(!visible){label.setAlpha(1);label.setTranslationY(0);return;}
-        label.setAlpha(.52f);label.setTranslationY(u.dp(4));
-        label.animate().alpha(1).translationY(0).setStartDelay(0).setDuration(QUICK).setInterpolator(EASE).start();
+        if(!visible || !label.isEnabled())return;
+        float alpha=moving?Math.max(.65f,opacity):.64f;
+        float dy=moving?offset:u.dp(3);
+        tween(u,label,QUICK,0,EASE,t->{
+            label.setAlpha(alpha+(1-alpha)*t);label.setTranslationY(dy*(1-t));
+        });
     }
 
     static void enter(Ui u,View target,float dx,float dy,int duration,int delay){
         target.animate().cancel();
-        if(u.glass.reduced()) {
-            target.setAlpha(1);target.setTranslationX(0);target.setTranslationY(0);return;
-        }
-        target.setAlpha(0);target.setTranslationX(u.dp(dx));target.setTranslationY(u.dp(dy));
-        target.animate().alpha(1).translationX(0).translationY(0).setStartDelay(delay)
-                .setDuration(duration).setInterpolator(EASE).start();
+        int x=u.dp(dx),y=u.dp(dy);
+        tween(u,target,duration,delay,EASE,t->{
+            target.setAlpha(Math.min(1,t*1.16f));
+            target.setTranslationX(x*(1-t));target.setTranslationY(y*(1-t));
+        });
     }
 
     /** One interactive child. A replaced child can only draw, never receive a second tap. */
     @android.annotation.SuppressLint("ViewConstructor")
-    static final class Slot extends FrameLayout {
+    static class Slot extends FrameLayout {
         private final Ui u;
         private View leaving;
         Slot(Ui ui){
@@ -72,21 +219,29 @@ final class Motion {
         }
         void show(View next,int height,int dx,int dy){
             View old=getChildAt(0);
-            boolean move=old!=null && old.isLaidOut() && isAttachedToWindow() && !u.glass.reduced();
-            discard();
+            boolean move=old!=null && isAttachedToWindow() && !u.glass.reduced();
+            boolean take=move && old.isLaidOut() && (leaving==null || old.getAlpha()>=leaving.getAlpha());
+            boolean focus=old!=null && old.hasFocus() && !old.isInTouchMode();
+            if(take || !move)discard();
             if(old!=null){
-                old.animate().cancel();
-                old.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+                retire(old);
                 removeView(old);
             }
             addView(next,new LayoutParams(Ui.MATCH,height,Gravity.CENTER));
-            if(!move)return;
-            leaving=old;
-            getOverlay().add(old);
-            old.animate().alpha(0).translationX(-u.dp(dx)*.58f).translationY(-u.dp(dy)*.58f)
-                    .setStartDelay(0).setDuration(132).setInterpolator(EXIT)
-                    .withEndAction(()->{if(leaving==old)discard();}).start();
-            enter(u,next,dx,dy,SWAP-48,48);
+            if(focus && !next.hasFocus())next.requestFocus(View.FOCUS_FORWARD);
+            if(take){
+                leaving=old;
+                getOverlay().add(old);
+            }
+            if(leaving==null)return;
+            View exit=leaving;
+            exit.animate().cancel();
+            exit.animate().alpha(0).translationX(exit.getTranslationX()-u.dp(dx)*.55f)
+                    .translationY(exit.getTranslationY()-u.dp(dy)*.55f)
+                    .setStartDelay(0).setDuration(116).setInterpolator(EXIT)
+                    .withEndAction(()->{if(leaving==exit)discard();}).start();
+            int delay=exit.getAlpha()<.42f?0:38;
+            enter(u,next,dx,dy,SWAP-delay,delay);
         }
         private void discard(){
             if(leaving==null)return;
@@ -101,6 +256,11 @@ final class Motion {
 
 
     static void bind(Ui ui,View host,int radius,View face) {
+        if(host.getForeground() instanceof Press){
+            Press prior=(Press)host.getForeground();
+            prior.clear();
+            host.removeOnAttachStateChangeListener(prior);
+        }
         Press feedback=new Press(ui,host,radius,face);
         host.setForeground(feedback);
         host.setOnTouchListener(feedback);
@@ -109,18 +269,30 @@ final class Motion {
     static void reset(View view) {
         if(view.getForeground() instanceof Press)((Press)view.getForeground()).clear();
     }
+    /** Animate a selection on the same rounded outline as the press, without changing padding. */
+    static void outline(Ui u,View item,boolean selected,int color){
+        if(item.isSelected()==selected)return;
+        item.setSelected(selected);
+        if(!(item.getForeground() instanceof Press press))return;
+        float from=press.selection,to=selected?1:0;
+        if(selected)press.border=u.colors.outline(color);
+        if(!item.isLaidOut()){
+            press.selection=to;press.invalidateSelf();return;
+        }
+        tween(u,item,QUICK,0,EASE,t->{
+            press.selection=from+(to-from)*t;
+            press.invalidateSelf();
+        });
+    }
 
     static void settleTree(View view){
+        stop(view,true);
+        Reflow.finish(view);
         if(view instanceof Slot)((Slot)view).discard();
         if(view instanceof CollectionMeter)((CollectionMeter)view).settle();
         if(view instanceof ChoiceBar)((ChoiceBar)view).settle();
         if(view instanceof android.widget.Switch)view.jumpDrawablesToCurrentState();
         reset(view);
-        if(view.getAlpha()<1 || view.getTranslationX()!=0 || view.getTranslationY()!=0){
-            float alpha=view.getAlpha();
-            rest(view);
-            if(!view.isEnabled() && alpha==.65f)view.setAlpha(alpha);
-        }
         if(view instanceof ViewGroup){
             ViewGroup group=(ViewGroup)view;
             for(int i=0;i<group.getChildCount();i++)settleTree(group.getChildAt(i));
@@ -170,12 +342,13 @@ final class Motion {
             if(count<1 || visibility<=0)return;
             float r=26*d;
             for(int i=count;i>0;i--){
-                float dx=i*d*4*visibility,dy=i*d*3.5f*visibility;
+                float f=MotionSpec.between(visibility,(i-1)*.17f,1);
+                float dx=i*d*4*f,dy=i*d*3.5f*f;
                 paint.setStyle(Paint.Style.FILL);
-                paint.setColor(Glass.alpha(i==2?Ui.INK:Ui.MINT,Math.round(visibility*228)));
+                paint.setColor(Glass.alpha(i==2?Ui.INK:Ui.MINT,Math.round(f*228)));
                 c.drawRoundRect(card.getLeft()+dx,card.getTop()+dy,card.getRight()+dx,card.getBottom()+dy,r,r,paint);
                 paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(d*1.35f);
-                paint.setColor(Glass.alpha(Ui.INK,Math.round(visibility*202)));
+                paint.setColor(Glass.alpha(Ui.INK,Math.round(f*202)));
                 c.drawRoundRect(card.getLeft()+dx,card.getTop()+dy,card.getRight()+dx,card.getBottom()+dy,r,r,paint);
             }
         }
@@ -218,10 +391,11 @@ final class Motion {
         final RectF bounds=new RectF();
         final Light light=new Light();
         final int slop;
-        float depth;
+        float depth,selection;
+        int border;
         int pointer=-1;
         boolean down;
-        ValueAnimator pressure;
+        final Spring pressure=new Spring(this::apply);
         Press(Ui ui,View host,int r,View face) {
             u=ui;this.host=host;this.face=face;radius=u.dp(r);
             slop=ViewConfiguration.get(host.getContext()).getScaledTouchSlop();
@@ -268,27 +442,23 @@ final class Motion {
         private void press(boolean value) {
             if(down==value)return;
             down=value;
-            if(pressure!=null)pressure.cancel();
             if(u.glass.reduced() || !host.isAttachedToWindow()) {
+                pressure.stop();
                 depth=value?1:0;invalidateSelf();return;
             }
             if(value && depth==0)apply(.12f);
-            pressure=ValueAnimator.ofFloat(depth,value?1:0);
-            pressure.setDuration(value?PRESS:RELEASE);
-            pressure.setInterpolator(value?EASE:SETTLE);
-            pressure.addUpdateListener(a->apply((float)a.getAnimatedValue()));
-            pressure.start();
+            pressure.to(u,depth,value?1:0,value?3400:1550,value?.94f:.80f);
         }
         private void apply(float fraction) {
             depth=fraction;
-            float compression=Math.min(.037f,u.dp(4)/(float)Math.max(1,host.getWidth()));
+            float compression=MotionSpec.compression(host.getWidth()/u.density,host.getHeight()/u.density);
             float scale=1-compression*fraction;
             host.setScaleX(scale);host.setScaleY(scale);
             if(face!=null)face.setTranslationY(fraction*u.dp(4));
             invalidateSelf();
         }
         void clear() {
-            if(pressure!=null){pressure.cancel();pressure=null;}
+            pressure.stop();
             pointer=-1;down=false;light.stop();apply(0);
         }
         @Override public void draw(Canvas canvas) {
@@ -301,6 +471,11 @@ final class Motion {
             canvas.save();canvas.clipPath(outline);
             if(light.draw(canvas,Math.min(u.dp(93),Math.max(bounds.width(),bounds.height())*.8f)))
                 host.postInvalidateOnAnimation();
+            if(selection>0){
+                p.setColor(Glass.alpha(border,Math.round(selection*255)));
+                p.setStrokeWidth(u.dp(3.6f));p.setStyle(Paint.Style.STROKE);
+                canvas.drawRoundRect(bounds,radius,radius,p);
+            }
             if(host.isFocused() && !host.isInTouchMode()) {
                 p.setColor(Ui.TEAL);p.setStrokeWidth(u.dp(4));p.setStyle(Paint.Style.STROKE);
                 canvas.drawRoundRect(bounds,radius,radius,p);
