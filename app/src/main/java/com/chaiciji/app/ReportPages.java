@@ -56,6 +56,15 @@ final class ReportPages {
     private String percent(int n,int total){
         return total==0?"—":Math.round(100.0*n/total)+"%";
     }
+    void delayedScore(LinearLayout box,Statistics.FollowUp sample){
+        LinearLayout row=u.row();
+        u.add(row,u.fitStart("学满 7 天后实测",10,16,INK,true),0,MATCH,1);
+        u.add(row,u.fit(percent(sample.right,sample.tested()),10,17,TEAL,true),64,MATCH);
+        u.add(box,row,MATCH,32);
+        String detail=sample.tested()==0?"近 30 天暂无符合条件的答题。":
+                "近 30 天答对 "+sample.right+" / "+sample.tested()+" 词。";
+        u.add(box,u.txt(detail+"从首次自评满 7 天起，每词只算这段时间内的第一次正式答题。",14,SUB,false),MATCH,WRAP);
+    }
     private String title(int id){
         if(id==ALL_BOOKS)return "全部词书";
         if(id==CET)return WordIndex.NAMES[0];
@@ -100,16 +109,16 @@ final class ReportPages {
             u.add(summary,totals,MATCH,56);u.gap(summary,11);totals=u.row();
         }
         metric(totals,""+r.studyDays,"学习天数",false);metric(totals,""+r.longest,"最长连续",false);
-        u.add(summary,totals,MATCH,56);u.gap(summary,14);s.line(summary);u.gap(summary,13);
-        LinearLayout mastery=u.row();
-        u.add(mastery,u.fitStart("掌握程度",9,16,INK,true),0,MATCH,1);
-        u.add(mastery,u.fit(percent(r.mastered,r.learned),9,17,TEAL,true),63,MATCH);
-        u.add(summary,mastery,MATCH,27);u.gap(summary,8);
-        u.add(summary,u.track("report/"+book+"/"+scope,r.mastered,Math.max(1,r.learned),TEAL,WASH),MATCH,8);u.gap(summary,8);
-        String pending=book==ALL_BOOKS?"":"    待学习 "+(book==CET?r.pending:a.state.books.get(book).remaining());
-        u.add(summary,u.fitStart("已掌握 "+r.mastered+"    学习中 "+(r.learned-r.mastered)+pending,8,13,SUB,false),MATCH,23);
-        u.gap(summary,8);s.line(summary);s.weak.link(summary,book,scope);
+        u.add(summary,totals,MATCH,56);u.gap(summary,10);
+        String pending=book==ALL_BOOKS?"":"  ·  待学习 "+(book==CET?r.pending:a.state.books.get(book).remaining())+" 词";
+        u.add(summary,u.txt("学习中 "+(r.learned-r.mastered)+" 词"+pending,14,SUB,false),MATCH,WRAP);
         u.add(body,summary,MATCH,WRAP);
+        s.drills.panel(body,book,scope,r.learned,r.mastered);
+        u.gap(body,13);
+        LinearLayout followUp=s.panel(WHITE);
+        delayedScore(followUp,r.followUp);
+        u.gap(followUp,10);s.line(followUp);s.weak.link(followUp,book,scope);
+        u.add(body,followUp,MATCH,WRAP);
         s.label(body,"学习趋势");
         LinearLayout trend=s.panel(WHITE);
         Motion.Slot display=new Motion.Slot(u);

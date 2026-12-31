@@ -16,6 +16,7 @@ final class RewardPages {
         u.add(hero,u.track("medals/"+s.a.scope(),r.badges(),12,SUN,0x3effffff),MATCH,7);u.gap(hero,14);
         u.add(hero,u.fitStart("累计闪卡 "+r.flash+" 张    ·    已升金卡 "+r.gold+" 张",10,15,MINT,true),MATCH,27);
         u.add(body,hero,MATCH,WRAP);u.gap(body,15);
+        families(s,body);
         customize(s,body);
         String[] captions={"累计收集不同词卡","最长连续学习","累计解锁闪卡","累计升级金卡"};
         for(int i=0;i<4;i++){
@@ -51,6 +52,17 @@ final class RewardPages {
         u.add(body,u.txt("收集按不同卡号累计。每天至少完成一次新词或复习自评，才计入连续学习。",14,SUB,false),MATCH,WRAP);
         s.subpage("medals","成就中心",body,u.tool(INFO,"卡面升级规则",()->s.notice("卡面升级规则",
                 "在本书中，同一张卡连续两次自评「记住了」，即可解锁闪卡。此后再连续两次测对这张卡，升级为金卡。\n\n答错会重置升金进度。已解锁的卡面和勋章会保留，稀有度不变。累计闪卡包含已升为金卡的词卡。")),s::profile);
+    }
+    private static void families(Screens s,LinearLayout body){
+        Ui u=s.u;Album book=s.a.collection();
+        java.util.List<RootFamilies.Group> groups=RootFamilies.groups(book.cards,book.rewards,RootFamilies.ROOT,"",true);
+        if(groups.isEmpty())return;
+        long lit=groups.stream().filter(RootFamilies.Group::lit).count();
+        LinearLayout box=s.panel(WHITE);
+        u.pad(box,14,8);
+        s.entry(box,BOOK,"词根家族","已点亮 "+lit+" / "+groups.size(),s.topics::families);
+        u.add(box,u.txt("同一词根下，集齐 3 个不同拼写的金卡词，即可点亮家族。",13,SUB,false),MATCH,WRAP);
+        u.gap(box,6);u.add(body,box,MATCH,WRAP);u.gap(body,14);
     }
     private static void customize(Screens s,LinearLayout body){
         Ui u=s.u;Album a=s.a.collection();

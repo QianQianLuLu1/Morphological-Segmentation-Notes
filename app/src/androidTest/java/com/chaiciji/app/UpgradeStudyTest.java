@@ -326,6 +326,73 @@ public class UpgradeStudyTest {
             assertEquals(1,android.database.DatabaseUtils.longForQuery(db,"SELECT count(*) FROM checkins",null));
         }finally{f.delete();}
     }
+    @Test public void versionFourRestoresBuiltInPrioritiesAndUndoRecoversNewCustomQueue() throws Exception {
+        int book=Notebooks.create(store,"本机练习");
+        Notebooks.add(store,book,List.of(BookImport.Entry.reference(store.catalog.byId[2492])));
+        int term=store.state().books.get(book).words.get(0).id;
+        Priority.set(store,book,term,1,true,now);
+        File f=File.createTempFile("history-v4-",".ccj",context.getCacheDir());
+        try{
+            // 1.7.0 Android 15 emulator export with all 32 format-four tables.
+            try(InputStream in=InstrumentationRegistry.getInstrumentation().getContext().getAssets().open("history-v4.ccj");
+                FileOutputStream out=new FileOutputStream(f)){
+                Backup.copy(in,out);
+            }
+            Backup.Report report=Backup.inspect(store,f);
+            assertEquals(2,report.queued);assertEquals(5,report.terms);
+            assertEquals(33,report.bookAnswers);
+            assertTrue(store.state().books.get(book).customPriority.containsKey(term));
+            Backup.replace(store,f,report.digest);
+            assertEquals(0,android.database.DatabaseUtils.queryNumEntries(db,"custom_priority"));
+            assertEquals(2,android.database.DatabaseUtils.queryNumEntries(db,"priority"));
+            assertEquals(5,android.database.DatabaseUtils.queryNumEntries(db,"play_rounds"));
+            File undo=Backup.previous(store);
+            Backup.replace(store,undo,Backup.inspect(store,undo).digest);
+            assertEquals(Map.of(term,now),store.state().books.get(book).customPriority);
+        }finally{f.delete();}
+    }
+    private void removeVersionEightTables(){
+        List<String> names=new ArrayList<>();
+        try(android.database.Cursor triggers=db.rawQuery("SELECT name FROM sqlite_master WHERE type='trigger' AND name GLOB 'sync_*'",null)){
+            while(triggers.moveToNext())names.add(triggers.getString(0));
+        }
+        for(String name:names)db.execSQL("DROP TRIGGER "+name);
+        for(String name:new String[]{"sync_changes","sync_batches","sync_meta","sync_shadow","sync_refs",
+                "sync_removals","sync_deadlines","study_samples"})db.execSQL("DROP TABLE "+name);
+        db.execSQL("DROP INDEX pending_pack");db.execSQL("DROP INDEX pending_book_pack");
+        db.execSQL("CREATE UNIQUE INDEX one_open ON packs(closed) WHERE closed=0");
+        db.execSQL("CREATE UNIQUE INDEX unfinished_book_pack ON book_packs(book) WHERE closed=0");
+    }
+    @Test public void versionSevenAcquiresLocalMetadataWithoutStartingSync() throws Exception {
+        store.open(0,5,2);
+        int[] pack=store.state().active.ids;
+        removeVersionEightTables();db.setVersion(7);store.close();
+        store=new Local(context,readLibrary(context),name);db=store.getWritableDatabase();
+        assertEquals(8,db.getVersion());assertArrayEquals(pack,store.state().active.ids);
+        assertEquals("",SyncStore.view(store).group());
+        assertTrue(SyncStore.view(store).seen().isEmpty());
+    }
+    @Test public void versionSixDatabaseRetainsIndependentBooksAndExistingPriorities() throws Exception {
+        int book=Notebooks.create(store,"复习计划");
+        Notebooks.add(store,book,List.of(BookImport.Entry.reference(store.catalog.byId[2492])));
+        int term=store.state().books.get(book).words.get(0).id;
+        Books.grade(store,book,term,0,2,now);
+        Priority.set(store,1,6,1,true,now);
+        long due=store.state().books.get(book).learned.get(term).due;
+        removeVersionEightTables();
+        db.execSQL("DROP TABLE custom_priority");
+        db.setVersion(6);
+        store.close();
+        store=new Local(context,readLibrary(context),name);
+        db=store.getWritableDatabase();
+        assertEquals(8,db.getVersion());
+        State s=store.state();
+        assertTrue(s.album(1).queued.containsKey(6));
+        assertTrue(s.books.get(book).customPriority.isEmpty());
+        assertEquals(due,s.books.get(book).learned.get(term).due);
+        Priority.set(store,book,term,1,true,now+1);
+        assertEquals(now+1,store.state().books.get(book).learned.get(term).due);
+    }
     @Test public void migrateBookHistoryAfterFirstRememberedPairAndNeverLoseGold() throws Exception {
         String uid=UUID.randomUUID().toString();
         int card=6;
@@ -339,15 +406,16 @@ public class UpgradeStudyTest {
         }
         store.open(0,5,2);
         int[] ids=store.state().active.ids;
+        removeVersionEightTables();
         db.execSQL("DROP VIEW schedule");
         db.execSQL("CREATE VIEW schedule AS SELECT p.mode,p.card,p.reviews,p.streak,CAST(coalesce(e.due,p.due) AS INTEGER) "+
                 "AS due FROM progress p LEFT JOIN early_reviews e USING(mode,card)");
-        for(String table:new String[]{"book_owned","book_finishes","book_draws","book_packs","priority",
+        for(String table:new String[]{"custom_priority","book_owned","book_finishes","book_draws","book_packs","priority",
                 "book_goal_days","play_questions","play_rounds","book_themes"})db.execSQL("DROP TABLE "+table);
         db.setVersion(5);
         store.close();
         store=new Local(context,readLibrary(context),name);
-        db=store.getWritableDatabase();assertEquals(6,db.getVersion());
+        db=store.getWritableDatabase();assertEquals(8,db.getVersion());
         State s=store.state();assertArrayEquals(ids,s.active.ids);
         assertEquals(2,s.album(1).rewards.tier(card));
         assertEquals(1,s.album(2).rewards.tier(card));

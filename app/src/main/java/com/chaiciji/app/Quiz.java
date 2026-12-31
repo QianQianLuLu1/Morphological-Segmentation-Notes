@@ -133,6 +133,12 @@ final class Quiz {
             });
         }
     }
+    static List<Question> today(Collection<Card> book,Set<Integer> reviewed,Random rng){
+        List<Card> pool=new ArrayList<>();
+        for(Card c:book)if(c.active && reviewed.contains(c.id))pool.add(c);
+        // Limit choices too, while checking for ambiguous sounds and meanings across the whole book.
+        return draw(pool,pool,book,MIX,5,rng);
+    }
     static List<Question> draw(List<Card> pool,List<Card> learned,Collection<Card> library,int kind,int limit,Random rng){
         List<Question> result=new ArrayList<>();
         List<Card> targets=new ArrayList<>(pool),options=new ArrayList<>(learned);
@@ -174,5 +180,21 @@ final class Quiz {
                 result.add(new Question(w,SPELL,Collections.emptyList(),sameSound(w,library)));
         }
         return result;
+    }
+
+    /** Only book_answers stores definition prompts as Books.TEXT. */
+    static void fillText(List<Question> questions,List<Card> pool,int limit,Random random){
+        if(questions.size()>=limit)return;
+        Set<String> used=new HashSet<>();
+        for(Question q:questions)used.add(q.word.spell);
+        List<Card> targets=new ArrayList<>(pool);
+        Collections.shuffle(targets,random);
+        for(Card word:targets){
+            if(questions.size()>=limit)break;
+            if(word.active && !used.contains(word.spell) && !definition(word).isEmpty()){
+                used.add(word.spell);
+                questions.add(new Question(word,Books.TEXT,Collections.emptyList(),false));
+            }
+        }
     }
 }

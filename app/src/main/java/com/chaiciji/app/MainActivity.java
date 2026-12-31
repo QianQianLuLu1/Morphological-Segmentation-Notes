@@ -86,6 +86,20 @@ public final class MainActivity extends ComponentActivity {
         @Override public void onChange(boolean selfChange){motionPreferenceChanged();}
     };
     private boolean visible,stageActive,openStudy;
+    final StudyTime.Stopwatch studyClock=new StudyTime.Stopwatch();
+    void startTiming(boolean freshPage){
+        studyClock.cancel();
+        if(freshPage && visible && hasWindowFocus())studyClock.begin(SystemClock.elapsedRealtime());
+    }
+    long studyElapsed(){
+        if(!visible || !hasWindowFocus())studyClock.cancel();
+        return studyClock.finish(SystemClock.elapsedRealtime());
+    }
+    @Override public void onWindowFocusChanged(boolean focused){
+        super.onWindowFocusChanged(focused);
+        if(!focused)studyClock.cancel();
+    }
+    private long folderRevision;
     private final Runnable settleDisplay=()->{stageActive=false;highFps(false);};
     private void sealFrameRate(boolean pressed){
         main.removeCallbacks(settleDisplay);
@@ -104,7 +118,7 @@ public final class MainActivity extends ComponentActivity {
         main.postDelayed(()->{
             if(!visible || busy || animating || revealed!=current || mode!=expectedMode
                     || !current.isAttachedToWindow() || current.getWidth()<1 || current.getHeight()<1)return;
-            WordSheet next=new WordSheet(u,collectedWord(pack.ids[pack.shown]),expectedMode,scope()!=0,null);
+            WordSheet next=WordSheet.draw(u,collectedWord(pack.ids[pack.shown]),expectedMode,scope()!=0);
             next.measure(View.MeasureSpec.makeMeasureSpec(current.getWidth(),View.MeasureSpec.EXACTLY),
                     View.MeasureSpec.makeMeasureSpec(current.getHeight(),View.MeasureSpec.EXACTLY));
             next.layout(0,0,current.getWidth(),current.getHeight());
@@ -115,7 +129,11 @@ public final class MainActivity extends ComponentActivity {
         @Override public void run(){
             if(!visible)return;
             if(state!=null && !busy && !animating){
-                if(state.learning.date!=Learning.day(System.currentTimeMillis()) && (backAction==null || screens.dated())){
+                if(folderRevision!=FolderSync.revision()){
+                    folderRevision=FolderSync.revision();
+                    if(u.modal!=null && u.modal.isShowing())u.modal.dismiss();
+                    update(null,ignored->{selectTab(tab);toast("已合并文件夹中的学习记录");});
+                }else if(state.learning.date!=Learning.day(System.currentTimeMillis()) && (backAction==null || screens.dated())){
                     update(null,ignored->{
                         if(homeTip!=null)homeTip.setText(progressLabel());
                         screens.newDay();
@@ -131,6 +149,7 @@ public final class MainActivity extends ComponentActivity {
         restoringPage=instance==null?null:instance.getBundle(PAGE_STATE);
         launching=instance==null;
         app=(Store)getApplication();
+        folderRevision=FolderSync.revision();
         openStudy=instance==null?Reminders.OPEN.equals(getIntent().getAction()):instance.getBoolean("openStudy");
         prefs=getSharedPreferences("preferences",MODE_PRIVATE);
         mode=prefs.getInt("mode",0);pool=prefs.getInt("pool",0);
@@ -259,6 +278,7 @@ public final class MainActivity extends ComponentActivity {
         return saved;
     }
     @Override protected void onResume(){
+        app.foreground=true;
         super.onResume();visible=true;u.haptics.resume();u.speech.resume();
         if(Reminders.enabled(this) && Reminders.scheduled(this)!=Reminders.allowed(this))Reminders.schedule(this);
         screens.reminder.refresh();
@@ -267,7 +287,10 @@ public final class MainActivity extends ComponentActivity {
         motionPreferenceChanged();tick.run();
     }
     @Override protected void onPause(){
+        studyClock.cancel();
+        app.foreground=false;
         getContentResolver().unregisterContentObserver(animationScale);
+        pendingLearningReward="";
         visible=false;readAlong.pause();u.haptics.pause();u.speech.pause();main.removeCallbacks(tick);highFps(false);
         finishMotion();
         settleContent();
@@ -312,17 +335,26 @@ public final class MainActivity extends ComponentActivity {
         int fixed=prefs.getInt("startup",-1);
         if(fixed>0 && state.books.get(fixed)==null)prefs.edit().remove("startup").apply();
     }
+    private String pendingLearningReward="";
     void update(Store.Action work,IntConsumer done){
         update(work,done,work!=null);
     }
     void update(Store.Action work,IntConsumer done,boolean userAction){
+        update(work,done,userAction,false);
+    }
+    // Only grading or saving a study plan can announce a new check-in. Restoring
+    // and syncing already-earned dates only refresh the visible progress.
+    void updateLearning(Store.Action work,IntConsumer done){
+        update(work,done,true,true);
+    }
+    private void update(Store.Action work,IntConsumer done,boolean userAction,boolean checkIn){
         if(busy)return;
         int session=u.haptics.session();
         busy=true;
         app.update(work,s->{
             if(isDestroyed()||isFinishing())return;
             State before=state;
-            busy=false;state=s;
+            busy=false;state=s;folderRevision=FolderSync.revision();
             ensureBook();
             done.accept(session);
             // Some saved quizzes fetch the committed answers before they create a face.
@@ -333,10 +365,19 @@ public final class MainActivity extends ComponentActivity {
                 int medals=now.badges()-previous.badges();
                 String label=now.gold>previous.gold?"解锁金卡":now.flash>previous.flash?"解锁闪卡":"";
                 if(medals>0)label+=(label.isEmpty()?"":"  ·  ")+"获得 "+medals+" 枚勋章";
-                if(!label.isEmpty())reward(label);
+                if(checkIn)label=WeeklyGoal.feedback(before.learning,state.learning,WeeklyGoal.target(this),label);
+                // The last CET grade immediately opens the quiz in another
+                // update. Its page transition would clear a banner shown now.
+                if(checkIn && busy)pendingLearningReward=label;
+                else if(!label.isEmpty())reward(label);
+            }
+            if(!busy && !pendingLearningReward.isEmpty()){
+                if(visible)reward(pendingLearningReward);
+                pendingLearningReward="";
             }
         },e->{
             if(isDestroyed()||isFinishing())return;
+            pendingLearningReward="";
             busy=false;returning=false;pageMotion.cancelBack();
             String reason=e instanceof Store.CatalogException?
                     "词库与已有卡号不匹配，更新已撤销。学习记录已保留，请使用兼容的词库版本重试。":
@@ -345,7 +386,7 @@ public final class MainActivity extends ComponentActivity {
                     "请检查设备的可用空间，再试一次。已有学习记录会保留。";
             new Popups(u,"本地读写未完成",userAction && u.haptics.current(session)?Cue.WARNING:null).message(
                     reason,
-                    "重试",()->update(work,done,true),"返回",()->{if(state==null)finish();else if(welcome==null)selectTab(0);},false);
+                    "重试",()->update(work,done,userAction,checkIn),"返回",()->{if(state==null)finish();else if(welcome==null)selectTab(0);},false);
         });
     }
     private LinearLayout banner;
@@ -602,6 +643,9 @@ public final class MainActivity extends ComponentActivity {
                 u.add(filter,u.button("去学习",WHITE,TEAL,()->openTab(1)),86,41);
             }
             u.add(body,filter,MATCH,50);
+            LinearLayout preference=u.row();u.pad(preference,inset,0);
+            screens.drawPreference(preference);
+            u.add(body,preference,MATCH,48);
         } else {
             u.add(body,bar(count==1?"单抽":"五连抽",true,u.chip(scope()==0?POOLS[pool]+" · "+MODES[mode]:bookName()+" · 词卡",AQUA,TEAL)),MATCH,66);
         }
@@ -679,7 +723,7 @@ public final class MainActivity extends ComponentActivity {
         LinearLayout body=u.col();
         LinearLayout header=bar(pack.count==1?"单抽":("五连抽   "+pack.shown+" / 5"),true,
                 volume==0?dropdown(MODES[mode],()->{if(!animating&&!busy)chooseMode(this::resumeCard);},WHITE):u.chip(bookName(),AQUA,TEAL));
-        u.add(body,header,MATCH,68);
+        u.add(body,header,MATCH,u.compact()?54:68);
         PackStage glow=prior==null?new PackStage(this,volume==0?pack.pool:wrapper(),0,reduced(),null):prior;
         FrameLayout shell=new FrameLayout(this);shell.setCameraDistance(8200*u.density);
         Motion.FoilSweep sweep=new Motion.FoilSweep(u,word.tier);
@@ -719,7 +763,8 @@ public final class MainActivity extends ComponentActivity {
         box.setMargins(side,ends,side,ends);
         shell.addView(WordSheet.back(u),new FrameLayout.LayoutParams(MATCH,MATCH));
         boolean same=restored!=null && restored.getInt("revealed")==word.id;
-        boolean reuse=animate && !first && prepared!=null && prepared.w.id==word.id && prepared.mode==mode;
+        boolean reuse=animate && !first && prepared!=null && prepared.w.id==word.id && prepared.mode==mode
+                && prepared.display==WordSheet.drawDisplay(u);
         WordSheet cached=reuse?prepared:null;
         scene.addView(shell,box);
         if(wide)u.gap(body,16);else u.add(body,scene,MATCH,0,1);
@@ -745,7 +790,8 @@ public final class MainActivity extends ComponentActivity {
             }),0,54,1);
             u.gap(actions,10);
         }
-        u.add(actions,u.button(last?(pack.count==5?"本包一览":"收下卡片"):"下一张",INK,WHITE,()->{
+        String advance=WordSheet.drawDisplay(u)==WordSheet.Display.PAIR?"下一个词":"下一张";
+        u.add(actions,u.button(last?(pack.count==5?"本包一览":"收下卡片"):advance,INK,WHITE,()->{
             if(animating||busy || currentGlow!=glow)return;
             readAlong.close();u.speech.stop();
             int m=mode;
@@ -761,7 +807,7 @@ public final class MainActivity extends ComponentActivity {
                 if(last && collection().active==null && u.haptics.current(action))u.pageFeedback(Cue.CONFIRM);
             });
         }),0,54,1.5f);
-        u.add(body,actions,MATCH,64);u.gap(body,18);
+        u.add(body,actions,MATCH,64);u.gap(body,u.compact()?8:18);
         View layout=wide?u.split(scene,body,315,false):body;
         if(animate && visible)layout.setTag("flip");
         if(play){
@@ -771,7 +817,7 @@ public final class MainActivity extends ComponentActivity {
         currentGlow=glow;
         Runnable attachFace=()->{
             if(currentGlow!=glow || revealed!=null)return;
-            revealed=cached!=null?cached:new WordSheet(u,word,mode,volume!=0 || same && restored.getBoolean("openAnswer"),null);
+            revealed=cached!=null?cached:WordSheet.draw(u,word,mode,volume!=0 || same && restored.getBoolean("openAnswer"));
             if(same && restored.getBoolean("openHint"))revealed.showHint();
             if(play)revealed.setVisibility(View.INVISIBLE);
             shell.addView(revealed,new FrameLayout.LayoutParams(MATCH,MATCH));

@@ -14,9 +14,9 @@ public class StudyFlowTest {
     @Test public void wordPartsFilterCombinesWithCourseAndSurvivesRotation(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"图鉴");click(scene,"清除筛选");
-            click(scene,"有拆解");await(scene,"共 1674 张");
-            click(scene,"六级");await(scene,"共 446 张");
-            scene.recreate();await(scene,"共 446 张");
+            click(scene,"有拆解");await(scene,"共 1767 张");
+            click(scene,"六级");await(scene,"共 502 张");
+            scene.recreate();await(scene,"共 502 张");
             click(scene,"清除筛选");await(scene,"共 5377 张");
         }
     }
@@ -58,7 +58,7 @@ public class StudyFlowTest {
     }
     @Test public void rootSamplesDeduplicateSpellingsAndGlossesWithoutDroppingSenses(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            click(scene,"学习");click(scene,"词根词缀专题");click(scene,"词根");
+            click(scene,"学习");click(scene,"专项练习");click(scene,"词根词缀专题");click(scene,"词根");
             scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"搜索构词")).setText("TRACT"));
             await(scene,"abstract   ·   attract   ·   contract");
             click(scene,"tract");await(scene,"8 张词卡");
@@ -83,7 +83,7 @@ public class StudyFlowTest {
     }
     @Test public void rootsOfferRelatedWordsAndAnUnscoredStudySession(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            click(scene,"学习");click(scene,"词根词缀专题");await(scene,"前缀");
+            click(scene,"学习");click(scene,"专项练习");click(scene,"词根词缀专题");await(scene,"前缀");
             click(scene,"后缀");
             scene.onActivity(a->((EditText)findDescription(a.u.currentPage,"搜索构词")).setText("-ATE"));
             await(scene,"-ate");click(scene,"-ate");
@@ -224,7 +224,7 @@ public class StudyFlowTest {
             readable(scene,"5 词","10 词","20 词","30 词","保存目标","入门","进阶","挑战");
             scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
             click(scene,"学习统计");await(scene,"打卡日历");
-            readable(scene,"累计已学","累计复习","学习天数","最长连续","新词","复习","测试答对","掌握程度");
+            readable(scene,"累计已学","累计复习","学习天数","最长连续","新词","复习","测试答对","掌握程度","自评掌握","实测确认");
             scene.onActivity(a->{
                 assertReadable(textStartingWith(a.u.currentPage,"连续 "));
                 assertReadable(textStartingWith(a.u.currentPage,"达标 "));
@@ -248,6 +248,7 @@ public class StudyFlowTest {
             scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
             click(scene,"高考");choose(scene,"四六级");click(scene,"进阶");
             scene.recreate();await(scene,"进阶");settle();
+            readable(scene,"自评掌握","实测确认");
             scene.onActivity(a->assertTrue(control(a,"进阶").isSelected()));
             click(scene,"四六级");choose(scene,"全部词书");await(scene,"打卡日历");
         }
@@ -298,7 +299,7 @@ public class StudyFlowTest {
             });
             await(scene,"开始测试");
             scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
-            click(scene,"错词本");click(scene,"错词专项练习");await(scene,"开始测试");
+            click(scene,"分类练习");click(scene,"错词本");click(scene,"错词专项练习");await(scene,"开始测试");
         }
     }
     @Test public void associationsOpenAReadableWordWithoutEnrollingIt(){

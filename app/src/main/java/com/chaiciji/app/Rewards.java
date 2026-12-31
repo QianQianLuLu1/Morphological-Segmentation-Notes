@@ -2,6 +2,8 @@ package com.chaiciji.app;
 
 import android.database.Cursor;
 import android.database.sqlite.SQLiteDatabase;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.*;
 
 /** Permanent finishes are separate from the current recall streak and the mistake book. */
@@ -11,7 +13,9 @@ final class Rewards {
     static final String[] FINISH={"原卡","闪卡","金卡"};
     private final BitSet foils=new BitSet(),golds=new BitSet(),oneRight=new BitSet();
     int flash,gold,todayFlash,todayGold,owned,longest;
-    private int beforeToday,priorOwned;
+    private int priorOwned,ownedThroughToday,priorFlash,priorGold;
+    private int beforeToday,todayRun,run;
+    private long lastStudyDay=Long.MIN_VALUE;
     int tier(int id){return golds.get(id)?2:foils.get(id)?1:0;}
     boolean halfway(int id){return oneRight.get(id);}
     int count(int series){
@@ -28,11 +32,30 @@ final class Rewards {
         return n;
     }
     String earnedToday(){
-        int[] before={priorOwned,beforeToday,flash-todayFlash,gold-todayGold};
+        // Imported history may include dates later than the local date. Only
+        // crossings on this date count, even though all unlocks are permanent.
+        int[] before={priorOwned,beforeToday,priorFlash,priorGold};
+        int[] after={ownedThroughToday,todayRun,priorFlash+todayFlash,priorGold+todayGold};
         List<String> names=new ArrayList<>();
         for(int i=0;i<STEPS.length;i++)for(int step:STEPS[i])
-            if(before[i]<step && count(i)>=step)names.add(SERIES[i]+" · "+step+(i==1?" 天":" 张"));
+            if(before[i]<step && after[i]>=step)names.add(SERIES[i]+" · "+step+(i==1?" 天":" 张"));
         return String.join("\n",names);
+    }
+    static long midnight(long day){
+        return LocalDate.ofEpochDay(day).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli();
+    }
+    void collect(long firstAt,long start,long end){
+        owned++;
+        if(firstAt<start)priorOwned++;
+        if(firstAt<end)ownedThroughToday++;
+    }
+    // Called once per distinct study day in chronological order, per book.
+    void studyDay(long day,long today){
+        run=day==lastStudyDay+1?run+1:1;
+        lastStudyDay=day;
+        longest=Math.max(longest,run);
+        if(day<today)beforeToday=longest;
+        if(day==today)todayRun=run;
     }
     static void install(SQLiteDatabase db){
         db.execSQL("CREATE TABLE finishes(card INTEGER PRIMARY KEY REFERENCES word_stats(card),"+
@@ -75,24 +98,23 @@ final class Rewards {
     }
     void observe(int card,long flashDay,int hits,long goldDay,long today){
         foils.set(card);flash++;
-        if(flashDay==today)todayFlash++;
+        if(flashDay<today)priorFlash++;
+        else if(flashDay==today)todayFlash++;
         if(hits==1)oneRight.set(card);
-        if(hits==2){golds.set(card);gold++;if(goldDay==today)todayGold++;}
+        if(hits==2){
+            golds.set(card);gold++;
+            if(goldDay<today)priorGold++;
+            else if(goldDay==today)todayGold++;
+        }
     }
     static Rewards read(SQLiteDatabase db,long today){
         Rewards r=new Rewards();
-        long midnight=java.time.LocalDate.ofEpochDay(today).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli();
-        try(Cursor c=db.rawQuery("SELECT COUNT(*),SUM(first_at<?) FROM collection",new String[]{""+midnight})){
-            if(c.moveToFirst()){r.owned=c.getInt(0);r.priorOwned=c.getInt(1);}
+        try(Cursor c=db.rawQuery("SELECT COUNT(*),SUM(first_at<?),SUM(first_at<?) FROM collection",
+                new String[]{""+midnight(today),""+midnight(today+1)})){
+            if(c.moveToFirst()){r.owned=c.getInt(0);r.priorOwned=c.getInt(1);r.ownedThroughToday=c.getInt(2);}
         }
-        int run=0;long previous=Long.MIN_VALUE;
         try(Cursor c=db.rawQuery("SELECT DISTINCT day FROM review_info ORDER BY day",null)){
-            while(c.moveToNext()){
-                long day=c.getLong(0);
-                run=day==previous+1?run+1:1;previous=day;
-                if(day<today)r.beforeToday=Math.max(r.beforeToday,run);
-                r.longest=Math.max(r.longest,run);
-            }
+            while(c.moveToNext())r.studyDay(c.getLong(0),today);
         }
         try(Cursor c=db.rawQuery("SELECT card,flash_day,hits,gold_day FROM finishes",null)){
             while(c.moveToNext())r.observe(c.getInt(0),c.getLong(1),c.getInt(2),c.getLong(3),today);

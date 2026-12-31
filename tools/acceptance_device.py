@@ -188,15 +188,27 @@ class Device:
             if entry in files:
                 (folder / entry).write_bytes(self.raw("exec-out", "run-as", PACKAGE, "cat", "databases/" + entry))
         tables = re.findall(r'new Table\("([a-z_]+)",', BACKUP.read_text(encoding="utf8"))
-        if len(set(tables)) != 32:
+        if len(tables) != 33 or len(set(tables)) != 33 or tables[-1] != "custom_priority":
             raise ValueError("备份表结构发生变化，请同步升级校验规则")
         rows = {}
         with closing(sqlite3.connect(folder / "learning.db")) as db:
             if (db.execute("PRAGMA integrity_check").fetchall() != [("ok",)]
                     or db.execute("PRAGMA foreign_key_check").fetchall()):
                 raise ValueError("学习库完整性检查失败")
+            expected_version = 6 if tag == "previous" else 8
+            if db.execute("PRAGMA user_version").fetchone()[0] != expected_version:
+                raise ValueError(f"学习库应为版本 {expected_version}")
+            if tag != "previous":
+                # A fresh install and an upgrade must both remain unlinked until the user opts in.
+                if (db.execute("SELECT folder,custom,paused FROM sync_meta").fetchall() != [("", 0, 0)]
+                        or db.execute("SELECT 1 FROM sync_batches LIMIT 1").fetchone()):
+                    raise ValueError("未经授权出现了同步配置或批次")
             for table in tables:
-                values = db.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
+                # A database from 1.6.0 has no user-book queue. It must start empty after migration.
+                if tag == "previous" and table == "custom_priority":
+                    values = []
+                else:
+                    values = db.execute(f"SELECT * FROM {table} ORDER BY rowid").fetchall()
                 rows[table] = dict(rows=len(values), sha256=hashlib.sha256(json.dumps(values).encode()).hexdigest())
         (self.out / (tag + ".json")).write_text(json.dumps(rows, indent=2), encoding="utf8")
         return rows

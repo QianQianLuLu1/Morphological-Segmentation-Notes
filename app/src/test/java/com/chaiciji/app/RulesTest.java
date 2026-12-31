@@ -6,6 +6,36 @@ import java.util.*;
 import static com.chaiciji.app.Rules.*;
 
 public class RulesTest {
+    @Test public void repeatedMistakesWinAmongDueCardsButNeverOverrideManualPriority(){
+        Progress manual=new Progress(1,1,0,40).ordered(ReviewOrder.MANUAL);
+        Progress repeated=new Progress(2,2,0,30).ordered(ReviewOrder.REPEATED);
+        Progress single=new Progress(3,1,0,20).ordered(ReviewOrder.MISSED);
+        Progress fuzzy=new Progress(4,1,0,10).ordered(ReviewOrder.FUZZY);
+        Progress normal=new Progress(5,1,0,0);
+        assertFalse(repeated.dueBefore(single,29));
+        assertTrue(repeated.dueBefore(single,30));
+        assertTrue(manual.dueBefore(repeated,40));
+        assertFalse(repeated.dueBefore(manual,40));
+        assertTrue(single.dueBefore(fuzzy,40));
+        assertTrue(fuzzy.dueBefore(normal,40));
+        assertTrue(repeated.dueBefore(new Progress(6,2,0,35).ordered(ReviewOrder.REPEATED),40));
+        assertFalse(repeated.dueBefore(new Progress(7,2,0,30).ordered(ReviewOrder.REPEATED),40));
+    }
+
+    @Test public void recentWrongAnswerCapsOneRememberedIntervalEvenWhenPinned(){
+        for(int mode=0;mode<3;mode++){
+            Progress p=new Progress(12,7,6,45).ordered(ReviewOrder.MANUAL);
+            Progress changed=rate(p,mode,2,200,true);
+            int days=mode==0?1:3;
+            assertEquals(200+days*DAY,changed.due);
+            assertEquals(days+" 天后",nextInterval(p,mode,2,true));
+            assertEquals(7,changed.streak);
+            assertEquals(8,changed.reviews);
+            assertEquals(60*DAY,rate(changed,mode,2,0,false).due);
+            for(int g=0;g<2;g++)assertEquals(rate(p,mode,g,0).due,rate(p,mode,g,0,true).due);
+        }
+        assertEquals("7 天后",nextInterval(new Progress(1,0,0,0),2,2,true));
+    }
     @Test public void reviewRankNeverChangesEligibilityOrTheNextInterval(){
         Progress old=new Progress(1,1,1,100);
         Progress pinned=old.ordered(ReviewOrder.MANUAL);

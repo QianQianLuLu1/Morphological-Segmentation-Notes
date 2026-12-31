@@ -688,6 +688,8 @@ public final class InteractionTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             await(scene,"学习");
             scene.onActivity(a->control(a,"学习").performClick());
+            await(scene,"分类练习");
+            scene.onActivity(a->control(a,"分类练习").performClick());
             await(scene,"薄弱词");
             SystemClock.sleep(380);
             scene.onActivity(a->{

@@ -9,14 +9,28 @@ from check_speech import pronunciations
 class SpeechMetricsTest(unittest.TestCase):
     def test_extended_examples_have_both_accents_and_distinct_keys(self):
         jobs = pronunciations()
-        extended = [(card, accent) for card, idx, _, accent, _ in jobs if idx == 0 and card > 100000]
-        self.assertEqual(1106, len(set(extended)))
-        self.assertEqual(34580, len(jobs))
+        extended = [(card, accent) for card, idx, _, accent, _ in jobs if idx == 0 and 100000 < card < 200000]
+        self.assertEqual(6866, len(set(extended)))
+        self.assertEqual(40540, len(jobs))
         self.assertIn((100012, 'uk'), extended)
         self.assertIn((100012, 'us'), extended)
         self.assertEqual(extended, [(card, accent) for card, _, _, accent, _ in pronunciations("shared")])
         self.assertEqual(21784, len(pronunciations("cet")))
-        self.assertEqual(12796, len(pronunciations("extra")))
+        self.assertEqual(18556, len(pronunciations("extra")))
+
+    def test_scene_sentences_are_disjoint_and_preserve_both_accents(self):
+        scenes = pronunciations('scenes')
+        lexicon = pronunciations('lexicon')
+        self.assertEqual(40340, len(lexicon))
+        self.assertEqual([(n,0,a) for n in range(200001,200101) for a in ('uk','us')],
+                         [(n,idx,a) for n,idx,_,a,_ in scenes])
+        self.assertEqual(lexicon + scenes, pronunciations())
+        self.assertTrue(all(text.strip() and 3 <= len(ids) <= 510 for _,_,text,_,ids in scenes))
+        n,idx,text,accent,ids = scenes[0]
+        row = dict(self.rows()[0], card=str(n), reading=str(idx), word=text, accent=accent, input_hex=ids.hex())
+        self.assertEqual(1, verify([scenes[0]], [row])['scenes']['count'])
+        with self.assertRaisesRegex(ValueError, 'missing results'):
+            verify([*self.jobs,scenes[0]], self.rows())
 
     jobs = [(1, 1, 'a', 'uk', b'\x53'), (1, 0, 'a', 'us', b'\x55'), (100001, 1, 'abandoned', 'uk', b'\x62')]
 

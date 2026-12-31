@@ -15,6 +15,15 @@ BOOKS=BASE/'tools/books.tsv'
 TAGS=('gk','ky','ielts','toefl')
 MORPHOLOGY=BASE/'tools/morphology.tsv'
 ASSOCIATIONS=BASE/'tools/associations.tsv'
+FOCUS=BASE/'tools/focus.tsv'
+EXTENSION_FOCUS=BASE/'tools/extension_focus.tsv'
+TOEFL_FOCUS=BASE/'tools/toefl_focus.tsv'
+TOEFL_SELECTION='588b5bf056b076caa0135385ec59921a50b884e19bb52353ab94745024fb7e8a'
+COMMON_FOCUS=BASE/'tools/common_focus.tsv'
+COMMON_SELECTION='8ae9343039236b0fa0f16622497cf8722aaf1e79da10de21779b97d173483113'
+FREQUENT_FOCUS=BASE/'tools/frequent_focus.tsv'
+FREQUENT_SELECTION='c506ea120154ebefeff16a26b2b1dbbc04ce577c68229f9cf1263204d273792f'
+EXTRA_RANK=BASE/'tools/extra_rank.tsv'
 OUT=BASE/'app/src/main/assets/cet.sqlite'
 # v1 identified a syllabus sense by its numbered source row, even for homographs.
 V1_KEYS='c60f80d80c8a023356a07bb7394d6e3b25c70dfe4c0bdc5201363271a693f03e'
@@ -223,10 +232,105 @@ def examples(rows):
         require(len(set(e[i] for e in result))==len(rows),'repeated example speech')
     return result
 
+def focus_cards(rows,extra,members):
+    # Pin the editorial selection by sense. Adding a hint must never cause
+    # the next build to select a different batch of previously unserved words.
+    names={r[0]:r[1] for r in rows+extra}
+    books=collections.defaultdict(set)
+    for book,card in members:
+        books[card].add(TAGS[book-1])
+    focus=set()
+    with FOCUS.open(encoding='utf8',newline='') as stream:
+        for r in csv.DictReader(stream,delimiter='\t'):
+            card=int(r['card'])
+            require(card not in focus and names.get(card)==r['word'] and
+                    ((r['book']=='cet' and card<=len(rows)) or
+                     (r['book']=='toefl' and card>100000 and books[card]=={'toefl'})),
+                    f'invalid focus card {card}')
+            focus.add(card)
+    require(len(focus)==300 and sum(n>100000 for n in focus)==200,'incomplete focus list')
+    return focus
+
+def single_book_focus(path, label, extra, members, counts, frequent=None):
+    names={r[0]:r[1] for r in extra}
+    books=collections.defaultdict(list)
+    for book,card in members:
+        books[card].append(TAGS[book-1])
+    focus=set()
+    found=collections.Counter()
+    text=path.read_text(encoding='utf8')
+    data=csv.reader(text.splitlines(),delimiter='\t')
+    require(next(data,None)==['card','word','book'],f'invalid {label} header')
+    for line in data:
+        require(len(line)==3 and line[0].isdigit(),f'invalid {label} fields')
+        card,word,book=int(line[0]),line[1],line[2]
+        require(card not in focus and names.get(card)==word and books[card]==[book]
+                and (frequent is None or card in frequent),f'invalid {label} card {card}')
+        found[book]+=1
+        focus.add(card)
+    require(found==counts,f'incomplete {label} list')
+    if frequent is not None:
+        require(hashlib.sha256(text.encode()).hexdigest()==COMMON_SELECTION,f'{label} identities changed')
+    return focus
+
+def extension_focus(extra,members):
+    return single_book_focus(EXTENSION_FOCUS,'extension focus',extra,members,dict(zip(TAGS,(46,25,55,286))))
+
+def common_focus(extra,members,frequent):
+    return single_book_focus(COMMON_FOCUS,'common focus',extra,members,{'gk':144,'ky':102,'ielts':185},frequent)
+
+def frequent_focus(members):
+    """Pin the additions while guarding existing coverage across both rank bands."""
+    eligible={}
+    for source,field,limit in ((SRC,'id',3000),(EXTRA_RANK,'card',12000)):
+        with source.open(encoding='utf8',newline='') as stream:
+            for row in csv.DictReader(stream,delimiter='\t'):
+                if any(0<int(row[key])<=limit for key in ('bnc','frq')):
+                    eligible[int(row[field])]=row['word']
+    books=collections.defaultdict(list)
+    for book,card in members:
+        books[card].append(TAGS[book-1])
+    text=FREQUENT_FOCUS.read_text(encoding='utf8')
+    require(hashlib.sha256(text.encode()).hexdigest()==FREQUENT_SELECTION,'frequent focus identities changed')
+    for row in csv.DictReader(text.splitlines(),delimiter='\t'):
+        card=int(row['card'])
+        tags=(['cet'] if card<=5377 else [])+books[card]
+        require(eligible.get(card)==row['word'] and row['books']==','.join(tags),
+                f'frequent focus rank or book mismatch {card}')
+    return set(eligible)
+
+def toefl_focus(rows,extra,members,frequent):
+    """Keep the 1.15 selection fixed even after every selected card has a hint."""
+    names={r[0]:r[1] for r in rows+extra}
+    books=collections.defaultdict(set)
+    for book,card in members:
+        books[card].add(TAGS[book-1])
+    focus=set()
+    counts=collections.Counter()
+    frozen=[]
+    with TOEFL_FOCUS.open(encoding='utf8',newline='') as stream:
+        data=csv.reader(stream,delimiter='\t')
+        require(next(data,None)==['card','word','group'],'invalid TOEFL focus header')
+        for line in data:
+            require(len(line)==3 and re.fullmatch('[1-9][0-9]{0,7}',line[0]),'invalid TOEFL focus fields')
+            card,word,group=int(line[0]),line[1],line[2]
+            require(card not in focus and names.get(card)==word and
+                    ((group=='cet' and card<=len(rows) and 'toefl' in books[card]) or
+                     (group=='toefl' and card in frequent and books[card]=={'toefl'})),
+                    f'invalid TOEFL focus card {card}')
+            focus.add(card)
+            counts[group]+=1
+            frozen.append('\t'.join(line)+'\n')
+    require(counts=={'cet':353,'toefl':338},'incomplete TOEFL focus list')
+    require(hashlib.sha256(''.join(frozen).encode()).hexdigest()==TOEFL_SELECTION,
+            'TOEFL focus identities changed')
+    return focus
+
 def extra_examples(extra,members,rows,sentences):
-    # One sentence per permanent extension ID, even when shared by four books.
-    counts=collections.Counter(card for _,card in members)
-    expected={x[0]:x for x in extra if counts[x[0]]>=3}
+    # Every multi-book extension needs a sentence. Single-book examples are
+    # permitted too, with coverage of the selected TOEFL cards checked in run.
+    required={c for c,n in collections.Counter(c for _,c in members).items() if c>100000 and n>=2}
+    expected={x[0]:x for x in extra}
     english={norm(w[5]) for w in rows}
     used=[{s[i] for s in sentences} for i in (2,3)]
     result=[]
@@ -241,11 +345,18 @@ def extra_examples(extra,members,rows,sentences):
             english.add(norm(line))
             translation,uk,us=bilingual(r)
             for seen,tokens,reading in zip(used,(uk,us),entry[5:7]):
-                require(tokens not in seen and reading in tokens and tokens!=reading,
+                # Isolated words can have a trailing pause or omit a primary
+                # stress mark (e.g. UK reed). Compare the phones in context.
+                stress=bytes([pronunciation.VOCAB['ˈ']])
+                pauses=bytes(pronunciation.BOUNDARIES.values())+bytes([pronunciation.VOCAB[' ']])
+                spoken=reading.rstrip(pauses)
+                line_tokens=tokens if stress in spoken else tokens.replace(stress,b'')
+                require(tokens not in seen and spoken and spoken in line_tokens and line_tokens!=spoken,
                         f'wrong or repeated extra example speech {card}')
                 seen.add(tokens)
             result.append((card,line,translation,uk,us))
-    require(not expected,'missing shared examples '+str(list(expected)[:3]))
+    missing=required.intersection(expected)
+    require(not missing,'missing shared examples '+str(sorted(missing)[:3]))
     return sorted(result)
 
 def books(rows):
@@ -287,17 +398,21 @@ def books(rows):
 
 def extra_rank(extra):
     scores={}
+    frequent=set()
     names={r[0]:r[1] for r in extra}
-    with (BASE/'tools/extra_rank.tsv').open(encoding='utf8',newline='') as stream:
+    with EXTRA_RANK.open(encoding='utf8',newline='') as stream:
         for row in csv.DictReader(stream,delimiter='\t'):
             n=int(row['card'])
             require(n not in scores and names.get(n)==row['word'] and
                     all(row[k].isdigit() for k in ('bnc','frq','oxford','collins')), 'extra word rank mismatch '+str(n))
             # No CET difficulty bonus for entries outside the syllabus.
             scores[n]=score(dict(row,level='4',family=''))
+            if any(0<int(row[k])<=10000 for k in ('bnc','frq')):
+                frequent.add(n)
     require(names.keys()==scores.keys(),'missing frequency ranks')
-    return sorted((card,sum(i>=round(len(extra)*t) for t in (.60,.87,.97)),scores[card])
-                  for i,card in enumerate(sorted(scores,key=lambda n:(scores[n],n))))
+    ranks=sorted((card,sum(i>=round(len(extra)*t) for t in (.60,.87,.97)),scores[card])
+                 for i,card in enumerate(sorted(scores,key=lambda n:(scores[n],n))))
+    return ranks,frequent
 
 def associations(rows,extra):
     names={r[0]:r[1] for r in rows+extra}
@@ -333,16 +448,50 @@ def run(verify=False,pdf=None):
     high={c for c,a,b,*_ in counts if a or b}
     covered=len(high & {n[0] for n in notes})
     require(covered>=420,'insufficient high-frequency morphology coverage')
-    ranks=extra_rank(extra)
+    ranks,frequent=extra_rank(extra)
     links=associations(rows,extra)
     aids={r[0] for r in notes+parts+links}
     missing=high-aids
     require(not missing,'high frequency cards without memory aids '+str(sorted(missing)[:5]))
-    # All four extension books can reuse a CET card. Each sense needs its own hint.
-    common={c for c,n in collections.Counter(c for book,c in members).items() if n==len(TAGS)}
+    # CET membership itself counts as one book. Homographs keep separate IDs.
+    common={c for c,n in collections.Counter(c for book,c in members).items() if n+int(c<=len(rows))>=4}
     missing=common-aids
     require(not missing,'shared cards without memory aids '+str(sorted(missing)[:8]))
-    print('Distinct cards with memory aids:',len(aids),'shared by all four exam books:',len(common))
+    focus=focus_cards(rows,extra,members)
+    extended={s[0] for s in shared}
+    selected=extension_focus(extra,members)
+    require(not selected.intersection(focus),'extension focus overlaps prior selection')
+    missing=selected-(extended & {p[0] for p in parts})
+    require(not missing,'extension focus lacks example or parts '+str(sorted(missing)[:8]))
+    missing={n for n in focus if n>100000}-extended
+    require(not missing,'missing TOEFL examples '+str(sorted(missing)[:8]))
+    missing=(extended|focus)-aids
+    require(not missing,'selected cards without memory aids '+str(sorted(missing)[:8]))
+    toefl=toefl_focus(rows,extra,members,frequent)
+    require(not toefl.intersection(focus|selected),'TOEFL focus overlaps prior selection')
+    missing=toefl-aids
+    require(not missing,'TOEFL focus lacks hints '+str(sorted(missing)[:8]))
+    missing={n for n in toefl if n>100000}-extended
+    require(not missing,'TOEFL focus lacks examples '+str(sorted(missing)[:8]))
+    # Also protect earlier coverage for the same cohorts. The 1.15 list only
+    # contains previously uncovered cards, not those served in older releases.
+    membership=collections.Counter(c for _,c in members)
+    eligible={c for b,c in members if b==4 and (c<=len(rows) or c in frequent and membership[c]==1)}
+    missing=eligible-aids
+    require(not missing,'TOEFL cohort lacks hints '+str(sorted(missing)[:8]))
+    batch=common_focus(extra,members,frequent)
+    require(not batch.intersection(focus|selected|toefl),'common focus overlaps prior selection')
+    missing=batch-(aids & extended)
+    require(not missing,'common focus lacks hints or examples '+str(sorted(missing)[:8]))
+    require(len(batch & {p[0] for p in parts})>=174,'common focus lacks word parts')
+    eligible=frequent_focus(members)
+    missing=eligible-aids
+    require(not missing,'frequent cards without hints '+str(sorted(missing)[:8]))
+    missing=eligible-extended-{s[0] for s in sentences}
+    require(not missing,'frequent cards without examples '+str(sorted(missing)[:8]))
+    require(len(notes)+len(parts)>=3932 and len(aids)>=8272 and len(shared)>=3433,
+            'insufficient vocabulary hints or examples')
+    print('Distinct cards with memory aids:',len(aids),'shared by four or more books:',len(common))
     if not verify:
         OUT.parent.mkdir(exist_ok=True,parents=True)
         with tempfile.TemporaryDirectory(dir=OUT.parent) as temp:

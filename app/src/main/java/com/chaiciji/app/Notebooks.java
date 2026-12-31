@@ -34,7 +34,13 @@ final class Notebooks {
         catch(SQLiteConstraintException e){throw new IllegalArgumentException("已经有同名词书了");}
     }
     static void delete(Store.Local store,int book){
-        editable(store,book).delete("books","id=?",new String[]{""+book});
+        SQLiteDatabase db=editable(store,book);
+        db.beginTransaction();
+        try{
+            db.delete("books","id=?",new String[]{""+book});
+            StudyTime.cleanup(db);
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
     }
     static BookImport.Entry entry(Store.Local store,Rules.Card card){
         if(card.id>0)return BookImport.Entry.reference(card);

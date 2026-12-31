@@ -71,7 +71,7 @@ final class ExamPages {
             u.gap(body,10);
             u.add(body,u.button("结束计划，恢复每天 "+o.target+" 词",WHITE,TEAL,()->{
                 u.dismissKeyboard(reserve);
-                a.update(db->Learning.target(db.getWritableDatabase(),o.target,System.currentTimeMillis()),token->{
+                a.updateLearning(db->Learning.target(db.getWritableDatabase(),o.target,System.currentTimeMillis()),token->{
                     a.selectTab(a.tab);a.toast("已恢复手动目标");u.pageFeedback(Cue.CONFIRM);
                 });
             }),MATCH,49);
@@ -129,7 +129,7 @@ final class ExamPages {
         long now=System.currentTimeMillis();
         ExamPlan p=ExamPlan.revise(a.state.learning.plan,pool,exam,days(),Learning.day(now));
         u.dismissKeyboard(reserve);
-        a.update(db->Learning.plan(db.getWritableDatabase(),p,now),token->{
+        a.updateLearning(db->Learning.plan(db.getWritableDatabase(),p,now),token->{
             a.selectTab(a.tab);a.toast("已启用"+ExamPlan.POOLS[p.pool]+"备考计划");
             if(u.haptics.current(token))u.pageFeedback(Cue.SUCCESS);
         });

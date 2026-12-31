@@ -13,8 +13,10 @@ import xml.etree.ElementTree as ET
 
 if __package__:
     from .acceptance_device import emulator, digest
+    from .verify_apk import CURRENT_VERSION
 else:
     from acceptance_device import emulator, digest
+    from verify_apk import CURRENT_VERSION
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / "app/build"
@@ -177,6 +179,8 @@ class Run:
             self.command("lexicon", python + ["tools/build_lexicon.py", "--verify"])
             verify = python + ["tools/verify_apk.py", "--debug"]
             log = self.command("apk", verify + [str(APP)])
+            if "Version " + CURRENT_VERSION not in log.splitlines():
+                raise ValueError(f"本次构建的 APK 应为 {CURRENT_VERSION}")
             signer = re.search(r"Signer certificate SHA-256 ([a-f0-9]{64})", log)
             if not signer or self.report["apk_sha256"] not in log:
                 raise ValueError("已校验的 APK 和构建结果不一致")
@@ -185,7 +189,7 @@ class Run:
                 if "Version 1.6.0" not in old.splitlines():
                     raise ValueError("覆盖升级样本需使用同签名的 1.6.0 调试 APK")
                 self.report["previous_sha256"] = digest(options.upgrade_from)
-            return dict(certificate=signer[1])
+            return dict(certificate=signer[1], version=CURRENT_VERSION)
 
         self.step("Python", python_tests)
         self.step("词库和 APK", assets)

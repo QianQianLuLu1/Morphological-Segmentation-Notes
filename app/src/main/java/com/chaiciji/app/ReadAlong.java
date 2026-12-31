@@ -12,13 +12,17 @@ import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.core.content.ContextCompat;
 import java.util.Arrays;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.Rules.*;
 import static com.chaiciji.app.SpeechPlayer.Status;
+import static com.chaiciji.app.PronunciationCoach.*;
 
-/** One short, foreground-only comparison. No microphone data is persisted or bundled. */
+/** One foreground-only recording. Only the selected American word reading is graded. */
 final class ReadAlong {
-    private static final int RATE=16000;
+    private static final ExecutorService microphone=Executors.newSingleThreadExecutor(
+            task->new Thread(task,"Chaiciji microphone"));
     private final MainActivity a;
     private final Ui u;
     private final Handler main=new Handler(Looper.getMainLooper());
@@ -41,22 +45,26 @@ final class ReadAlong {
     }
     void pause(){
         // A system permission prompt can pause the Activity. It is never opened while recording.
-        if(pending!=null && session==pending){session.discard();return;}
+        if(pending!=null && session==pending){session.discard(true);return;}
         close();
     }
     void close(){
         Session old=session;
         if(old==null)return;
         session=pending=null;
-        old.discard();
+        old.discard(true);
         if(old.dialog!=null && old.dialog.isShowing())old.dialog.dismiss();
     }
     private final class Session {
         final Card card;
         final boolean example;
         final int seconds;
+        final PronunciationAssessment assessment=new PronunciationAssessment(a);
+        Reading reading;
         boolean us,heard,playing,replaying,registered;
-        TextView status,demo,record,replay;
+        TextView status,demo,record,replay,guide;
+        LinearLayout feedback;
+        String summary;
         ProgressTrack elapsed;
         Dialog dialog;
         Capture capture;
@@ -68,17 +76,26 @@ final class ReadAlong {
             }
         };
         Session(Card card,boolean example){
-            this.card=card;this.example=example;seconds=example?20:8;
+            this.card=card;this.example=example;seconds=example?EXAMPLE_SECONDS:WORD_SECONDS;
+            reading=example?card.bilingual.audio:card.primaryReading();
             us=a.prefs.getBoolean(PronunciationPanel.US,true);
         }
         void show(){
             LinearLayout body=u.col();
             u.add(body,u.txt(example?card.example:card.word,example?19:26,INK,true),MATCH,WRAP);u.gap(body,12);
+            if(!example && card.readings.size()>1){
+                String[] names=new String[card.readings.size()];
+                for(int i=0;i<names.length;i++)names[i]="读法 "+(i+1);
+                u.add(body,u.segment(names,card.readings.indexOf(reading),i->{
+                    reading=card.readings.get(i);
+                    changed();
+                }),MATCH,48);u.gap(body,8);
+            }
             u.add(body,u.segment(new String[]{"英式","美式"},us?1:0,i->{
-                if(capture!=null)discard();
-                u.speech.stop();us=i==1;heard=false;controls();
-                Motion.text(u,status,"点「播放示范」听选定读音");
-            }),MATCH,46);u.gap(body,10);
+                us=i==1;changed();
+            }),MATCH,48);u.gap(body,10);
+            guide=u.txt(description(),15,INK,false);
+            u.add(body,guide,MATCH,WRAP);u.gap(body,10);
             demo=u.button("播放示范",AQUA,TEAL,()->play(false));u.add(body,demo,MATCH,49);
             status=u.txt("先听示范，再跟读录音。",15,TEAL,true);
             status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
@@ -88,12 +105,24 @@ final class ReadAlong {
             record=u.button("开始录音",MINT,INK,this::toggle);
             replay=u.button("回放录音",AQUA,TEAL,()->play(true));
             u.add(row,record,0,50,1);u.gap(row,8);u.add(row,replay,0,50,1);u.add(body,row,MATCH,WRAP);
+            feedback=u.add(body,u.col(),MATCH,WRAP);
             u.gap(body,14);
-            u.add(body,u.txt("最长 "+seconds+" 秒，供自己听辨。录音仅临时保留在本机内存中，重录、关闭或切到后台即清除。",14,SUB,false),MATCH,WRAP);
+            u.add(body,u.txt("最长 "+seconds+" 秒。录音仅保留在本机内存中，重录、切换读音、关闭或切到后台即清除。",14,SUB,false),MATCH,WRAP);
             u.gap(body,16);
             u.add(body,u.button("结束练习",INK,WHITE,()->close()),MATCH,48);
             controls();
             dialog=new Popups(u,example?"例句跟读":"单词跟读").content(body,()->{if(session==this)close();});
+        }
+        String description(){
+            if(example)return "例句可回放对照，不参与评分。";
+            String label=card.readings.size()>1?reading.label+"  ":"";
+            return label+PronunciationPanel.transcription(reading,us)+"\n"+
+                    (us?"美式单词可离线评分，点按音素可回听。":"英式发音可回放对照，切到美式可评分。");
+        }
+        void changed(){
+            discard(true);heard=false;
+            Motion.text(u,guide,description());
+            Motion.text(u,status,"点「播放示范」听选定读音。");controls();
         }
         private void enable(TextView button,boolean active){
             Motion.enabled(u,button,active,.54f);
@@ -112,7 +141,17 @@ final class ReadAlong {
             if(playing || replaying){u.speech.stop();return;}
             if(own){
                 if(recording!=null)u.speech.replay(recording,RATE,st->sound(true,st));
-            }else u.speech.play(card,example?card.bilingual.audio:card.primaryReading(),us,PronunciationPanel.speed(u),st->sound(false,st));
+            }else u.speech.play(card,reading,us,PronunciationPanel.speed(u),st->sound(false,st));
+        }
+        void listen(Phone phone){
+            if(session!=this || capture!=null || recording==null || u.speech.session()<0)return;
+            u.speech.stop();
+            short[] part=phone.clip(recording);
+            if(part==null)return;
+            u.speech.replay(part,RATE,st->{
+                if(st==Status.IDLE || st==Status.FAILED)Arrays.fill(part,(short)0);
+                sound(true,st);
+            });
         }
         void sound(boolean own,Status st){
             if(session!=this)return;
@@ -121,7 +160,7 @@ final class ReadAlong {
             if(!own && st==Status.PLAYING)heard=true;
             Motion.text(u,status,st==Status.FAILED?"播放失败，请重试":st==Status.PREPARING?"正在准备声音…":
                     st==Status.PLAYING?(own?"正在回放你的录音":"正在播放示范"):
-                    recording!=null?"可交替播放示范和自己的录音。":heard?"准备好后，点「开始录音」。":"请先听示范。");
+                    summary!=null?summary:heard?"准备好后，点「开始录音」。":"请先听示范。");
             controls();
         }
         void toggle(){
@@ -129,13 +168,13 @@ final class ReadAlong {
             if(capture!=null){
                 capture.stop=true;enable(record,false);Motion.text(u,status,"正在结束录音…");return;
             }
+            discard(false);
             if(a.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED){
                 pending=this;controls();
                 try{permission.launch(Manifest.permission.RECORD_AUDIO);}
                 catch(RuntimeException e){pending=null;Motion.text(u,status,"无法请求麦克风权限，仍可听示范。");controls();}
                 return;
             }
-            discard();
             try{
                 ContextCompat.registerReceiver(a,noisy,new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY),ContextCompat.RECEIVER_NOT_EXPORTED);
                 registered=true;
@@ -146,9 +185,9 @@ final class ReadAlong {
                 if(audio.requestAudioFocus(focus)!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)throw new IllegalStateException();
                 capture=new Capture(this);
                 Motion.text(u,status,"正在打开麦克风…");controls();
-                new Thread(capture,"Chaiciji microphone").start();
+                microphone.execute(capture);
             }catch(RuntimeException e){
-                discard();Motion.text(u,status,"麦克风暂不可用，仍可听示范。");controls();
+                discard(true);Motion.text(u,status,"麦克风暂不可用，仍可听示范。");controls();
             }
         }
         void releaseFocus(){
@@ -163,12 +202,36 @@ final class ReadAlong {
             releaseFocus();capture=null;recording=pcm;controls();
             elapsed.update(pcm==null?0:pcm.length,seconds*RATE);
             if(pcm==null){Motion.text(u,status,"录音未完成，请检查麦克风权限或稍后重试。");return;}
+            if(!example && us){score();return;}
             boolean silent=true;
             for(short sample:pcm)if(Math.abs((int)sample)>32){silent=false;break;}
-            Motion.text(u,status,silent?"录音声音很小，请检查麦克风后重录。":"录音完成，可回放对比或重新录音。");
+            summary=silent?Quality.QUIET.message:"录音完成，可回放对比或重新录音。";
+            Motion.text(u,status,summary);
         }
-        void discard(){
+        void score(){
+            if(session!=this || example || !us || recording==null)return;
+            feedback.removeAllViews();
+            summary="正在本机分析发音…";
+            if(!playing && !replaying)Motion.text(u,status,summary);
+            assessment.assess(card.word,reading.usIpa,recording,report->{
+                if(session!=this || recording==null)return;
+                if(report.quality()==Quality.CLEAR){
+                    summary="评分完成，可回听或重新录音。";
+                    PronunciationPanel.feedback(u,feedback,report,this::listen);
+                }else{
+                    summary=report.quality().message;
+                    if(report.quality()==Quality.UNAVAILABLE){
+                        u.gap(feedback,8);u.add(feedback,u.button("重试评分",WASH,INK,this::score),MATCH,48);
+                    }
+                }
+                if(!playing && !replaying)Motion.text(u,status,summary);
+            });
+        }
+        void discard(boolean release){
+            if(release)assessment.release();else assessment.cancel();
             u.speech.stop();
+            summary=null;
+            if(feedback!=null)feedback.removeAllViews();
             if(elapsed!=null)elapsed.update(0,seconds);
             if(capture!=null){capture.cancel=true;capture.stop=true;capture=null;}
             releaseFocus();
@@ -213,7 +276,7 @@ final class ReadAlong {
                             used+=count;
                             if(count==0)SystemClock.sleep(16);
                         }
-                        success=!cancel && used>=RATE/6;
+                        success=!cancel && used>1;
                     }
                 }
             }catch(RuntimeException ignored){success=false;}

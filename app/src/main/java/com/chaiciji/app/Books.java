@@ -74,9 +74,11 @@ final class Books {
         final String name;
         final List<Card> words;
         final Map<Integer,Progress> learned=new LinkedHashMap<>();
-        final Set<Integer> mistakes=new LinkedHashSet<>();
+        final Map<Integer,Long> lastMistake=new LinkedHashMap<>();
+        final Set<Integer> mistakes=lastMistake.keySet();
         final Map<Integer,Card> user=new HashMap<>();
         final Map<Integer,String> overrides=new HashMap<>();
+        final Map<Integer,Long> customPriority=new LinkedHashMap<>();
         final ExamPlan plan;
         final long date;
         int required,fresh,repeated,answered,right,mastered,days;
@@ -104,14 +106,28 @@ final class Books {
             return album!=null && Priority.reserved(album.active,id);
         }
         Card next(WordIndex index,boolean review,long now){
+            return next(index,review,now,null);
+        }
+        Card next(WordIndex index,boolean review,long now,Mastery history){
             if(review){
                 Progress best=null;
                 for(Progress p:learned.values())if(p.dueBefore(best,now))best=p;
                 if(best!=null)return card(index,best.id);
             }else{
+                for(int id:customPriority.keySet())if(!learned.containsKey(id))return user.get(id);
                 if(album!=null)for(int id:album.queued.keySet())if(!learned.containsKey(id) && !reserved(id))return card(index,id);
-                if(album!=null)for(int id:album.counts.keySet())if(!learned.containsKey(id))return card(index,id);
-                for(Card w:words)if(!learned.containsKey(w.id) && !reserved(w.id))return w;
+                // Collected cards remain a separate tier, even if all are familiar.
+                Card deferred=null;
+                if(album!=null)for(int cardId:album.counts.keySet())if(!learned.containsKey(cardId)){
+                    if(history==null || !history.confirmedElsewhere(id,cardId))return card(index,cardId);
+                    if(deferred==null)deferred=card(index,cardId);
+                }
+                if(deferred!=null)return deferred;
+                for(Card w:words)if(!learned.containsKey(w.id) && !reserved(w.id)){
+                    if(history==null || !history.confirmedElsewhere(id,w.id))return w;
+                    if(deferred==null)deferred=w;
+                }
+                return deferred;
             }
             return null;
         }
@@ -131,17 +147,27 @@ final class Books {
                 v.overrides.put(card.id,c.getString(3));
             }
         }
-        try(Cursor c=db.rawQuery("SELECT book,card,reviews,streak,min(coalesce(early,due),coalesce(q.at,due)),wrong "+
-                "FROM book_progress LEFT JOIN priority q USING(book,card) ORDER BY 5,card",null)){
+        try(Cursor c=db.rawQuery("SELECT t.book,-t.id,q.at FROM custom_priority q JOIN book_terms t ON t.id=q.term "+
+                "ORDER BY q.at,q.rowid",null)){
+            while(c.moveToNext())shelf.get(c.getInt(0)).customPriority.put(c.getInt(1),c.getLong(2));
+        }
+        try(Cursor c=db.rawQuery("SELECT p.book,p.card,reviews,streak,min(coalesce(early,due),coalesce(q.at,due)),wrong,"+
+                "CASE WHEN wrong=1 THEN max("+
+                "coalesce((SELECT max(r.at) FROM book_reviews r WHERE r.book=p.book AND r.card=p.card AND grade=0),0),"+
+                "coalesce((SELECT max(a.at) FROM book_answers a WHERE a.book=p.book AND a.card=p.card AND correct=0),0)) END "+
+                "FROM book_progress p LEFT JOIN priority q USING(book,card) ORDER BY 5,p.card",null)){
             while(c.moveToNext()){
                 Volume v=shelf.get(c.getInt(0));
                 int id=c.getInt(1);
                 // A withdrawn membership can retain its ledger. Only available
                 // words participate in the current plan and its review lists.
                 if(v.card(index,id)==null)continue;
-                v.learned.put(id,new Progress(id,c.getInt(2),c.getInt(3),c.getLong(4)));
+                Long requested=v.customPriority.get(id);
+                long due=c.getLong(4);
+                Progress progress=new Progress(id,c.getInt(2),c.getInt(3),requested==null?due:Math.min(due,requested));
+                v.learned.put(id,requested==null?progress:progress.ordered(ReviewOrder.MANUAL));
                 if(c.getInt(3)>=2)v.mastered++;
-                if(c.getInt(5)!=0)v.mistakes.add(id);
+                if(c.getInt(5)!=0)v.lastMistake.put(id,c.getLong(6));
             }
         }
         try(Cursor c=db.rawQuery("SELECT book,SUM(first),SUM(1-first) FROM book_reviews WHERE day=? GROUP BY book",args(date))){
@@ -176,6 +202,15 @@ final class Books {
         for(int i=0;i<values.length;i++)out[i]=Long.toString(values[i]);
         return out;
     }
+    /** Both new words and reviews are eligible. Tests alone never add a word to today's pool. */
+    static List<Quiz.Question> quickQuiz(SQLiteDatabase db,Volume volume,Random rng){
+        if(volume.custom())return List.of();
+        Set<Integer> reviewed=new HashSet<>();
+        try(Cursor c=db.rawQuery("SELECT card FROM book_reviews WHERE day=? AND book=?",args(volume.date,volume.id))){
+            while(c.moveToNext())reviewed.add(c.getInt(0));
+        }
+        return Quiz.today(volume.words,reviewed,rng);
+    }
     private static void checkGoal(Store.Local store,SQLiteDatabase db,int book,long now){
         long day=Learning.day(now);
         if(book<FIRST_CUSTOM && Games.achieved(db,book,day))return;
@@ -208,6 +243,9 @@ final class Books {
         throw new IllegalArgumentException("单词不在这本词书里");
     }
     static boolean grade(Store.Local store,int book,int id,int expected,int grade,long now){
+        return grade(store,book,id,expected,grade,now,0);
+    }
+    static boolean grade(Store.Local store,int book,int id,int expected,int grade,long now,long elapsed){
         SQLiteDatabase db=store.getWritableDatabase();
         db.beginTransaction();
         try{
@@ -217,7 +255,8 @@ final class Books {
                 if(c.moveToFirst())old=new Progress(id,c.getInt(0),c.getInt(1),c.getLong(2));
             }
             if(old.reviews!=expected)return false;
-            Progress next=rate(old,1,grade,now);
+            boolean missed=grade==2 && expected>0 && WeakWords.afterMiss(db,book,-1,id,now);
+            Progress next=rate(old,1,grade,now,missed);
             db.execSQL("INSERT INTO book_progress VALUES(?,?,?,?,?,NULL,?) ON CONFLICT(book,card) DO UPDATE SET "+
                     "reviews=excluded.reviews,streak=excluded.streak,due=excluded.due,early=NULL,"+
                     "wrong=CASE WHEN excluded.wrong=1 THEN 1 WHEN excluded.streak>=2 THEN 0 ELSE wrong END",
@@ -225,11 +264,22 @@ final class Books {
             db.execSQL("INSERT INTO book_reviews VALUES(NULL,?,?,?,?,?,?,?)",new Object[]{
                     book,id,now,Learning.day(now),expected==0?1:0,grade,next.due});
             Album.grade(db,book,next,now);
-            if(book<FIRST_CUSTOM)Priority.clear(db,book,id);
+            StudyTime.record(db,book,expected==0,Learning.day(now),elapsed);
+            Priority.clear(db,book,id);
             checkGoal(store,db,book,now);
             db.setTransactionSuccessful();
             return true;
         }finally{db.endTransaction();}
+    }
+    /** Return the first committed answer, including an empty reveal. A stale daily prompt has no answer. */
+    static String submitQuizAnswer(Store.Local store,int book,Quiz.Question question,String quiz,int slot,
+                                   String response,Long day,long now){
+        if(day!=null && day!=Learning.day(now))return null;
+        int id=question.word.id;
+        if(answer(store,book,id,quiz,slot,question.kind,response,now))return response;
+        return android.database.DatabaseUtils.stringForQuery(store.getReadableDatabase(),
+                "SELECT response FROM book_answers WHERE quiz=? AND slot=? AND book=? AND card=?",
+                new String[]{quiz,""+slot,""+book,""+id});
     }
     static boolean answer(Store.Local store,int book,int id,String quiz,int slot,int kind,String response,long now){
         SQLiteDatabase db=store.getWritableDatabase();
@@ -245,6 +295,7 @@ final class Books {
             if(right)db.execSQL("UPDATE book_progress SET wrong=0 WHERE book=? AND card=?",new Object[]{book,id});
             else{
                 long early=Learning.tomorrow(now);
+                SyncStore.deadline(db,quiz,slot,early);
                 db.execSQL("UPDATE book_progress SET wrong=1,early=CASE WHEN coalesce(early,due)>? THEN ? ELSE early END "+
                         "WHERE book=? AND card=?",new Object[]{early,early,book,id});
             }

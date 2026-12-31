@@ -12,7 +12,8 @@ import static com.chaiciji.app.WeakWords.*;
 
 /** Browsing and recall are read-only. A round never creates a quiz or a rating. */
 final class WeakPages {
-    static final String ORDER="已到期的词中，先复习手动优先的词，再复习近 7 天答错或忘记的词，接着是模糊的词。同一档按到期时间排序。";
+    static final String ORDER="只排已到期的词。手动优先的词排最前，随后按反复失误、单次失误、模糊、其他词的顺序复习。同一档先复习更早到期的词。\n\n"+
+            "同一词书、同一模式下，近 7 天正式测试首次作答错误和自评忘记合计至少 2 次，最近一次仍答错或忘记，就算反复失误。正式答对或自评记住会解除该标记，自评模糊则按模糊处理。";
     private final Screens s;
     private final MainActivity a;
     private final Ui u;
@@ -34,6 +35,7 @@ final class WeakPages {
     }
     private String source(Entry e){return name(e.book)+(e.book==CET?" · "+MODES[e.mode]:"");}
     private String reason(Entry e){
+        if(e.order()==ReviewOrder.REPEATED)return "反复失误";
         return e.reason==INCORRECT?"测试答错":e.reason==FORGOT?"忘记了":"有点模糊";
     }
     void link(LinearLayout parent,int volume,int scope){

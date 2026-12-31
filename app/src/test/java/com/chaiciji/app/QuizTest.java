@@ -61,6 +61,30 @@ public class QuizTest {
         assertEquals(Quiz.SPELL,single.get(0).kind);
         assertTrue(Quiz.draw(List.of(a),List.of(a),all,Quiz.CHOICE,5,new Random()).isEmpty());
     }
+    @Test public void todaysRoundUsesOnlyReviewedBookCardsEvenForDistractors(){
+        List<Card> book=List.of(card(1,"air","空气",""),card(2,"heir","继承人",""),
+                card(3,"heir","继承者",""),card(4,"pen","钢笔",""),card(5,"cloud","云",""),
+                card(6,"food","食物",""),card(7,"silver","白银",""),card(8,"egg","鸡蛋",""));
+        assertTrue(Quiz.today(book,Set.of(9),new Random(2)).isEmpty());
+        List<Quiz.Question> one=Quiz.today(book,Set.of(1),new Random(1));
+        assertEquals(1,one.size());assertEquals(Quiz.SPELL,one.get(0).kind);
+        assertTrue(one.get(0).hint); // The other homophone was not studied today.
+        assertEquals(1,Quiz.today(book,Set.of(2,3),new Random(1)).size());
+        Set<Integer> reviewed=Set.of(1,2,3,4,5,6,7,9);
+        for(int seed=0;seed<30;seed++){
+            List<Quiz.Question> round=Quiz.today(book,reviewed,new Random(seed));
+            assertEquals(5,round.size());
+            Set<String> seen=new HashSet<>();
+            for(int i=0;i<round.size();i++){
+                Quiz.Question q=round.get(i);
+                assertTrue(seen.add(q.word.spell));
+                assertTrue(reviewed.contains(q.word.id));
+                assertTrue(q.kind==Quiz.CHOICE || q.kind==Quiz.SPELL);
+                if(i>0)assertNotEquals(round.get(i-1).kind,q.kind);
+                for(Card option:q.options)assertTrue(reviewed.contains(option.id));
+            }
+        }
+    }
     @Test public void equivalentDefinitionsAreRuledOutWithoutReshufflingTheWholeBookForEveryWord(){
         List<Card> all=new ArrayList<>();
         for(int i=0;i<250;i++)all.add(card(i+1,"word"+i,"同一种释义",""));

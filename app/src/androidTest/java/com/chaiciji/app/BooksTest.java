@@ -25,6 +25,54 @@ public class BooksTest {
     }
     @After public void close(){store.close();}
 
+    @Test public void expiredQuizCannotScoreAfterMidnightAndRestoreKeepsTheFirstAnswer(){
+        Books.goal(store,1,1,null,now);
+        Books.grade(store,1,100012,0,2,now);
+        Quiz.Question q=Books.quickQuiz(db,store.state().books.get(1),new Random(0)).get(0);
+        String uid=UUID.randomUUID().toString();
+        assertNull(Books.submitQuizAnswer(store,1,q,uid,0,"ability",day,Learning.tomorrow(now)));
+        assertEquals(0,store.state().books.get(1).answered);
+        assertEquals("",Books.submitQuizAnswer(store,1,q,uid,0,"",day,now));
+        assertEquals("",Books.submitQuizAnswer(store,1,q,uid,0,"ability",day,now));
+        State state=store.state();
+        Books.Volume v=state.books.get(1);
+        assertEquals(1,v.answered);assertEquals(0,v.right);
+        assertTrue(v.mistakes.contains(100012));
+        assertTrue(state.learning.achieved);
+        assertEquals(1,v.learned.get(100012).reviews);
+        assertTrue(v.learned.get(100012).due<=Learning.tomorrow(now));
+    }
+
+    @Test public void quickRoundsUseTodaysNewAndReviewedWordsOfOneBookOnly(){
+        for(int book=1;book<Books.FIRST_CUSTOM;book++){
+            Books.Volume v=store.state().books.get(book);
+            assertTrue(Books.quickQuiz(db,v,new Random(0)).isEmpty());
+            List<Card> unique=new ArrayList<>();
+            Set<String> spells=new HashSet<>();
+            for(Card c:v.words)if(spells.add(c.spell)){
+                unique.add(c);if(unique.size()==3)break;
+            }
+            int old=unique.get(0).id,review=unique.get(1).id,fresh=unique.get(2).id;
+            long earlier=now-2*DAY;
+            Books.grade(store,book,old,0,2,earlier);
+            Books.grade(store,book,review,0,2,earlier);
+            Books.grade(store,book,review,1,2,now);
+            Books.grade(store,book,fresh,0,2,now);
+            Books.grade(store,book,fresh,1,2,now);
+            Books.answer(store,book,old,UUID.randomUUID().toString(),0,Quiz.SPELL,"?",now);
+            v=store.state().books.get(book);
+            List<Quiz.Question> questions=Books.quickQuiz(db,v,new Random(1));
+            assertEquals(2,questions.size());
+            assertEquals(Set.of(fresh,review),Set.of(questions.get(0).word.id,questions.get(1).word.id));
+            Books.Volume tomorrow=Books.read(db,catalog.dictionary,Learning.tomorrow(now)).get(book);
+            assertTrue(Books.quickQuiz(db,tomorrow,new Random(1)).isEmpty());
+        }
+        int custom=Notebooks.create(store,"自定义范围");
+        Notebooks.add(store,custom,List.of(BookImport.Entry.reference(catalog.byId[2778])));
+        Books.grade(store,custom,store.state().books.get(custom).words.get(0).id,0,2,now);
+        assertTrue(Books.quickQuiz(db,store.state().books.get(custom),new Random(0)).isEmpty());
+    }
+
     @Test public void customBookCRUDKeepsItsTermsSeparateAndDeletesOnlyTheChosenHistory() throws Exception {
         int a=Notebooks.create(store,"  技术英语 "),b=Notebooks.create(store,"生活");
         assertEquals("技术英语",store.state().books.get(a).name);

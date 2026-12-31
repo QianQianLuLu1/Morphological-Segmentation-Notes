@@ -14,6 +14,7 @@ final class BookPlanPage {
     private final Screens s;
     private final Ui u;
     private EditText manual,reserve;
+    private GoalSuggestion timing;
     private TextView date,preview;
     private long exam;
     private DatePickerDialog picker;
@@ -21,6 +22,7 @@ final class BookPlanPage {
     void save(Bundle b){
         if(!"bookPlan".equals(s.route))return;
         b.putString("volumeManual",manual.getText().toString());
+        b.putString("volumeMinutes",timing.draft());
         b.putString("volumeDays",reserve.getText().toString());b.putLong("volumeExam",exam);
         if(picker!=null && picker.isShowing()){
             DatePicker dp=picker.getDatePicker();
@@ -40,7 +42,10 @@ final class BookPlanPage {
         u.add(daily,u.txt(v.name+" · 手动目标",18,INK,true),MATCH,WRAP);u.gap(daily,12);
         manual=input(daily,"每日新词数",draft!=null?draft.getString("volumeManual"):""+v.target,3);
         u.gap(daily,9);u.add(daily,u.txt("每天 1 至 999 个新词，剩余不足时以实际数量为准。",14,SUB,false),MATCH,WRAP);
-        u.gap(daily,12);u.add(daily,u.button("保存目标",MINT,INK,()->apply(v.plan)),MATCH,48);u.add(body,daily,MATCH,WRAP);
+        timing=new GoalSuggestion(s,daily,v.id,manual,draft==null?null:draft.getString("volumeMinutes"));
+        u.gap(daily,12);u.add(daily,u.button("保存目标",MINT,INK,()->apply(v.plan,true)),MATCH,48);
+        s.studyPages.unfamiliarPreference(daily,v.id);
+        u.add(body,daily,MATCH,WRAP);
         u.gap(body,15);u.add(plan,u.txt("备考计划",18,INK,true),MATCH,WRAP);u.gap(plan,8);
         u.add(plan,u.txt("按剩余词量和学习天数自动安排。复习期暂停自动学新词，考试后恢复上方手动目标。",14,SUB,false),MATCH,WRAP);
         u.gap(plan,13);
@@ -56,11 +61,11 @@ final class BookPlanPage {
         u.add(plan,u.button(v.plan==null?"启用备考计划":"更新备考计划",INK,WHITE,()->{
             ExamPlan next=proposed();
             if(next==null){a.toast("请选择未来的考试日期并填写复习天数");return;}
-            apply(next);
+            apply(next,false);
         }),MATCH,48);
         if(v.plan!=null){
             u.gap(plan,10);
-            u.add(plan,u.button("结束备考计划",BLUSH,INK,()->apply(null)),MATCH,48);
+            u.add(plan,u.button("结束备考计划",BLUSH,INK,()->apply(null,false)),MATCH,48);
         }
         u.add(body,plan,MATCH,WRAP);
         refresh();
@@ -86,14 +91,15 @@ final class BookPlanPage {
         else Motion.text(u,preview,a.getString(R.string.book_forecast,v.remaining(),p.reserve,
                 p.days(v.date)==0?"已进入复习期":a.getString(R.string.book_new_goal,p.target(v.date,v.remaining(),v.fresh))));
     }
-    private void apply(ExamPlan plan){
-        int target;
-        try{target=Integer.parseInt(manual.getText().toString());}catch(NumberFormatException e){target=0;}
+    void refreshTiming(){if(timing!=null)timing.refresh();}
+    private void apply(ExamPlan plan,boolean saveManual){
+        int target=pages.book().target;
+        if(saveManual)try{target=Integer.parseInt(manual.getText().toString());}catch(NumberFormatException e){target=0;}
         if(target<1 || target>Learning.MAX){a.toast("每日新词数请填 1 至 999");return;}
         u.dismissKeyboard(manual);
         int id=pages.book().id,count=target;
         long now=System.currentTimeMillis();
-        a.update(db->Books.goal(db,id,count,plan,now),action->{
+        a.updateLearning(db->Books.goal(db,id,count,plan,now),action->{
             pages.dashboard();a.toast(plan==null?"已使用手动目标":"已保存，当前按备考计划学习");
         });
     }

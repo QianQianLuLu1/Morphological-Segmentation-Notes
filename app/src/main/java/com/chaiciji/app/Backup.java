@@ -12,8 +12,8 @@ import static com.chaiciji.app.Store.*;
 
 /** Logical, versioned archive. A document provides values only, never SQL, paths or a database. */
 final class Backup {
-    private static final int FORMAT=4, V3_TABLES=23, V2_TABLES=16;
-    private static final int LEGACY_TABLES=11;
+    private static final int FORMAT=5;
+    private static final int[] PREVIOUS_TABLE_COUNTS={0,11,16,23,32};
     static final long MAX_BYTES=128L*1024*1024;
     private static final long MAX_ROWS=5_000_000;
     private static final String MAGIC="CHAICIJI-STUDY";
@@ -39,7 +39,7 @@ final class Backup {
         new Table("book_owned","iiiii"),new Table("book_finishes","iiiiin"),
         new Table("book_packs","iiiiii"),new Table("book_draws","iiin"),new Table("priority","iiii"),
         new Table("book_goal_days","ii"),new Table("play_rounds","siiiiii"),new Table("play_questions","siiiisis"),
-        new Table("book_themes","ii")
+        new Table("book_themes","ii"),new Table("custom_priority","ii")
     };
     static final class Report {
         final String digest;
@@ -71,7 +71,7 @@ final class Backup {
             bookAnswers=longForQuery(db,"SELECT COUNT(*) FROM book_answers",null);
             flash=longForQuery(db,"SELECT COUNT(*) FROM finishes",null);
             gold=longForQuery(db,"SELECT COUNT(*) FROM finishes WHERE hits=2",null);
-            queued=longForQuery(db,"SELECT COUNT(*) FROM priority",null);
+            queued=longForQuery(db,"SELECT (SELECT COUNT(*) FROM priority)+(SELECT COUNT(*) FROM custom_priority)",null);
             stars=longForQuery(db,"SELECT COUNT(*) FROM play_rounds WHERE won=1",null);
             bookPacks=longForQuery(db,"SELECT COUNT(*) FROM book_packs",null);
             bookFlash=longForQuery(db,"SELECT COUNT(*) FROM book_finishes",null);
@@ -167,8 +167,10 @@ final class Backup {
             long created=in.readLong();
             int cards=in.readInt();byte[] expected=new byte[32];in.readFully(expected);
             if(!MessageDigest.isEqual(identity(catalog,cards),expected))throw new IOException("备份中的词卡编号与当前词库不一致");
+            db.execSQL("UPDATE sync_meta SET capture=0");
             for(int i=TABLES.length-1;i>=0;i--)db.delete(TABLES[i].name,null,null);
-            for(int i=0;i<(format==1?LEGACY_TABLES:format==2?V2_TABLES:format==3?V3_TABLES:TABLES.length);i++){
+            int tables=format==FORMAT?TABLES.length:PREVIOUS_TABLE_COUNTS[format];
+            for(int i=0;i<tables;i++){
                 Table table=TABLES[i];
                 if(!table.name.equals(in.readUTF()))throw invalid();
                 long count=in.readLong();
@@ -197,6 +199,7 @@ final class Backup {
             if(format<4){Album.backfill(db);Games.backfill(db);}
             validateGames(db,catalog.dictionary);
             validateAlbums(db,catalog.dictionary);
+            db.execSQL("UPDATE sync_meta SET capture=1");
             return created;
         }
     }
@@ -436,13 +439,25 @@ final class Backup {
                 "SELECT card,gold_day FROM finishes WHERE hits=2 EXCEPT SELECT card,day FROM attempts WHERE correct=1 AND prior=1");
     }
     static Report inspect(Local store,File file) throws IOException {
+        return inspect(store.context,store.catalog,file);
+    }
+    static void validateMerged(SQLiteDatabase db,Catalog catalog)throws IOException{
+        validate(db,catalog.byId.length-1);
+        validateBooks(db,catalog.dictionary);
+        validateFinishes(db);
+        validateGames(db,catalog.dictionary);
+        validateAlbums(db,catalog.dictionary);
+    }
+    // Independent of the live database. Scheduled jobs can validate a snapshot
+    // on their own worker while grades continue to be committed.
+    static Report inspect(android.content.Context context,Catalog catalog,File file) throws IOException {
         String digest=verify(file);
-        File stage=File.createTempFile("ccj-check-",".db",store.context.getCacheDir());
-        try(Local local=new Local(store.context,store.catalog,stage.getAbsolutePath())){
+        File stage=File.createTempFile("ccj-check-",".db",context.getCacheDir());
+        try(Local local=new Local(context,catalog,stage.getAbsolutePath())){
             SQLiteDatabase db=local.getWritableDatabase();
             db.beginTransaction();
             try{
-                long created=read(db,store.catalog,file);
+                long created=read(db,catalog,file);
                 return new Report(db,created,digest);
             }finally{db.endTransaction();} // Preview is disposable. Never commit to the live database.
         }catch(SQLiteConstraintException e){throw invalid();}
@@ -470,10 +485,13 @@ final class Backup {
             db.beginTransaction();
             try{
                 read(db,store.catalog,file);
+                SyncStore.restored(db);
+                StudyTime.clear(db);
                 db.execSQL("INSERT OR REPLACE INTO restore_undo VALUES(1,?)",new Object[]{undo.getName()});
                 db.setTransactionSuccessful();
             }finally{db.endTransaction();}
             committed=true;
+            FolderSync.restored(store.context);
         }finally{
             // Only retire the old generation after the replacement and its undo pointer commit together.
             File discard=committed?old:undo;

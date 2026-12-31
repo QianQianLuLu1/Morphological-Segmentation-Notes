@@ -36,6 +36,54 @@ public class WeakWordsTest {
         Learning.answer(db,round,0,response,at);return round;
     }
 
+    @Test public void repeatedFailuresCountOnlyThisWeeksFirstSubmissionsAndDoNotChangeDueDates(){
+        long now=noon(0);
+        rate(1,0,0,noon(7)); // Outside the seven local dates.
+        rate(1,0,0,noon(6));
+        rate(2,0,0,noon(6)+1000);
+        long original=store.state().modes.get(0).get(2).due;
+        Quiz.Round round=answer(2,0,"?",noon(1));
+        Learning.answer(db,round,0,"?",noon(1)+1);
+        State state=store.state();
+        assertEquals(ReviewOrder.MISSED,state.modes.get(0).get(1).order);
+        assertEquals(ReviewOrder.REPEATED,state.modes.get(0).get(2).order);
+        assertEquals(original,state.modes.get(0).get(2).due);
+        assertEquals(2,Today.next(state,0,now).word.id);
+        WeakWords.Entry first=state.weak.list(0,0).get(0);
+        assertEquals(2,first.card);assertEquals(1,first.errors);assertEquals(1,first.forgotten);
+        assertEquals(PriorityDrill.Reason.REPEATED,PriorityDrill.select(state,0).get(0).reason());
+        Priority.set(store,0,1,0,true,now);
+        assertEquals(1,Today.next(store.state(),0,now).word.id);
+        Priority.set(store,0,1,0,false,now);
+        answer(2,0,state.card(2).word,now);
+        state=store.state();
+        assertEquals(ReviewOrder.NORMAL,state.modes.get(0).get(2).order);
+        assertEquals(original,state.modes.get(0).get(2).due);
+        assertEquals(1,Today.next(state,0,now).word.id);
+    }
+
+    @Test public void theSameCardHasIndependentCountsInEachModeAndBook(){
+        int id=store.state().books.get(1).words.stream().filter(c->c.level>0).findFirst().get().id;
+        rate(id,0,0,noon(4));
+        store.add(id,2);
+        store.grade(2,store.state().modes.get(2).get(id),0,noon(3));
+        Books.grade(store,1,id,0,0,noon(2));
+        State state=store.state();
+        WeakWords.Entry combined=state.weak.list(0,-1).get(0);
+        assertEquals(2,combined.forgotten);
+        assertEquals(ReviewOrder.MISSED,combined.order());
+        assertEquals(PriorityDrill.Reason.MISSED,PriorityDrill.select(state,0).get(0).reason());
+        assertEquals(ReviewOrder.MISSED,state.books.get(1).learned.get(id).order);
+        Books.answer(store,1,id,UUID.randomUUID().toString(),0,Quiz.SPELL,"?",noon(1));
+        state=store.state();
+        assertEquals(ReviewOrder.REPEATED,state.books.get(1).learned.get(id).order);
+        assertEquals(ReviewOrder.MISSED,state.weak.list(0,-1).get(0).order());
+        Books.grade(store,1,id,1,1,noon(0));
+        assertEquals(ReviewOrder.FUZZY,store.state().books.get(1).learned.get(id).order);
+        Books.grade(store,1,id,2,2,noon(0)+1);
+        assertEquals(ReviewOrder.NORMAL,store.state().books.get(1).learned.get(id).order);
+    }
+
     @Test public void dueOrderRespectsManualThenFailedThenFuzzyWithoutPullingFutureCardsForward(){
         long t=noon(0);
         rate(1,0,2,noon(5)); // oldest due
@@ -67,6 +115,72 @@ public class WeakWordsTest {
         Priority.set(store,0,7,0,true,t);
         assertEquals(7,store.state().next(0,true,t).id);
         assertEquals(4,Today.next(store.state(),0,t).word.id);
+    }
+
+    @Test public void masteryUsesOnlySubmittedFirstAnswersOnTheLastSevenLocalDates(){
+        for(int id:new int[]{1,2,3}){
+            rate(id,0,2,noon(10));
+            rate(id,0,2,noon(9));
+        }
+        answer(1,0,"?",noon(7));
+        Quiz.Round first=answer(2,0,"?",noon(6));
+        String correct=store.state().card(2).word;
+        Learning.answer(db,first,0,correct,noon(5));
+        rate(2,0,2,noon(1));
+        answer(3,0,store.state().card(3).word,noon(0));
+        State state=store.state();
+        assertTrue(state.weak.list(0,-1).isEmpty());
+        int mastered=Statistics.read(db,0,state.learning.date,0).mastered;
+        assertEquals(3,mastered);
+        Mastery.Summary result=state.mastery.summary(0,0,mastered);
+        assertEquals(1,result.untested);assertEquals(1,result.right);
+        assertEquals(1,result.missed.size());assertEquals(2,result.missed.get(0).card);
+        answer(2,0,correct,noon(0));
+        assertTrue(store.state().mastery.missed(0,-1).isEmpty());
+    }
+
+    @Test public void lastAnswerChangesOnlyOneIntervalAndDoesNotOverrideManualPriority(){
+        int id=store.state().books.get(1).words.stream().filter(c->c.level>0).findFirst().get().id;
+        rate(id,2,2,noon(12));
+        rate(id,2,2,noon(9));
+        answer(id,2,"?",noon(1));
+        Priority.set(store,0,id,2,true,noon(0)-1);
+        State s=store.state();
+        assertTrue(s.weak.afterMiss(0,2,id));
+        Progress p=s.modes.get(2).get(id);
+        assertEquals(ReviewOrder.MANUAL,p.order);
+        assertEquals("3 天后",nextInterval(p,2,2,true));
+        store.grade(2,p,2,noon(0));
+        s=store.state();
+        assertEquals(noon(0)+3*DAY,s.modes.get(2).get(id).due);
+        assertFalse(s.weak.afterMiss(0,2,id));
+        rate(id,2,2,noon(0)+1);
+        assertEquals(noon(0)+1+56*DAY,store.state().modes.get(2).get(id).due);
+        Books.grade(store,1,id,0,2,noon(14));
+        Books.grade(store,1,id,1,2,noon(10));
+        Books.answer(store,1,id,UUID.randomUUID().toString(),0,Quiz.SPELL,"?",noon(1));
+        Books.grade(store,1,id,2,2,noon(0));
+        assertEquals(noon(0)+3*DAY,store.state().books.get(1).learned.get(id).due);
+    }
+
+    @Test public void delayedAnswersUseFirstRatingOfSelectedScopeAndFirstQualifyingAttempt(){
+        int id=store.state().books.get(1).words.stream().filter(c->c.level>0).findFirst().get().id;
+        String word=store.state().card(id).word;
+        rate(id,0,2,noon(40));
+        answer(id,0,word,noon(30));
+        answer(id,0,"?",noon(29));
+        answer(id,0,word,noon(28));
+        store.add(id,2);
+        store.grade(2,store.state().modes.get(2).get(id),2,noon(6));
+        answer(id,2,word,noon(0));
+        Books.grade(store,1,id,0,2,noon(7));
+        Books.answer(store,1,id,UUID.randomUUID().toString(),0,Quiz.SPELL,word,noon(0));
+        long today=Learning.day(noon(0));
+        Statistics.FollowUp all=Statistics.read(db,-1,today,-1).followUp;
+        assertEquals(2,all.tested());assertEquals(1,all.right);
+        assertEquals(0,Statistics.read(db,-1,today,0).followUp.right);
+        assertEquals(0,Statistics.read(db,2,today,0).followUp.tested());
+        assertEquals(1,Statistics.read(db,-1,today,1).followUp.right);
     }
 
     @Test public void otherBooksPreferWeakDueCardsIndependently(){
@@ -179,8 +293,10 @@ public class WeakWordsTest {
         rate(1,2,2,noon(1));rate(2,2,2,noon(1));
         long original=store.state().modes.get(2).get(2).due;
         answer(2,2,"?",t);
+        answer(2,2,"?",t+1);
         State s=store.state();
         long early=Learning.tomorrow(t);
+        assertEquals(ReviewOrder.REPEATED,s.modes.get(2).get(2).order);
         assertEquals(early,s.modes.get(2).get(2).due);
         assertNull(s.next(2,false,early-1));
         assertEquals(2,s.next(2,false,early).id);
@@ -189,7 +305,7 @@ public class WeakWordsTest {
         assertEquals(1,s.modes.get(2).get(2).streak);
         assertEquals(original,android.database.DatabaseUtils.longForQuery(db,
                 "SELECT due FROM progress WHERE card=2 AND mode=2",null));
-        answer(2,2,s.card(2).word,t+1);
+        answer(2,2,s.card(2).word,t+2);
         assertTrue(store.state().weak.list(0,-1).isEmpty());
         assertEquals(early,store.state().modes.get(2).get(2).due);
     }

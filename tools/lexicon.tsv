@@ -129,7 +129,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 128	19	2	aisle		4	aisle	aɪl	n. 走廊，侧廊，过道	Would you prefer an aisle seat?			7161	4484	0	1			原创	128		1
 129	19	3	akin		6	akin	əˈkɪn	adj. 同类的，同族的，同源的	The feeling was akin to relief.			9616	7884	0	1			原创	129		1
 130	19	4	alarm		4	alarm	əˈlɑrm	n. 惊恐，警报，警钟　vt. 使惊恐，警告	I set my alarm for seven.			3004	3693	1	3			原创	130		1
-131	19	5	album		4	album	ˈælbəm	n. 粘贴簿，唱片套	She keeps old photographs in an album.			2991	2215	0	4			原创	131		1
+131	19	5	album		4	album	ˈælbəm	n. 相册，集邮册，音乐专辑，粘贴簿	She keeps old photographs in an album.			2991	2215	0	4			原创	131		1
 132	19	6	alcohol	alcoholic	4	alcohol	ˈælkəˌhɑl	n. 酒精，酒	The label states the alcohol content.		alcoholic	2654	2191	1	3			原创	132		1
 133	19	7	ale		6	ale	eɪl	n. 麦芽酒	The village is famous for its local ale.			6628	12830	0	1			原创	133		1
 134	19	8	alert		4	alert	əˈlɜrt	adj. 警觉的，灵敏的，留心的　n. 警报　vt. 使警觉，通知，使意识到	Stay alert for cyclists at this crossing.			4966	5318	0	3			原创	134		1
@@ -166,7 +166,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 165	19	39	alternative		4	alternative	ɔlˈtɜrnətɪv	n. 两者择一，供替代的选择　adj. 两者择一的，供选择的	Cycling is a cheap alternative to driving.			1752	2073	1	4			原创	165		1
 166	19	40	although		4	although	ˌɔlˈðoʊ	conj. 虽然，尽管	Although it rained, we enjoyed the picnic.			197	378	1	5			原创	166		1
 167	19	41	altitude		4	altitude	ˈæltəˌtud	n. 高度，海拔，高处	The plane lost altitude rapidly.			8085	6370	0	1			原创	167		1
-168	19	42	altogether		4	altogether	ˌɔltəˈɡɛðər	adv. 完全地，总而言之	We spent fifty dollars altogether.			2575	3801	1	3			原创	168		1
+168	19	42	altogether		4	altogether	ˌɔltəˈɡɛðər	adv. 总共，完全地，总而言之	We spent fifty dollars altogether.			2575	3801	1	3			原创	168		1
 169	20	1	alumin(i)um		4	aluminum	əˈlumənəm	n. 铝	The bicycle has a light aluminum frame.	aluminium		0	4241	0	0			原创	169	常用于易拉罐的轻金属	1
 170	20	2	always		4	always	ˈɔlˌweɪz	adv. 总是，始终	She always carries a spare pen.			185	206	1	5			原创	170		1
 171	20	3	am		4	am	æm	v. 是（be 的第一人称单数现在式）	I am ready for the next lesson.			3465	1192	0	0			原创	171	主语为 I 的现在时系动词	1
@@ -293,7 +293,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 292	22	40	ash		4	ash	æʃ	n. 灰，灰烬	A fine layer of ash covered the ground.			4713	4577	0	2			原创	292	物体燃尽后留下的粉末	1
 293	22	41	ashamed		4	ashamed	əˈʃeɪmd	adj. 惭愧的，羞耻的	I felt ashamed of my rude behavior.			5292	5651	1	2			原创	293		1
 294	22	42	ashore		4	ashore	əˈʃɔr	adv. 向岸，在岸上	His boat was washed ashore on a desert island.			7699	9526	0	1	287019	Alba	CC BY 2.0 FR	294		1
-295	23	1	aside		4	aside	əˈsaɪd	n. 小声说的话，旁白　adv. 在一边，离开，另外	She set aside an hour for exercise.			2376	1878	1	3			原创	295		1
+295	23	1	aside		4	aside	əˈsaɪd	adv. 在一旁，向旁边，留作他用　n. 旁白，低声说的话，题外话	She set aside an hour for exercise.			2376	1878	1	3			原创	295		1
 296	23	2	ask		4	ask	æsk	vi. 问，要求　vt. 问，要求，邀请	May I ask a question?			141	131	1	5			原创	296	说出疑惑并期待回答	1
 297	23	3	asleep		4	asleep	əˈslip	adj. 睡着的，长眠的，麻木的　adv. 熟睡地	The baby was fast asleep.			3043	3081	1	2			原创	297		1
 298	23	4	aspect		4	aspect	ˈæsˌpɛkt	n. 外观，方面，面貌，方向	We examined every aspect of the project.			862	1357	1	4			原创	298		1
@@ -517,7 +517,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 516	28	12	biography	biographical / biographer	4	biography	baɪˈɑɡrəfi	n. 传记	He wrote a biography of a famous painter.		biographical / biographer	5647	4875	0	2			原创	516		1
 517	28	13	biology	biological / biologist	4	biology	baɪˈɑlədʒi	n. 生物学	We studied plant growth in biology class.		biological / biologist	5388	4226	1	2			原创	517		1
 518	28	14	biotechnology		4	biotechnology	ˌbaɪoʊˌtɛkˈnɑlədʒi	n. 生物工艺学，生物技术	The conference focused on agricultural biotechnology.			13260	9499	0	1			原创	518		1
-519	28	15	bird		4	bird	bɜrd	n. 鸟，羽毛球　vi. 打鸟	A bird built a nest above the door.			1072	1122	1	4			原创	519	有羽毛和喙，会筑巢	1
+519	28	15	bird		4	bird	bɜrd	n. 鸟，羽毛球（口语）　vi. 观鸟	A bird built a nest above the door.			1072	1122	1	4			原创	519	有羽毛和喙，会筑巢	1
 520	28	16	birth		4	birth	bɜrθ	n. 出生，起源	The zoo announced the birth of a panda.			1590	1499	1	3			原创	520		1
 521	28	17	birthday		4	birthday	ˈbɜrθˌdeɪ	n. 生日	We baked a cake for her birthday.			2488	2433	1	3			原创	521		1
 522	28	18	biscuit		4	biscuit	ˈbɪskət	n. 饼干	The biscuit crumbled the moment I touched it.			4203	8068	1	2	11178437	sundown	CC BY 2.0 FR	522		1
@@ -584,7 +584,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 583	29	37	boss		4	boss	bɑs	n. 老板，上司，岩瘤，浮雕　vt. 指挥，控制，浮雕	My boss approved the new schedule.			2227	2324	1	4			原创	583		1
 584	29	38	botany	botanical	6	botany	ˈbɑtəni	n. 植物学	A course in botany taught me to identify trees.		botanical	15909	20491	0	1			原创	584		1
 585	29	39	both		4	both	boʊθ	adj. 两者的　adv. 两者都　pron. 两者	Both answers are correct.			229	255	1	5			原创	585		1
-586	29	40	bother		4	bother	ˈbɑðər	vt. 烦扰，迷惑　vi. 烦恼，操心　n. 麻烦，纠纷，讨厌的人	Does the noise bother you?			2132	2189	1	3			原创	586		1
+586	29	40	bother		4	bother	ˈbɑðər	v. 打扰，使烦恼，费心　n. 麻烦，令人烦恼的人或事	Does the noise bother you?			2132	2189	1	3			原创	586		1
 587	29	41	bottle		4	bottle	ˈbɑtəl	n. 瓶子，酒瓶　vt. 装瓶，抑制，围困	He filled the bottle with water.			1584	1740	1	4			原创	587		1
 588	29	42	bottom		4	bottom	ˈbɑtəm	n. 底部，末尾，臀部　adj. 底部的	Sign your name at the bottom of the page.			1555	1511	1	4			原创	588		1
 589	30	1	bounce		4	bounce	baʊns	n. 跳，跳跃，弹力，撞击　vi. 反跳，弹跳　vt. 使跳回，撞击	Can the economy bounce back after the crisis?			4778	3792	0	2	12766062	Igider	CC0	589	受挫后重新恢复活力	1
@@ -696,7 +696,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 695	32	23	butt		6	butt	bʌt	n. 末端，烟头，碰撞，笑柄　v. 用头撞	The cat gave my hand a gentle butt.			8702	4657	0	1			原创	695		1
 696	32	24	butter		4	butter	ˈbʌtər	n. 奶油，黄油　vt. 涂黄油于	Spread a little butter on the bread.			3403	2402	1	3			原创	696		1
 697	32	25	butterfly		4	butterfly	ˈbʌtərˌflaɪ	n. 蝴蝶	A butterfly landed on my shoulder.			5314	4923	0	2			原创	697		1
-698	32	26	button		4	button	ˈbʌtən	n. 钮扣，按钮　vi. 扣住　vt. 钉钮扣于，扣紧	Press the button to open the door.			2977	2645	1	3			原创	698		1
+698	32	26	button		4	button	ˈbʌtən	n. 按钮，纽扣　v. 扣上纽扣	Press the button to open the door.			2977	2645	1	3			原创	698		1
 699	32	27	buy	buyer	4	buy	baɪ	vt. 买，获得　vi. 买　n. 购买，买得的东西	Where can I buy a ticket?		buyer	351	397	1	5			原创	699	付钱取得商品	1
 700	32	28	buzz		6	buzz	bʌz	n. 嗡嗡声，流言　vi. 发出嗡嗡声，说闲话　vt. 使嗡嗡叫，散布	We could hear the buzz of bees.			8051	8191	0	2			原创	700		1
 701	32	29	by		4	by	baɪ	prep. 被，经，由，在…之旁　adv. 经过，在近处	The painting was completed by a student.			20	30	1	5			原创	701	引出动作的执行者	1
@@ -751,7 +751,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 750	33	36	caravan		6	caravan	ˈkærəˌvæn	n. 旅行队，有篷顶的大车	They went on a family holiday in their caravan.			4819	10211	0	1	10329926	sundown	CC BY 2.0 FR	750		1
 751	33	37	carbohydrate		6	carbohydrate	ˌkɑrboʊˈhaɪˌdreɪt	n. 碳水化合物，糖类	Starch is a common form of carbohydrate.			9278	3831	0	2			原创	751		1
 752	33	38	carbon		4	carbon	ˈkɑrbən	n. 碳，副本，复写纸	The report compares carbon emissions across industries.			3062	3004	0	3			原创	752	石墨与金刚石共有的元素	1
-753	33	39	card		4	card	kɑrd	n. 卡片，纸牌，节目单，明信片　vt. 备置卡片，记于卡片上，梳理	Please show your library card at the desk.			1035	892	1	4			原创	753		1
+753	33	39	card		4	card	kɑrd	n. 卡片，证件，纸牌，明信片，节目单　vt. 查验身份证件，梳理（纤维）	Please show your library card at the desk.			1035	892	1	4			原创	753		1
 754	33	40	cardboard		4	cardboard	ˈkɑrdˌbɔrd	n. 薄纸板	The model house is made of cardboard.			8568	7873	1	1			原创	754		1
 755	33	41	cardinal		6	cardinal	ˈkɑrdənəl	n. 红衣主教，鲜红色　adj. 主要的，深红色的	Honesty is a cardinal principle of research.			7343	15572	0	2			原创	755		1
 756	33	42	care	careful / careless	4	care	kɛr	n. 小心，照料，忧虑　vi. 关心，介意　vt. 在意，喜欢	You care too much about what other people think.		careful / careless	505	434	1	5	10002788	shekitten	CC0	756		1
@@ -812,8 +812,8 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 811	35	13	certain	certainly / certainty	4	certain	ˈsɜrtən	adj. 确定的，某一个的，必然的	Are you certain about the date?		certainly / certainty	440	577	1	3			原创	811		1
 812	35	14	certificate		4	certificate	sərˈtɪfɪkət, sərˈtɪfɪˌkeɪt	n. 证书，证明书　vt. 发给证明书，用证书批准，用证书证明	I have a copy of my birth certificate somewhere.			2341	5237	1	2	11777322	CK	CC BY 2.0 FR	812		1
 813	35	15	certify	certification	6	certify	ˈsɜrtəˌfaɪ	v. 证明，保证	The inspector will certify that the work is complete.		certification	12018	7042	0	1			原创	813		1
-814	35	16	chain		4	chain	tʃeɪn	n. 链，枷锁，束缚　vt. 用铁练锁住，束缚，囚禁	The bicycle chain came loose.			1835	1805	1	3			原创	814	自行车上由金属环相接的部件	1
-815	35	17	chair		4	chair	tʃɛr	n. 椅子，显要的席位，主席　vt. 使入座，使就任要职	I pulled a chair up to the table.			1029	946	1	4			原创	815		1
+814	35	16	chain		4	chain	tʃeɪn	n. 链条，锁链，连锁店，一系列　vt. 用链条拴住，束缚	The bicycle chain came loose.			1835	1805	1	3			原创	814	自行车上由金属环相接的部件	1
+815	35	17	chair		4	chair	tʃɛr	n. 椅子，主席，主持人，教授席位　vt. 主持（会议）	I pulled a chair up to the table.			1029	946	1	4			原创	815		1
 816	35	18	chairman/chairperson		4	chairman	ˈtʃɛrmən	n. 主席，会议主持人，董事长	The chairman opened the meeting.	chairperson		864	1372	1	4			原创	816		1
 817	35	19	chalk		4	chalk	tʃɑk	n. 粉笔，白垩　vt. 用粉笔写，记录	She drew a line with white chalk.			5988	9095	0	1			原创	817		1
 818	35	20	challenge	challenging	4	challenge	ˈtʃæləndʒ	n. 挑战，盘问　vt. 向…挑战，要求，怀疑　vi. 挑战，对表示异议	Learning a new language is a rewarding challenge.		challenging	1506	984	1	4			原创	818		1
@@ -821,7 +821,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 820	35	22	champagne		4	champagne	ʃæmˈpeɪn	n. 香槟酒，香槟酒色	Do they sell champagne here?			3557	5400	0	2	10599063	shekitten	CC0	820		1
 821	35	23	champion	championship	4	champion	ˈtʃæmpiən	n. 冠军，拥护者，战士　vt. 保卫，拥护　adj. 优胜的	The champion won the title again.		championship	1938	2758	0	4			原创	821		1
 822	35	24	chance		4	chance	tʃæns	n. 机会，意外，可能性　vi. 偶然发生　vt. 冒险	We had a chance to meet the author.			617	613	1	5			原创	822		1
-823	35	25	chancellor		6	chancellor	ˈtʃænsələr	n. 大臣，总理，首相，大使馆/领事馆的一等秘书	The university chancellor addressed the graduates.			2364	11335	0	0			原创	823		1
+823	35	25	chancellor		6	chancellor	ˈtʃænsələr	n. 大学校长，政府首脑（如德国总理），大臣	The university chancellor addressed the graduates.			2364	11335	0	0			原创	823		1
 824	35	26	change		4	change	tʃeɪndʒ	n. 变化，找回的零钱，找头，更换　vt. 改变，更换，兑换	Did you notice a change in his voice?			226	306	1	5			原创	824		1
 825	35	27	channel		4	channel	ˈtʃænəl	n. 海峡，航道，频道　vt. 引导，在…上挖沟，形成河道	I only have three videos on my channel.			1617	2518	1	4	11591198	shekitten	CC0	825		1
 826	35	28	chant		6	chant	tʃænt	n. 圣歌，赞美诗　v. 吟唱，诵扬	The whole crowd joined in the chant.			8567	6880	0	2	9754934	CK	CC BY 2.0 FR	826		1
@@ -849,7 +849,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 848	36	8	chess		4	chess	tʃɛs	n. 国际象棋	He taught me to play chess.			7065	6948	0	2			原创	848		1
 849	36	9	chest		4	chest	tʃɛst	n. 箱子，胸部	An old wooden chest held the family photos.			2213	1717	1	3			原创	849	有盖、能收纳物品的木制容器	1
 850	36	10	chew		4	chew	tʃu	vt. 咀嚼，嚼碎　vi. 咀嚼，细想　n. 咀嚼，咀嚼物	Some children chew the ends of their pencils.			5661	4631	1	2			原创	850		1
-851	36	11	chicken		4	chicken	ˈtʃɪkən	n. 小鸡，鸡肉	We ordered chicken with rice.			3030	1538	1	3			原创	851		1
+851	36	11	chicken		4	chicken	ˈtʃɪkən	n. 鸡肉，鸡，小鸡	We ordered chicken with rice.			3030	1538	1	3			原创	851		1
 852	36	12	chief		4	chief	tʃif	n. 领袖，酋长，长官，主要部分　adj. 主要的，首位的	Our chief concern is the cost.			1283	1446	1	5			原创	852		1
 853	36	13	child	childish	4	child	tʃaɪld	n. 孩子，产物，追随者	Every child received a book.		childish	114	115	1	5			原创	853		1
 854	36	14	chill	chilly	4	chill	tʃɪl	n. 寒意，寒冷　v. 冷却，放松　adj. 寒冷的	There was a slight chill in the air.		chilly	6652	4618	0	2			原创	854		1
@@ -913,7 +913,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 912	37	30	clerk	clerical	4	clerk	klɜrk	n. 办事员，职员，文书　vi. 当店员	The clerk handed me a receipt.		clerical	2959	3877	1	2			原创	912		1
 913	37	31	clever		4	clever	ˈklɛvər	adj. 聪明的，精明的	It was a clever way to save space.			3025	4978	1	3			原创	913		1
 914	37	32	cliché		6	cliché	kliˈʃeɪ	n. 陈词滥调，老套的说法	The editor asked me to replace the cliché.			0	0	0	0			原创	914		1
-915	37	33	click		4	click	klɪk	n. 咔哒声，啪嗒声　vi. 作咔哒声　vt. 使发咔哒声	Click the icon to open the document.			6659	3794	1	2			原创	915		1
+915	37	33	click		4	click	klɪk	n. 咔哒声，单击　v. 发出咔哒声，点击，单击	Click the icon to open the document.			6659	3794	1	2			原创	915		1
 916	37	34	client		4	client	ˈklaɪənt	n. 客户，顾客，委托人	Our first client owned a bakery.			907	1157	1	3			原创	916		1
 917	37	35	cliff		4	cliff	klɪf	n. 悬崖，绝壁	They found shelter under the cliff.			3551	4312	0	2	12775718	Igider	CC0	917		1
 918	37	36	climate	climatic	4	climate	ˈklaɪmət	n. 气候，社会趋势，气候区	The island has a mild climate.		climatic	2643	2103	1	3			原创	918		1
@@ -970,9 +970,9 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 969	39	3	collide	collision	6	collide	kəˈlaɪd	v. 相撞，冲突	The two boats were about to collide.		collision	7759	7588	0	1			原创	969		1
 970	39	4	colon	semiGcolon	4	colon	ˈkoʊlən	n. 冒号，结肠	Use a colon to introduce the list.		semi-colon	6817	8209	0	1			原创	970		1
 971	39	5	colonel		6	colonel	ˈkɜrnəl	n. 陆军上校，长官	The retired colonel wrote a memoir.			3566	6593	0	3			原创	971		1
-972	39	6	colony	colonial / colonialism / colonize/Gise	4	colony	ˈkɑləni	n. 殖民地，移民队	A colony of birds settled on the island.		colonial / colonialism / colonize / colonise	3443	3673	0	2			原创	972		1
+972	39	6	colony	colonial / colonialism / colonize/Gise	4	colony	ˈkɑləni	n. 殖民地，移民群体，群居的动物群	A colony of birds settled on the island.		colonial / colonialism / colonize / colonise	3443	3673	0	2			原创	972		1
 973	39	7	colo(u)r	colo(u)rful	4	color	ˈkʌlər	n. 颜色，面色，颜料，外貌　vt. 把…涂上颜色，粉饰，使脸红　vi. 变色	Which color do you prefer?	colour	colorful / colourful	24372	697	0	0			原创	973		1
-974	39	8	column	columnist	4	column	ˈkɑləm	n. 专栏，圆柱，纵队，列	Write the total in the last column.		columnist	2007	2074	1	3			原创	974		1
+974	39	8	column	columnist	4	column	ˈkɑləm	n. 纵列，栏，圆柱，纵队，专栏	Write the total in the last column.		columnist	2007	2074	1	3			原创	974		1
 975	39	9	comb		4	comb	koʊm	n. 头梳，鸡冠　vt. 梳头发，梳毛　vi. 涌起	She used a wooden comb.			9845	7329	0	1			原创	975		1
 976	39	10	combat	combative	4	combat	ˈkɑmbæt	n. 争斗，战斗　vi. 战斗，争斗　vt. 与…战斗，与…斗争	The city planted trees to combat air pollution.		combative	5622	3412	0	3			原创	976		1
 977	39	11	combine	combination	4	combine	kəmˈbaɪn, ˈkɑmˌbaɪn	v. 联合，结合　n. 联合，联合收割机	These classes combine theory with practice.		combination	1581	1448	1	3			原创	977		1
@@ -982,7 +982,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 981	39	15	comfort	comfortable	4	comfort	ˈkʌmfərt	n. 舒适，安慰，安慰者　vt. 安慰	We find comfort in the quiet moments.		comfortable	2827	2928	1	3	12770777	Igider	CC0	981		1
 982	39	16	comic		6	comic	ˈkɑmɪk	n. 连环漫画，喜剧演员，滑稽的人　adj. 滑稽的，有趣的，喜剧的	My brother draws a weekly comic strip.			6002	5277	0	2			原创	982		1
 983	39	17	comma		4	comma	ˈkɑmə	n. 逗点，逗号	Put a comma after the opening phrase.			10368	18884	0	0			原创	983		1
-984	39	18	command	commander	4	command	kəˈmænd	n. 命令，指挥，控制，部队　v. 命令，指挥，控制	She has an excellent command of French.		commander	2166	2378	1	3			原创	984		1
+984	39	18	command	commander	4	command	kəˈmænd	n. 掌握，命令，指挥，控制，部队　v. 命令，指挥，控制	She has an excellent command of French.		commander	2166	2378	1	3			原创	984		1
 985	39	19	commemorate	commemoration	6	commemorate	kəˈmɛmərˌeɪt	vt. 纪念	A plaque will commemorate the discovery.		commemoration	7928	8691	0	2			原创	985		1
 986	39	20	commence	commencement	4	commence	kəˈmɛns	v. 开始，得学位	Classes commence in September.		commencement	4318	9454	0	1			原创	986		1
 987	39	21	commend	commendation	6	commend	kəˈmɛnd	vt. 嘉奖，委托给，推荐	I have to commend you for your dedication to the cause.		commendation	7594	10548	0	1	12457379	nana2capriccio	CC BY 2.0 FR	987		1
@@ -1173,7 +1173,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1172	43	38	couch		4	couch	kaʊtʃ	n. 长沙发，睡椅，卧榻　vt. 横躺，表达　vi. 躺下，蹲伏	He fell asleep on the couch.			8083	3375	0	2			原创	1172		1
 1173	43	39	cough		4	cough	kɑf	n. 咳嗽　vi. 咳嗽　vt. 咳出	A loud cough interrupted the silence.			5757	6157	1	3			原创	1173		1
 1174	43	40	could		4	could	kʊd	aux. 能，可以，可能（也用于委婉请求）	Could you hold the door for me?			55	71	1	5			原创	1174	用于委婉地向别人提出请求	1
-1175	43	41	council	council(l)or	4	council	ˈkaʊnsəl	n. 会议，委员会	The city council approved the new park.		councilor / councillor	251	2612	1	5			原创	1175		1
+1175	43	41	council	council(l)or	4	council	ˈkaʊnsəl	n. 议会，委员会，理事会，会议	The city council approved the new park.		councilor / councillor	251	2612	1	5			原创	1175		1
 1176	43	42	counsel	counsel(l)or	4	counsel	ˈkaʊnsəl	n. 商议，忠告，法律顾问　v. 商议，劝告	She sought counsel from an experienced teacher.		counselor / counsellor	6085	3418	0	3			原创	1176		1
 1177	44	1	count		4	count	kaʊnt	vt. 计算，视为　vi. 计数　n. 计算，合计，计数	We need to count the empty seats.			1830	1331	1	1			原创	1177		1
 1178	44	2	countdown		4	countdown	ˈkaʊntˌdaʊn	n. 倒计数	The countdown to graduation has begun.			19386	14708	0	1			原创	1178		1
@@ -1220,7 +1220,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1219	45	1	credit	creditable	4	credit	ˈkrɛdət	n. 信用，信任，荣誉，贷款　vt. 归功于，赞颂，信任	The team deserves credit for its hard work.		creditable	1262	1125	1	4			原创	1219		1
 1220	45	2	creep		4	creep	krip	n. 爬，徐行，蠕动　vi. 爬，蔓延，潜行	I watched fog creep across the valley.			4156	5099	0	2			原创	1220	像山谷里的雾那样缓缓移动	1
 1221	45	3	crew		4	crew	kru	n. 全体船员，机组人员，工作团队	The crew prepared the ship for departure.			2202	1706	0	3			原创	1221		1
-1222	45	4	cricket		6	cricket	ˈkrɪkət	n. 蟋蟀，板球	The students played cricket on the lawn.			2496	8382	0	3			原创	1222		1
+1222	45	4	cricket		6	cricket	ˈkrɪkət	n. 板球，蟋蟀	The students played cricket on the lawn.			2496	8382	0	3			原创	1222		1
 1223	45	5	crime	criminal	4	crime	kraɪm	n. 犯罪，罪行，罪恶	They were part of the effort to fight organized crime.		criminal	1125	828	1	4	12765229	Igider	CC0	1223		1
 1224	45	6	cripple		6	cripple	ˈkrɪpəl	n. 跛者，残废　vt. 使跛，使成残废，削弱　adj. 跛的，残废的	A week of flooding could cripple local transport.			11135	9401	0	2			原创	1224		1
 1225	45	7	crisis		4	crisis	ˈkraɪsəs	n. 危机，危险期，紧要关头	The crisis put everyone in a state of panic.			1467	1206	1	4	12764926	Igider	CC0	1225		1
@@ -1293,7 +1293,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1292	46	32	dark	darkness / darken	4	dark	dɑrk	n. 黑暗，夜，黄昏，模糊　adj. 黑暗的，暗的，深色的	It was dark when we reached home.		darkness / darken	966	857	1	4			原创	1292		1
 1293	46	33	darling		4	darling	ˈdɑrlɪŋ	n. 亲爱的，可爱的人，可爱的物　adj. 可爱的，亲爱的	Their youngest child is the darling of the family.			3264	6421	0	2			原创	1293		1
 1294	46	34	dart		6	dart	dɑrt	n. 飞镖，投射　vt. 投射　vi. 疾走，突进	We watched a squirrel dart across the path.			7799	7226	0	2			原创	1294		1
-1295	46	35	dash		4	dash	dæʃ	n. 冲撞，破折号，短跑　vi. 猛冲，冲撞　vt. 泼溅，使猛撞，搀和	Add a dash of lemon juice.			5634	6336	0	2			原创	1295		1
+1295	46	35	dash		4	dash	dæʃ	n. 猛冲，短跑，少量，破折号　vi. 猛冲，冲撞　vt. 猛摔，泼溅，使破灭	Add a dash of lemon juice.			5634	6336	0	2			原创	1295		1
 1296	46	36	data	datum	4	data	ˈdeɪtə	pl. 资料，数据	The survey provides data on travel habits.		datum	552	559	1	4			原创	1296		1
 1297	46	37	database		4	database	ˈdeɪtəˌbeɪs	n. 数据库	The library maintains a database of local newspapers.			2072	3638	0	1			原创	1297		1
 1298	46	38	date1	dating	4	date	deɪt	n. 日期，约会　v. 约会，追溯到	Please write the date at the top of the page.		dating	571	1201	1	4			原创	1298		1
@@ -1302,7 +1302,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1301	46	41	dawn		4	dawn	dɔn	n. 破晓，黎明　vi. 破晓	He still milks the camels at dawn every day.			4374	4004	0	2	11524305	Cangarejo	CC0	1301		1
 1302	46	42	day	daily	4	day	deɪ	n. 天，日子，白天，工作日	We spent the whole day at the beach.		daily	95	90	1	5			原创	1302	二十四小时的时间单位	1
 1303	47	1	daylight		4	daylight	ˈdeɪˌlaɪt	n. 白昼，日光　vt. 使沐浴于日光　vi. 享有日光	The room gets plenty of daylight.			5270	5997	0	2			原创	1303		1
-1304	47	2	dazzle		6	dazzle	ˈdæzəl	v. 眼花，炫耀　n. 耀眼	Bright headlights can dazzle other drivers.			13863	12418	0	1			原创	1304		1
+1304	47	2	dazzle		6	dazzle	ˈdæzəl	vt. 使目眩，使眼花，使赞叹　n. 耀眼的光	Bright headlights can dazzle other drivers.			13863	12418	0	1			原创	1304		1
 1305	47	3	dead		4	dead	dɛd	adj. 死的，不活泼的，麻木的，熄灭的　n. 死者　adv. 完全地，直接地	The gardener removed the dead branches.			877	726	1	4			原创	1305		1
 1306	47	4	deadline		4	deadline	ˈdɛdˌlaɪn	n. 最后期限，截止期限	I finished the task before the deadline.			5295	4032	0	3	12768151	Igider	CC0	1306		1
 1307	47	5	deadlock		6	deadlock	ˈdɛdˌlɑk	n. 僵局，停顿　v. 停顿，相持不下	A compromise finally broke the deadlock.			12283	17906	0	1			原创	1307		1
@@ -1324,7 +1324,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1323	47	21	decent		4	decent	ˈdisənt	adj. 有分寸的，得体的，大方的	We found a decent hotel near the station.			3681	3878	0	2			原创	1323		1
 1324	47	22	decide	decision / decisive	4	decide	ˌdɪˈsaɪd	v. 决定，判决	You have until Friday to decide.		decision / decisive	375	456	1	5			原创	1324		1
 1325	47	23	decimal		6	decimal	ˈdɛsəməl	adj. 十进位的，小数的　n. 十进制，小数	Write the fraction as a decimal.			13168	24527	0	0			原创	1325		1
-1326	47	24	deck		4	deck	dɛk	n. 甲板，行李仓　vt. 装饰，打扮，装甲板	I think the deck is missing a few cards.			3922	2788	0	3	10180814	ddnktr	CC0	1326		1
+1326	47	24	deck		4	deck	dɛk	n. 甲板，一副纸牌，层面，行李舱　vt. 装饰，打扮，给…铺甲板	I think the deck is missing a few cards.			3922	2788	0	3	10180814	ddnktr	CC0	1326		1
 1327	47	25	declare	declaration / declarative	4	declare	dɪˈklɛr	v. 宣布，声明，申报，断言	Do you have anything to declare?		declaration / declarative	1534	1736	1	4			原创	1327		1
 1328	47	26	decline		4	decline	dɪˈklaɪn	n. 衰退，跌落，下降　vt. 使降低，婉谢　vi. 下降，衰落，偏斜	We saw a steady decline in sales.			2190	2000	1	4			原创	1328		1
 1329	47	27	decorate	decoration / decorative	4	decorate	ˈdɛkərˌeɪt	v. 装饰	I wonder who will help him decorate the snowman.		decoration / decorative	3957	4327	1	3	8524974	ET	CC BY 2.0 FR	1329		1
@@ -1578,7 +1578,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1577	53	23	drawer		4	drawer	drɔr	n. 抽屉，开票人	I keep spare pens in this drawer.			4175	4212	1	2			原创	1577		1
 1578	53	24	dread	dreadful	6	dread	drɛd	n. 恐惧，可怕的人　adj. 可怕的，可怖的　v. 恐惧，害怕	I dread the thought of missing the train.		dreadful	8728	9181	0	2			原创	1578		1
 1579	53	25	dream	dreamy	4	dream	drim	n. 梦，空想，愿望　v. 做梦，想象，梦想	Her dream is to open a bakery.		dreamy	1513	990	1	4			原创	1579	心里盼着有一天能实现的目标	1
-1580	53	26	dress		4	dress	drɛs	n. 服装，覆盖物　vi. 穿着　vt. 给…穿衣，整理	She wore a green dress to the party.			1673	1437	1	4			原创	1580		1
+1580	53	26	dress		4	dress	drɛs	n. 连衣裙，服装　v. 穿衣，给…穿衣，打扮，包扎	She wore a green dress to the party.			1673	1437	1	4			原创	1580		1
 1581	53	27	dressing		6	dressing	ˈdrɛsɪŋ	n. 调味汁，敷料，穿衣	Would you like dressing on your salad?			5363	5976	0	1			原创	1581		1
 1582	53	28	drift		4	drift	drɪft	n. 漂流物，漂流，动向　v. 漂流	We watched the clouds drift across the sky.			3522	3599	0	3			原创	1582		1
 1583	53	29	drill		4	drill	drɪl	n. 钻，训练，演习　v. 钻孔，训练	They maintained order during the citywide emergency drill.			5299	4760	0	2	12765196	Igider	CC0	1583	为应对紧急情况而预先演练	1
@@ -1608,8 +1608,8 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1607	54	11	dusk		4	dusk	dʌsk	n. 薄暮，傍晚，黄昏　adj. 微暗的　v. 微暗	This went on from dawn to dusk.			7861	7212	0	1	11576423	AmarMecheri	CC0	1607		1
 1608	54	12	dust	dusty	4	dust	dʌst	n. 灰尘，尘土，粉末　v. 擦去灰尘，撒上粉末	A thin layer of dust covered the shelf.		dusty	2933	2263	1	3			原创	1608		1
 1609	54	13	duty		4	duty	ˈduti	n. 责任，关税，职务，尊敬	It is my duty to check the records.			846	1752	1	4			原创	1609		1
-1610	54	14	dwarf		6	dwarf	dwɔrf	n. 矮子，侏儒　v. 变矮小	The tall trees dwarf the little house.			6218	6855	0	2			原创	1610		1
-1611	54	15	dwell	dweller / dwelling	6	dwell	dwɛl	vi. 居住，居住，存在	Try not to dwell on past mistakes.		dweller / dwelling	7576	7180	0	1			原创	1611		1
+1610	54	14	dwarf		6	dwarf	dwɔrf	n. 矮人，矮小的动植物　vt. 使显得矮小，使相形见绌	The tall trees dwarf the little house.			6218	6855	0	2			原创	1610		1
+1611	54	15	dwell	dweller / dwelling	6	dwell	dwɛl	vi. 居住，栖身，反复想着（与 on 连用）	Try not to dwell on past mistakes.		dweller / dwelling	7576	7180	0	1			原创	1611		1
 1612	54	16	dye		4	dye	daɪ	n. 颜料，染料　vt. 染，染色　vi. 被着色	The artist used a natural dye.			7847	8956	0	2			原创	1612		1
 1613	54	17	dynamic	dynamics	4	dynamic	daɪˈnæmɪk	adj. 动态的，有活力的，有力的，动力的　n. 动力，动态	The new director brought a dynamic approach to teaching.		dynamics	4218	3978	0	2			原创	1613		1
 1614	54	18	dynasty		4	dynasty	ˈdaɪnəsti	n. 朝代，王朝	This vase dates from the Ming dynasty.			7797	10552	0	1			原创	1614		1
@@ -1651,7 +1651,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1650	55	12	eighth		4	eighth	eɪtθ	num. 第八，八分之一	Her office is on the eighth floor.			4714	4425	0	4			原创	1650		1
 1651	55	13	eighty		4	eighty	ˈeɪti	num. 八十，八十个	The hall seats eighty people.			1944	7486	0	5			原创	1651		1
 1652	55	14	either		4	either	ˈiðər	adj. 任一的，各一的　pron. 任一　conj. 或，要么	You can take either bus to the station.			437	558	1	5			原创	1652		1
-1653	55	15	eject	ejection	6	eject	ɪˈdʒɛkt	vt. 逐放，放逐，喷射	Press this key to eject the disk.		ejection	11234	10924	0	1			原创	1653		1
+1653	55	15	eject	ejection	6	eject	ɪˈdʒɛkt	vt. 驱逐，使弹出，喷射	Press this key to eject the disk.		ejection	11234	10924	0	1			原创	1653		1
 1654	55	16	elaborate	elaboration	6	elaborate	ɪˈlæbərət, ɪˈlæbəreɪt	adj. 精心制作的，复杂的（读 /ɪˈlæbərət/）　v. 详细阐述（读 /ɪˈlæbəreɪt/）	They prepared an elaborate meal for the guests.		elaboration	4707	4630	0	2			原创	1654		1
 1655	55	17	elapse		6	elapse	ɪˈlæps	vi. 逝去，过去　n. 逝去，过去	Several weeks may elapse before we receive a reply.			9627	16721	0	1			原创	1655		1
 1656	55	18	elastic	elasticity	6	elastic	ɪˈlæstɪk	n. 松紧带，橡皮筋　adj. 有弹性的，能伸缩的，可通融的	This material stops being elastic under extreme cold.		elasticity	9955	11772	0	1	13529531	frpzzd	CC BY 2.0 FR	1656		1
@@ -1670,7 +1670,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1669	55	31	elicit		6	elicit	ɪˈlɪsɪt	vt. 引出，推导出，引起	The survey aims to elicit honest opinions.			7717	6680	0	1			原创	1669		1
 1670	55	32	eligible	eligibility	6	eligible	ˈɛlədʒəbəl	adj. 有资格当选的，合格的　n. 有资格者，合格者，适任者	Are international students eligible for this grant?		eligibility	4794	4608	0	2			原创	1670		1
 1671	55	33	eliminate	elimination	4	eliminate	ɪˈlɪməˌneɪt	vt. 除去，排除，剔除，消除	We need to eliminate unnecessary steps.		elimination	3110	1838	0	3			原创	1671		1
-1672	55	34	elite		4	elite	ɪˈlit	n. 精华，精锐，中坚分子	The camp attracts elite athletes.			4216	2735	0	2			原创	1672		1
+1672	55	34	elite		4	elite	ɪˈlit	n. 精英，精锐，中坚分子　adj. 顶尖的，精英的	The camp attracts elite athletes.			4216	2735	0	2			原创	1672		1
 1673	55	35	eloquent	eloquence	6	eloquent	ˈɛləkwənt	adj. 雄辩的，有口才的，有说服力的	Her eloquent speech moved the audience.		eloquence	11358	10294	0	1			原创	1673		1
 1674	55	36	else		4	else	ɛls	adj. 别的，其他的　adv. 另外，否则，不然	Would you like anything else?			471	440	1	5			原创	1674		1
 1675	55	37	elsewhere		4	elsewhere	ˈɛlˌswɛr	adv. 在别处	The room was full, so we looked elsewhere.			1639	2279	1	3			原创	1675		1
@@ -1737,7 +1737,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1736	57	14	entity		6	entity	ˈɛntəti	n. 实体，独立存在的事物	The two schools now operate as one entity.			3875	3932	0	2			原创	1736		1
 1737	57	15	entrepreneur	entrepreneurial	4	entrepreneur	ˌɑntrəprəˈnɜr	n. 企业家，主办人	A young entrepreneur opened the first shop.		entrepreneurial	6601	4279	0	2			原创	1737		1
 1738	57	16	entrust		6	entrust	ɛnˈtrʌst	vt. 信托，交托，委托	We can entrust the keys to our neighbor.			8484	10414	0	1			原创	1738		1
-1739	57	17	envelop		6	envelop	ɪnˈvɛləp	vt. 包封，遮盖，包围　n. 信封	A thick mist began to envelop the village.			11751	10650	0	1			原创	1739		1
+1739	57	17	envelop		6	envelop	ɪnˈvɛləp	vt. 笼罩，包围，裹住	A thick mist began to envelop the village.			11751	10650	0	1			原创	1739		1
 1740	57	18	envelope		4	envelope	ˈɛnvəˌloʊp	n. 信封，封套，封袋	The ballot paper must be put into an envelope.			3672	3879	1	2	11531230	sundown	CC BY 2.0 FR	1740		1
 1741	57	19	environment	environmental / environmentalist	4	environment	ɪnˈvaɪrənmənt	n. 环境，外界，围绕	The environment benefits from every small effort we make.		environmental / environmentalist	702	855	1	4	12767952	Igider	CC0	1741		1
 1742	57	20	envisage		6	envisage	ɛnˈvɪzɪdʒ	vt. 面对，正视，想象	I envisage a city with more public parks.			3832	16510	0	2			原创	1742		1
@@ -1907,7 +1907,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1906	61	16	father	fatherly	4	father	ˈfɑðər	n. 父亲，祖先，长辈，神父　vt. 当…的父亲，保护，创作	My father grows vegetables in the garden.		fatherly	364	267	1	5			原创	1906		1
 1907	61	17	fatigue		4	fatigue	fəˈtiɡ	n. 疲乏，疲劳　vt. 使疲劳，使心智衰弱　vi. 疲劳　adj. 疲劳的	The long journey left us with a sense of fatigue.			7858	4806	0	2			原创	1907		1
 1908	61	18	fault	faulty	4	fault	fɔlt	n. 过错，故障，毛病　vt. 挑剔　vi. 产生断层，弄错	The delay was not your fault.		faulty	2076	2849	1	3			原创	1908		1
-1909	61	19	favo(u)r	favo(u)rable / favo(u)rite	4	favor	ˈfeɪvər	n. 好意，喜爱　vt. 赐予，支持，喜欢	Could you do me a favor?	favour	favorable / favourable / favorite / favourite	49170	2500	0	0			原创	1909		1
+1909	61	19	favo(u)r	favo(u)rable / favo(u)rite	4	favor	ˈfeɪvər	n. 帮忙，恩惠，偏爱　vt. 支持，偏爱，有利于	Could you do me a favor?	favour	favorable / favourable / favorite / favourite	49170	2500	0	0			原创	1909		1
 1910	61	20	fax		4	fax	fæks	n. 传真　vt. 发传真	The office received the document by fax.			5816	5729	0	2			原创	1910		1
 1911	61	21	fear	fearful	4	fear	fɪr	n. 恐怖，害怕，担心　v. 害怕，恐惧，为…担心	She overcame her fear of heights.		fearful	1066	985	1	5			原创	1911		1
 1912	61	22	feasible	feasibility	4	feasible	ˈfizəbəl	adj. 能实行的，可行的，适宜的	Is it feasible to finish by Friday?		feasibility	6420	7591	0	1			原创	1912		1
@@ -1943,7 +1943,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 1942	62	10	fight		4	fight	faɪt	v. 对抗，打架，争取　n. 斗争，争吵，斗志	The two groups joined forces to fight poverty.			917	676	1	5			原创	1942		1
 1943	62	11	figure	figurative	4	figure	ˈfɪɡjər	n. 图表，图形，数字，人物，身材　v. 认为，计算	The figure shows how the machine works.		figurative	325	552	1	5			原创	1943		1
 1944	62	12	file		4	file	faɪl	n. 文件，档案，文件夹，锉刀　v. 归档，提交，排成纵队	I saved the report as a separate file.			1170	1745	1	4			原创	1944		1
-1945	62	13	fill	filling	4	fill	fɪl	v. 填满，装满，填写，满足　n. 足够的量	We need to stop at the gas station and fill up.		filling	900	686	1	4	11480052	shekitten	CC0	1945		1
+1945	62	13	fill	filling	4	fill	fɪl	v. 填满，装满，填写，满足，（给车）加满油　n. 足够的量	We need to stop at the gas station and fill up.		filling	900	686	1	4	11480052	shekitten	CC0	1945		1
 1946	62	14	film		4	film	fɪlm	n. 软片，薄膜，胶卷，电影　vt. 覆以薄膜，拍摄　vi. 生薄膜，拍电影	The film won three awards.			739	593	1	5			原创	1946		1
 1947	62	15	filter		4	filter	ˈfɪltər	n. 过滤器，滤镜　v. 过滤，筛选，渗入	We use a filter to remove dust.			3576	4370	0	2			原创	1947		1
 1948	62	16	final	finally / finalize/Gise	4	final	ˈfaɪnəl	n. 期末考试，结局，决赛　adj. 最后的，终极的，决定性的	The final chapter answers the main question.		finally / finalize / finalise	778	887	1	5			原创	1948		1
@@ -2154,7 +2154,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2153	67	11	get		4	get	ɡɛt	v. 得到，收到，变得，到达，理解	How can I get to the museum?			41	39	1	5			原创	2153		1
 2154	67	12	ghost		4	ghost	ɡoʊst	n. 鬼，灵魂，幻影，一丝　v. 鬼似地游荡	They told a ghost story by the fire.			3541	3266	0	2			原创	2154	传说中死者留下的幽灵	1
 2155	67	13	giant	gigantic	4	giant	ˈdʒaɪənt	n. 巨人，大力士，巨大怪物　adj. 庞大的，巨大的	A giant screen showed the match.		gigantic	3790	2539	1	3			原创	2155		1
-2156	67	14	gift	gifted	4	gift	ɡɪft	n. 礼物，赠予，天才　vt. 赋予	The book was a gift from my teacher.		gifted	1914	1382	1	3			原创	2156		1
+2156	67	14	gift	gifted	4	gift	ɡɪft	n. 礼物，赠品，天赋　vt. 赠送，赋予	The book was a gift from my teacher.		gifted	1914	1382	1	3			原创	2156		1
 2157	67	15	giggle		6	giggle	ˈɡɪɡəl	v. 吃吃地笑，咯咯地笑　n. 咯咯笑，傻笑	The children began to giggle at the joke.			6744	7352	0	2			原创	2157		1
 2158	67	16	girl		4	girl	ɡɜrl	n. 女孩，少女，女佣	The girl drew a picture of her cat.			362	363	1	5			原创	2158		1
 2159	67	17	give		4	give	ɡɪv	v. 给，提供，授予，让步　n. 弹性	Please give me a moment to think.			71	98	1	5			原创	2159	把物品或机会交到别人手中	1
@@ -2240,7 +2240,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2239	69	13	grow	growth	4	grow	ɡroʊ	vt. 种植，使长满　vi. 生长，变成，发展	These trees grow very slowly.		growth	524	353	1	5			原创	2239		1
 2240	69	14	guarantee		4	guarantee	ˌɡɛrənˈti	n. 担保，抵押品，保证书　vt. 保证，担保	The shop offers a one-year guarantee.			2525	2774	1	4			原创	2240		1
 2241	69	15	guard	guardian	4	guard	ɡɑrd	n. 守卫，防护装置　v. 看守，保护，提防	A guard stood at the entrance.		guardian	2247	1284	1	4			原创	2241		1
-2242	69	16	guess		4	guess	ɡɛs	n. 猜测，臆测　v. 猜测，臆测	I guess too much is better than too little.			2218	862	1	4	12192476	Miktsoanit	CC0	2242		1
+2242	69	16	guess		4	guess	ɡɛs	v. 猜想，猜测，认为　n. 猜测，推测	I guess too much is better than too little.			2218	862	1	4	12192476	Miktsoanit	CC0	2242		1
 2243	69	17	guest		4	guest	ɡɛst	n. 客人，来宾，旅客	We prepared a room for our guest.			1649	1310	1	4			原创	2243		1
 2244	69	18	guide	guidance	4	guide	ɡaɪd	n. 引导者，导游，指南，路标　vt. 指导，支配，管理　vi. 任向导	A local guide showed us the ruins.		guidance	1645	1779	1	4			原创	2244		1
 2245	69	19	guideline		4	guideline	ˈɡaɪdˌlaɪn	n. 指导路线，方针，指标	Treat this figure as a rough guideline.			2994	3064	0	2			原创	2245		1
@@ -2284,7 +2284,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2283	70	15	hardly		4	hardly	ˈhɑrdli	adv. 刚刚，几乎不，勉强是	I could hardly hear the announcement.			1135	1741	1	4			原创	2283		1
 2284	70	16	hardship		4	hardship	ˈhɑrdʃɪp	n. 艰难，辛苦，苦难	The family faced financial hardship.			6378	6922	0	2			原创	2284		1
 2285	70	17	hardware		4	hardware	ˈhɑrdˌwɛr	n. 硬件，五金器具，零件	The lab needs new computer hardware.			3435	4019	0	2			原创	2285		1
-2286	70	18	hardy		6	hardy	ˈhɑrdi	adj. 难的，艰苦的，坚硬的，勇敢的　adv. 努力地，辛苦地，坚硬地	These hardy plants survive cold winters.			7183	10388	0	2			原创	2286		1
+2286	70	18	hardy		6	hardy	ˈhɑrdi	adj. 耐寒的，能适应恶劣条件的，健壮的	These hardy plants survive cold winters.			7183	10388	0	2			原创	2286		1
 2287	70	19	harm	harmful / harmless	4	harm	hɑrm	n. 伤害，害处　vt. 伤害，损害	Too much light can harm the seedlings.		harmful / harmless	3189	3651	1	3			原创	2287		1
 2288	70	20	harmony	harmonious	4	harmony	ˈhɑrməni	n. 协调，和睦，调和	The colors work together in harmony.		harmonious	4697	4669	0	2			原创	2288		1
 2289	70	21	harness		4	harness	ˈhɑrnəs	n. 马具，挽具状带子，甲胄　vt. 给…上挽具，驾驭，披上甲胄	There was neither saddle nor harness on the horse.			8482	9768	0	1	9402395	AlanF_US	CC BY 2.0 FR	2289		1
@@ -2321,14 +2321,14 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2320	71	10	heaven		4	heaven	ˈhɛvən	n. 天堂，上帝，天空	The island is heaven for bird lovers.			2649	2626	1	3			原创	2320		1
 2321	71	11	heavy		4	heavy	ˈhɛvi	adj. 重的，巨大的，沉重的，笨重的　adv. 沉重地　n. 重物，严肃角色	This box is too heavy to lift.			943	1005	1	4			原创	2321		1
 2322	71	12	hectare		4	hectare	ˈhɛkˌtɑr	n. 公顷	The orchard covers one hectare of land.			5902	0	0	1			原创	2322		1
-2323	71	13	hectic		6	hectic	ˈhɛktɪk	adj. 脸上发红，发热的，潮热的，肺病的　n. 脸红，潮热病人	We have a hectic week ahead of us.			9476	12146	0	1	5129443	CK	CC BY 2.0 FR	2323		1
+2323	71	13	hectic		6	hectic	ˈhɛktɪk	adj. 忙碌的，忙乱的	We have a hectic week ahead of us.			9476	12146	0	1	5129443	CK	CC BY 2.0 FR	2323		1
 2324	71	14	hedge		4	hedge	hɛdʒ	n. 树篱，防范措施　v. 回避，对冲风险	A low hedge separates the two gardens.			4118	6032	0	2			原创	2324		1
 2325	71	15	heel		4	heel	hil	n. 脚后跟，鞋跟　v. 倾斜	The heel of my shoe is worn.			3535	3056	1	2			原创	2325		1
 2326	71	16	height	heighten	4	height	haɪt	n. 高度，海拔，高地，顶点	We measured the height of the tree.		heighten	1913	2040	1	3			原创	2326		1
 2327	71	17	heir	heiress	4	heir	ɛr	n. 继承人，嗣子，后嗣	The prince was heir to the throne.		heiress	4607	6177	0	2			原创	2327		1
 2328	71	18	helicopter		4	helicopter	ˈhɛlɪˌkɑptər	n. 直升机　vt. 由直升机运送　vi. 乘直升机	They took a helicopter tour to see the island from above.			4159	3100	0	3	12764764	Igider	CC0	2328		1
 2329	71	19	hell		4	hell	hɛl	n. 地狱，邪恶势力，苦境，阴间　vi. 狂饮，飞驰	The long delay made the journey feel like hell.			1748	1456	1	3			原创	2329		1
-2330	71	20	hello		4	hello	həˈloʊ	interj. 喂，嘿	She stopped to say hello.			2319	2238	1	3			原创	2330	与人见面时常用的问候语	1
+2330	71	20	hello		4	hello	həˈloʊ	interj. 你好，喂，嘿　n. 招呼声	She stopped to say hello.			2319	2238	1	3			原创	2330	与人见面时常用的问候语	1
 2331	71	21	helmet		6	helmet	ˈhɛlmət	n. 钢盔，盔，防护帽　vt. 给…戴头盔	That helmet saved your life.			5642	4303	0	2	11214880	ddnktr	CC0	2331		1
 2332	71	22	help	helpful / helpless / helplessly	4	help	hɛlp	v. 帮助，有助于，改善　n. 帮助，帮手	They responded quickly to the urgent call for help.		helpful / helpless / helplessly	204	167	1	5	12765402	Igider	CC0	2332		1
 2333	71	23	hemisphere		6	hemisphere	ˈhɛmɪsˌfɪr	n. 半球，地球的半面，大脑半球	The equator divides the globe into a northern and a southern hemisphere.			5852	8591	0	1			原创	2333		1
@@ -2702,14 +2702,14 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2701	80	13	juvenile		6	juvenile	ˈdʒuvənəl	n. 少年，少年读物　adj. 少年的，不成熟的，适于少年的	The research focuses on juvenile behavior.			7801	5261	0	2			原创	2701		1
 2702	80	14	keen		4	keen	kin	adj. 锋利的，敏锐的，强烈的，敏捷的　n. 挽歌，痛哭　v. 唱挽歌，痛哭	She has a keen interest in astronomy.			2280	6508	1	3			原创	2702		1
 2703	80	15	keep		4	keep	kip	n. 生计，维持，保持　vt. 保持，保存，遵守　vi. 保持，继续不断	Please keep the ticket until you leave.			171	156	1	5			原创	2703		1
-2704	80	16	kettle		4	kettle	ˈkɛtəl	n. 茶壶，罐	The kettle whistled on the stove.			5784	10726	0	1	12768493	Igider	CC0	2704		1
+2704	80	16	kettle		4	kettle	ˈkɛtəl	n. 烧水壶，水壶，罐	The kettle whistled on the stove.			5784	10726	0	1	12768493	Igider	CC0	2704		1
 2705	80	17	key		4	key	ki	n. 钥匙，键，答案，关键　adj. 关键的	Practice is the key to success.			1267	1093	1	4			原创	2705		1
 2706	80	18	keyboard		4	keyboard	ˈkiˌbɔrd	n. 键盘	He creates melodies on his keyboard.			5374	5541	1	2	12777204	Igider	CC0	2706		1
 2707	80	19	kick		4	kick	kɪk	n. 踢，反冲，后座力，凹底　vi. 踢，反抗，反冲　vt. 踢，反冲	He tried to kick the ball into the goal.			2403	1815	1	4			原创	2707	用脚使球向前运动	1
 2708	80	20	kid		4	kid	kɪd	n. 小山羊，小山羊肉，小孩，欺骗　adj. 小山羊皮制的　v. 哄骗，嘲弄	As a kid, I loved to draw.			1572	312	1	4			原创	2708		1
 2709	80	21	kidnap		6	kidnap	ˈkɪdˌnæp	vt. 绑架，诱拐，拐骗	The detective novel opens with a plot to kidnap an actor.			8885	6993	0	2			原创	2709		1
 2710	80	22	kidney		6	kidney	ˈkɪdni	n. 肾，个性	The diagram shows the structure of a kidney.			6010	5152	0	0			原创	2710	过滤血液并产生尿液的器官	1
-2711	80	23	kill		4	kill	kɪl	n. 杀，杀戮，小河　vt. 杀，破坏，消灭　vi. 杀死	A sudden frost can kill young plants.			635	425	1	5			原创	2711	使生物失去生命	1
+2711	80	23	kill		4	kill	kɪl	v. 杀死，使死亡，使停止，消磨（时间）　n. 猎杀，猎物	A sudden frost can kill young plants.			635	425	1	5			原创	2711	使生物失去生命	1
 2712	80	24	kilogram(me)/kilo		4	kilogram	ˈkɪləˌɡræm	n. 千克，公斤	I bought a kilogram of rice.	kilogramme / kilo		15873	0	1	1			原创	2712		1
 2713	80	25	kilometer/Gtre		4	kilometer	kəˈlɑmətər	n. 千米，公里	The library is one kilometer from campus.	kilometre		44199	0	0	0			原创	2713		1
 2714	80	26	kin		4	kin	kɪn	n. 亲戚，同族，血缘关系，家族　adj. 有亲属关系的，性质类似的，同类的	Her nearest kin live abroad.			6569	7340	0	1			原创	2714		1
@@ -2740,7 +2740,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2739	81	9	ladder		4	ladder	ˈlædər	n. 梯，梯状物，发迹的途径　vi. 袜子抽丝，成名	She was standing on a ladder painting the ceiling.			4136	4505	0	2	311954	CM	CC BY 2.0 FR	2739	有横档、可供人登高的工具	1
 2740	81	10	lady		4	lady	ˈleɪdi	n. 淑女，夫人，女士，贵妇	A lady at the desk gave us directions.			774	1517	1	4			原创	2740		1
 2741	81	11	lag		4	lag	læɡ	v. 落后，滞后　n. 延迟，时间差	How do you handle travel fatigue and jet lag?			9463	8448	0	2	11892089	Amastan	CC BY 2.0 FR	2741		1
-2742	81	12	lake		4	lake	leɪk	n. 湖，池，色淀　v. 血球溶解	We walked around the lake at sunset.			1812	1950	1	3			原创	2742	陆地上面积较大的天然积水区	1
+2742	81	12	lake		4	lake	leɪk	n. 湖泊，湖，色淀（颜料）	We walked around the lake at sunset.			1812	1950	1	3			原创	2742	陆地上面积较大的天然积水区	1
 2743	81	13	lamb		4	lamb	læm	n. 小羊，羔羊　v. 产羊羔	A lamb followed its mother across the field.			4170	5590	0	2			原创	2743		1
 2744	81	14	lame		4	lame	leɪm	adj. 跛的，无说服力的，蹩脚的	He offered a lame excuse for being late.			11787	9982	0	1			原创	2744		1
 2745	81	15	lamp		4	lamp	læmp	n. 灯　vt. 照亮	The lamp stood beside my bed.			3340	3936	1	2			原创	2745	放在床头用来照明的器具	1
@@ -2748,7 +2748,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2747	81	17	landlord/landlady		4	landlord	ˈlændˌlɔrd	n. 房东，地主	Our landlord agreed to repair the roof.	landlady		2447	6724	0	2			原创	2747		1
 2748	81	18	landmark		6	landmark	ˈlændˌmɑrk	n. 陆标，划时代的事，地界标	The old clock tower is a local landmark.			7019	4715	0	2			原创	2748		1
 2749	81	19	landscape		4	landscape	ˈlændˌskeɪp	n. 风景，山水，风景画　vi. 从事景观美化　vt. 美化…景观	Snow transformed the landscape overnight.			2264	1827	1	3			原创	2749		1
-2750	81	20	lane		4	lane	leɪn	n. 小路，巷，弄，单行道	This is the right lane to be in.			1758	4136	1	3	11021342	shekitten	CC0	2750		1
+2750	81	20	lane		4	lane	leɪn	n. 车道，小路，小巷，泳道	This is the right lane to be in.			1758	4136	1	3	11021342	shekitten	CC0	2750		1
 2751	81	21	language		4	language	ˈlæŋɡwədʒ	n. 语言，文字，措辞	What language do you speak at home?			436	722	1	4			原创	2751		1
 2752	81	22	lap		4	lap	læp	n. 膝上部位，一圈　v. 轻拍，舔食	The cat curled up on my lap.			4140	3359	0	3			原创	2752		1
 2753	81	23	laptop		4	laptop	ˈlæpˌtɑp	n. 笔记本电脑	She took her laptop to the library.			25826	5866	0	0			原创	2753		1
@@ -2839,7 +2839,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2838	83	24	line	linear	4	line	laɪn	n. 列，线，绳，电线　vt. 排成一行，顺…排列，划线于　vi. 排队	A long line formed outside the theater.		linear	277	276	1	5			原创	2838	人们依次等候形成的队伍	1
 2839	83	25	linen		6	linen	ˈlɪnən	n. 亚麻布，亚麻线，亚麻制品　adj. 亚麻布制的，亚麻的	The table was covered with a linen cloth.			5681	6009	0	2			原创	2839		1
 2840	83	26	liner		6	liner	ˈlaɪnər	n. 班机，划线者，定期船，衬里	The ocean liner entered the harbor.			8442	7501	0	2			原创	2840		1
-2841	83	27	linger		6	linger	ˈlɪŋɡər	vi. 逗留，消磨，徘徊　vt. 消磨	The smell of coffee seemed to linger.			7034	5721	0	2			原创	2841		1
+2841	83	27	linger		6	linger	ˈlɪŋɡər	vi. 逗留，徘徊，持续，迟迟不消失　vt. 消磨	The smell of coffee seemed to linger.			7034	5721	0	2			原创	2841		1
 2842	83	28	linguistic	linguistics	6	linguistic	lɪŋˈɡwɪstɪk	adj. 语言的，语言学的	The region has a rich linguistic history.		linguistics	3084	6695	0	0			原创	2842		1
 2843	83	29	link	linkage	4	link	lɪŋk	n. 环，连结物，链接，火把　vt. 连结，联合，挽住　vi. 连接起来	The study found a link between sleep and memory.		linkage	1277	1730	1	4			原创	2843	睡眠和记忆之间可能存在的关联	1
 2844	83	30	lion	lioness	4	lion	ˈlaɪən	n. 狮子，狮子座，国际狮子会会员	We heard a lion in the distance.		lioness	3397	4305	0	2			原创	2844		1
@@ -2863,7 +2863,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2862	84	6	livingGroom		4	living room	ˈlɪvɪŋ rum	n. 客厅，起居室	We put the sofa in the living room.			0	0	0	2			原创	2862		1
 2863	84	7	load		4	load	loʊd	n. 负荷，负担，装载量　v. 装载，加载	The truck carried a heavy load of sand.			2212	2901	1	3			原创	2863		1
 2864	84	8	loaf		4	loaf	loʊf	n. 一条面包，块，游荡　v. 游手好闲，虚度光阴	A mouldy loaf of bread lay on the table.			7776	6892	0	1	11070956	sundown	CC BY 2.0 FR	2864		1
-2865	84	9	loan		4	loan	loʊn	n. 贷款，借出　v. 借，供应货款，借给	She took out a loan to pay for college.			1468	1699	1	4			原创	2865		1
+2865	84	9	loan		4	loan	loʊn	n. 贷款，借款，借出　vt. 借出，贷给	She took out a loan to pay for college.			1468	1699	1	4			原创	2865		1
 2866	84	10	lobby	lobbyist	4	lobby	ˈlɑbi	n. 大厅，休息室，游说议员者　vi. 游说议员，游说　vt. 游说	We met in the hotel lobby.		lobbyist	5302	3736	0	3			原创	2866		1
 2867	84	11	local	locality	4	local	ˈloʊkəl	adj. 地方性的，当地的，局部的，乡土的　n. 当地居民，本地新闻，局部	Local farmers sell vegetables here.		locality	191	423	1	5			原创	2867		1
 2868	84	12	locate	location	4	locate	ˈloʊˌkeɪt	vt. 找出，设于，位于　vi. 定居	The map helped us locate the village.		location	2303	1682	1	2			原创	2868		1
@@ -2886,12 +2886,12 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2885	84	29	loophole		4	loophole	ˈlupˌhoʊl	n. 枪眼，小窗，换气孔	The new rules close a loophole in the system.			14372	9628	0	1			原创	2885		1
 2886	84	30	loose	loosen	4	loose	lus	adj. 松的，宽松的，未固定的　v. 释放，松开	One of the screws is loose.		loosen	2925	2851	1	3			原创	2886		1
 2887	84	31	loot		6	loot	lut	n. 赃物，洗劫，抢夺　v. 洗劫，抢夺	The thieves abandoned their loot in the forest.			14509	10753	0	2			原创	2887		1
-2888	84	32	lord		4	lord	lɔrd	n. 统治者，阁下，上帝　vi. 称王，作威作福　vt. 使成贵族	The lord of the castle welcomed the travelers.			622	31607	1	4			原创	2888		1
+2888	84	32	lord		4	lord	lɔrd	n. 领主，主人，贵族，阁下，上帝　vi. 作威作福	The lord of the castle welcomed the travelers.			622	31607	1	4			原创	2888		1
 2889	84	33	lorry		4	lorry	ˈlɔri	n. 卡车，货车	A lorry delivered bricks to the site.			3524	24926	1	2			原创	2889		1
 2890	84	34	lose	loss	4	lose	luz	vt. 遗失，损失，丢失，使失去　vi. 受损失，失败	Try not to lose your ticket.		loss	329	283	1	5			原创	2890		1
 2891	84	35	lot		4	lot	lɑt	n. 运气，签，抽签，份额　vt. 划分　vi. 抽签，抓阄	We learned a lot from the visit.			374	238	0	5			原创	2891		1
 2892	84	36	lotion		6	lotion	ˈloʊʃən	n. 洗液	Can you put some suntan lotion on my back?			15208	10544	0	1	5193113	Hybrid	CC BY 2.0 FR	2892		1
-2893	84	37	lottery		6	lottery	ˈlɑtəri	n. 奖券，彩票，运气	The school used a lottery to assign the remaining seats.			10483	6027	0	1			原创	2893		1
+2893	84	37	lottery		6	lottery	ˈlɑtəri	n. 彩票，抽奖，抽签，碰运气的事	The school used a lottery to assign the remaining seats.			10483	6027	0	1			原创	2893		1
 2894	84	38	loud	loudly	4	loud	laʊd	adj. 大声的，不断的，喧吵的　adv. 高声地，大声地	The music was too loud for conversation.		loudly	3207	3094	1	3			原创	2894		1
 2895	84	39	lounge		6	lounge	laʊndʒ	n. 闲逛，休闲室，长沙发　vi. 闲混，躺　vt. 闲混	He decided to lounge on the sofa all day.			4410	5990	0	2	12826759	Ussis	CC BY 2.0 FR	2895		1
 2896	84	40	love	lovely / lover	4	love	lʌv	n. 爱，恋爱，爱情，爱好　vt. 爱，爱好，爱慕　vi. 爱	I love you and I hope you feel better soon.		lovely / lover	670	390	1	5	10059132	shekitten	CC0	2896	对某人怀有深厚的感情	1
@@ -2933,13 +2933,13 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 2932	85	34	male		4	male	meɪl	adj. 男性的，雄性的　n. 男性，雄性动物	The male bird has a bright red head.			1126	1530	1	4			原创	2932		1
 2933	85	35	malice	malicious	6	malice	ˈmæləs	n. 恶意，蓄意害人，怨恨	He made the remark without malice.		malicious	11521	13560	0	1			原创	2933		1
 2934	85	36	malignant		6	malignant	məˈlɪɡnənt	adj. 有恶意的，恶性的，有害的	The report distinguishes benign from malignant tumors.			10474	12287	0	1			原创	2934		1
-2935	85	37	mall		4	mall	mɔl	n. 林荫路	We met at the shopping mall.			11507	3050	1	1			原创	2935		1
+2935	85	37	mall		4	mall	mɔl	n. 购物中心，步行街，林荫道	We met at the shopping mall.			11507	3050	1	1			原创	2935		1
 2936	85	38	malpractice		6	malpractice	mælˈpræktəs	n. 不当治疗，不端行为，渎职	I sued my doctor for malpractice.			16303	9572	0	1	6629712	Eccles17	CC BY 2.0 FR	2936		1
 2937	85	39	mammal		4	mammal	ˈmæməl	n. 哺乳动物	A whale is a mammal.			5214	6146	0	1			原创	2937		1
 2938	85	40	man	manly / manhood	4	man	mæn	n. 男人，人类，人　vt. 为…配备人手，操纵，使振奋	You make me want to be a better man.		manly / manhood	91	94	1	5	12766225	Igider	CC0	2938		1
 2939	85	41	manage	management / manager / managerial	4	manage	ˈmænədʒ	vi. 处理　vt. 管理，控制，维持	How do you manage your time?		management / manager / managerial	752	945	1	4			原创	2939		1
 2940	85	42	mandate	mandatory	6	mandate	ˈmænˌdeɪt	n. 授权，命令，任期　v. 授权，强制要求	The committee has a mandate to review the rules.		mandatory	7252	3724	0	0			原创	2940		1
-2941	86	1	maneuver/manoeuvre		6	maneuver	məˈnuvər	n. 演习，调遣，策略　v. 调遣，演习，用计	The driver had to maneuver through a narrow street.	manoeuvre		0	7199	0	0			原创	2941		1
+2941	86	1	maneuver/manoeuvre		6	maneuver	məˈnuvər	n. 演习，调遣，策略　v. 灵活操纵，小心行驶，调遣，用计	The driver had to maneuver through a narrow street.	manoeuvre		0	7199	0	0			原创	2941		1
 2942	86	2	manifest	manifestation	6	manifest	ˈmænəˌfɛst	adj. 明显的　v. 表明，显现　n. 货物清单	The benefits soon became manifest.		manifestation	6436	5931	0	2			原创	2942		1
 2943	86	3	manipulate	manipulation / manipulative	4	manipulate	məˈnɪpjəˌleɪt	vt. 操纵，利用，操作，巧妙地处理	She learned to manipulate images on a computer.		manipulation / manipulative	4688	4248	0	2			原创	2943		1
 2944	86	4	mankind		4	mankind	mænˈkaɪnd	n. 人类	The invention changed the history of mankind.			6480	7282	0	1			原创	2944		1
@@ -3054,7 +3054,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3053	88	29	mild		4	mild	maɪld	adj. 温和的，温柔的，淡味的，适度的	The region enjoys a mild climate.			3774	3819	1	3			原创	3053		1
 3054	88	30	mile	mileage	4	mile	maɪl	n. 英里，很大距离	The school is a mile from my house.		mileage	772	0	1	4			原创	3054		1
 3055	88	31	milestone		6	milestone	ˈmaɪlˌstoʊn	n. 里程碑，里程石，里程标	Graduation is a major milestone in her life.			11721	9040	0	1			原创	3055		1
-3056	88	32	militant	militancy	6	militant	ˈmɪlətənt	adj. 好战的	The union adopted a more militant stance.		militancy	8006	7179	0	3			原创	3056		1
+3056	88	32	militant	militancy	6	militant	ˈmɪlətənt	adj. 激进的，强硬的，好战的　n. 激进分子	The union adopted a more militant stance.		militancy	8006	7179	0	3			原创	3056		1
 3057	88	33	military		4	military	ˈmɪləˌtɛri	n. 军队　adj. 军事的，军人的，适于战争的	The museum has a gallery on military history.			922	474	1	5			原创	3057		1
 3058	88	34	militia		6	militia	məˈlɪʃə	n. 义勇军，民兵组织，国民军	The town records mention a local militia.			8236	4998	0	2			原创	3058		1
 3059	88	35	milk	milky	4	milk	mɪlk	n. 奶，乳状物　vt. 挤乳，榨取　vi. 产乳	She poured milk into her tea.		milky	1881	2033	1	3			原创	3059	常加在红茶中的白色乳汁	1
@@ -3066,7 +3066,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3065	88	41	mine1		4	mine	maɪn	pron. 我的（东西）	The blue notebook is mine.			1972	2236	1	2			原创	3065		1
 3066	88	42	mine2	mineral / mining	4	mine	maɪn	n. 矿，矿井　v. 开采	The old coal mine is now a museum.		mineral / mining	1972	2236	1	2			原创	3066	工人从地下挖出煤炭的场所	1
 3067	89	1	mine3		4	mine	maɪn	n. 地雷，水雷	The museum exhibit explains the impact of a land mine on a community.			1972	2236	1	2			原创	3067		1
-3068	89	2	mingle		6	mingle	ˈmɪŋɡəl	v. 混合	The reception gave students a chance to mingle.			8698	8350	0	1			原创	3068		1
+3068	89	2	mingle		6	mingle	ˈmɪŋɡəl	v. 混合，交融，与人交往	The reception gave students a chance to mingle.			8698	8350	0	1			原创	3068		1
 3069	89	3	miniature		6	miniature	ˈmɪniəˌtʃʊr	n. 缩图，小画像　adj. 小规模的，纤小的	He stared at the faithful miniature of the dinosaur.			6408	6061	0	2	290685	Dejo	CC BY 2.0 FR	3069		1
 3070	89	4	minimum	minimal / minimize/Gise	4	minimum	ˈmɪnəməm	adj. 最小的，最低的　n. 最小值	The minimum age for entry is sixteen.		minimal / minimize / minimise	2715	3633	1	3			原创	3070		1
 3071	89	5	minister	ministry / ministerial	4	minister	ˈmɪnəstər	n. 部长，牧师，公使　vi. 服侍，救助，主持宗教仪式	The minister announced a new education policy.		ministry / ministerial	294	1910	1	5			原创	3071		1
@@ -3081,7 +3081,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3080	89	14	misfortune		4	misfortune	mɪsˈfɔrtʃən	n. 不幸，灾祸，坏运气	They had the misfortune to miss the last train.			8481	10322	0	1			原创	3080		1
 3081	89	15	mislead	misleading	4	mislead	mɪˈslid	vt. 误导	He did everything he could to mislead the police.		misleading	8459	8670	0	1	12949656	Conjuice	CC BY 2.0 FR	3081		1
 3082	89	16	miss1		4	miss	mɪs	v. 错过，想念，未击中	Hurry or we will miss the train.			919	833	1	4			原创	3082		1
-3083	89	17	miss2		4	miss	mɪs	n. 小姐（称谓）	Miss Chen teaches us English on Fridays.			919	833	1	4			原创	3083		1
+3083	89	17	miss2		4	miss	mɪs	n. 小姐（用于姓氏前），老师（学生对女教师的称呼）	Miss Chen teaches us English on Fridays.			919	833	1	4			原创	3083		1
 3084	89	18	missile		4	missile	ˈmɪsəl	n. 发射物，导弹，飞弹，火箭　adj. 可发射的	The newspaper reported a debate about missile testing.			3749	2367	0	3			原创	3084		1
 3085	89	19	missing		4	missing	ˈmɪsɪŋ	adj. 不见的，缺少的	A number of hikers went missing in the area.			4261	3499	1	3	11383806	ddnktr	CC0	3085		1
 3086	89	20	mission		4	mission	ˈmɪʃən	n. 任务，代表团，使命，传教团　vt. 派遣，向…传教	The mission to the stars required years of preparation.			2599	1095	0	4	12765165	Igider	CC0	3086		1
@@ -3127,7 +3127,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3126	90	18	moreover		4	moreover	mɔˈroʊvər	adv. 而且，此外	The route is shorter. Moreover, it costs less.			2111	2282	1	3			原创	3126		1
 3127	90	19	morning		4	morning	ˈmɔrnɪŋ	n. 早晨，早上，初期	The kitten seems to be feeling better this morning.			445	357	1	5	8911137	shekitten	CC0	3127		1
 3128	90	20	mortal	mortality	6	mortal	ˈmɔrtəl	n. 生物，人类　adj. 不免一死的，人类的，临终的	All human beings are mortal.		mortality	9725	9517	0	2			原创	3128		1
-3129	90	21	mortgage		4	mortgage	ˈmɔrɡədʒ	n. 抵押，约束性义务，抵押借款　vt. 抵押，以…作担保，把…许给	They applied for a mortgage to buy a home.			2483	3215	0	4			原创	3129		1
+3129	90	21	mortgage		4	mortgage	ˈmɔrɡədʒ	n. 抵押贷款，抵押　vt. 抵押，以…作担保	They applied for a mortgage to buy a home.			2483	3215	0	4			原创	3129		1
 3130	90	22	mosquito		6	mosquito	məˈskitoʊ	n. 蚊子	A mosquito landed on my arm.			12347	5667	0	1			原创	3130		1
 3131	90	23	most	mostly	4	most	moʊst	det. 大多数的，最多的　pron. 大部分　adv. 最，很	Most of the tickets were sold online.		mostly	153	144	1	5			原创	3131		1
 3132	90	24	motel		4	motel	moʊˈtɛl	n. 汽车旅馆	We spent the night at a roadside motel.			16260	5251	0	1			原创	3132		1
@@ -3186,7 +3186,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3185	91	35	navigate	navigation	6	navigate	ˈnævəˌɡeɪt	vi. 航行　vt. 航行于，驾驶，操纵	We used a map to navigate the old town.		navigation	13860	6416	0	1			原创	3185		1
 3186	91	36	navy	naval	4	navy	ˈneɪvi	n. 海军，海军人员，海军军力，烟蒂	Her grandfather served in the navy.		naval	3375	5950	1	3			原创	3186		1
 3187	91	37	near	nearly	4	near	nɪr	prep. 靠近　adv. 在附近　adj. 近的，接近的　v. 接近	We found a seat near the window.		nearly	726	706	1	5			原创	3187		1
-3188	91	38	nearby		4	nearby	ˌnɪrˈbaɪ	adj. 附近的，近旁的　adv. 在附近，近旁地　prep. 在…附近	A nearby shop sells fresh bread.			3327	2423	1	3			原创	3188		1
+3188	91	38	nearby		4	nearby	ˌnɪrˈbaɪ	adj. 附近的，近旁的　adv. 在附近，在近旁	A nearby shop sells fresh bread.			3327	2423	1	3			原创	3188		1
 3189	91	39	neat		4	neat	nit	adj. 整洁的，巧妙的，简洁的	She keeps her desk neat.			3823	4683	1	3			原创	3189		1
 3190	91	40	necessary	necessarily	4	necessary	ˈnɛsəˌsɛri	adj. 必要的，必然的，必需的	Is it necessary to book in advance?		necessarily	555	982	1	4			原创	3190		1
 3191	91	41	necessity	necessitate	4	necessity	nəˈsɛsəti	n. 需要，必需品，必然	Clean water is a basic necessity.		necessitate	3374	3951	0	2			原创	3191		1
@@ -3287,7 +3287,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3286	94	10	obscure	obscurity	6	obscure	əbˈskjʊr	adj. 模糊的，昏暗的，难解的，晦涩的　vt. 使变暗，隐藏，使变模糊	The cause of the accident is still obscure.		obscurity	5564	5853	0	2	263747	CM	CC BY 2.0 FR	3286		1
 3287	94	11	observatory		6	observatory	əbˈzɜrvəˌtɔri	n. 天文台，气象台，了望台	We visited the observatory after sunset.			13051	7738	0	1			原创	3287		1
 3288	94	12	observe	observation / observer / observant	4	observe	əbˈzɜrv	vt. 觉察到，遵守，注意到，庆祝　vi. 注意，评论	Students observe the stars through a telescope.		observation / observer / observant	1288	1294	1	3			原创	3288		1
-3289	94	13	obsess	obsession / obsessive	6	obsess	əbˈsɛs	vt. 迷住，使困扰	Try not to obsess over minor details.		obsession / obsessive	33482	15161	0	2			原创	3289		1
+3289	94	13	obsess	obsession / obsessive	6	obsess	əbˈsɛs	vt. 使着迷，使困扰　vi. 念念不忘，纠结于	Try not to obsess over minor details.		obsession / obsessive	33482	15161	0	2			原创	3289		1
 3290	94	14	obstacle		4	obstacle	ˈɑbstəkəl	n. 障碍，妨害物，阻碍	Cost remains a major obstacle.			4525	3569	0	2			原创	3290		1
 3291	94	15	obstruct	obstruction	6	obstruct	əbˈstrʌkt	vt. 阻隔，妨碍，阻塞，遮没　vi. 设障碍	Parked cars can obstruct the entrance.		obstruction	9467	10703	0	1			原创	3291		1
 3292	94	16	obtain	obtainment	4	obtain	əbˈteɪn	vt. 获得，达到　vi. 流行，得到公认	I did everything I could to obtain this prize.		obtainment	793	1595	1	3	3622352	Eldad	CC BY 2.0 FR	3292		1
@@ -3317,7 +3317,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3316	94	40	old		4	old	oʊld	n. 以前，往昔　adj. 老的，旧的，古老的	The bridge is over a hundred years old.			126	152	1	5			原创	3316		1
 3317	94	41	oldGfashioned		4	old-fashioned	ˌoʊldˈfæʃənd	adj. 旧式的，过时的，保守的，大人模样的	He collects old-fashioned clocks.			0	0	0	0			原创	3317		1
 3318	94	42	olive		6	olive	ˈɑləv	n. 橄榄，橄榄树，橄榄色，橄榄枝　adj. 黄绿色的，黄褐色的，橄榄色的	An olive tree grew near the house.			7177	6160	0	2			原创	3318		1
-3319	95	1	Olympic	Olympics / Olympiad	4	Olympic	oʊˈlɪmpɪk	adj. 奥林匹亚的，奥林匹斯山的，强有力的，巨大的	She hopes to join the Olympic team.		Olympics / Olympiad	4877	2736	0	0			原创	3319		1
+3319	95	1	Olympic	Olympics / Olympiad	4	Olympic	oʊˈlɪmpɪk	adj. 奥运会的，奥林匹克运动的，奥林匹亚的	She hopes to join the Olympic team.		Olympics / Olympiad	4877	2736	0	0			原创	3319		1
 3320	95	2	omit	omission	4	omit	oʊˈmɪt	vt. 省略，删除，疏忽，遗漏	You can omit the last chapter of the book.		omission	4351	5550	0	2	43944	DylanTonic	CC BY 2.0 FR	3320		1
 3321	95	3	on		4	on	ɑn	prep. 在…之上　adv. …上去　adj. 正起作用的	The book is on the table.			17	17	1	5			原创	3321		1
 3322	95	4	once		4	once	wʌns	adv. 一次，曾经　conj. 一旦	We visit our grandparents once a month.			548	300	1	5			原创	3322		1
@@ -3328,7 +3328,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3327	95	9	online		4	online	ˈɑnˌlaɪn	adj. 在线的　adv. 在网上	The museum offers free online courses.			9396	2257	0	0			原创	3327		1
 3328	95	10	only		4	only	ˈoʊnli	adv. 只有，仅仅，才　adj. 唯一的	There is only one seat left.			70	101	1	5			原创	3328		1
 3329	95	11	onset		6	onset	ˈɑnˌsɛt	n. 开始，攻击，进攻	The first frost marked the onset of winter.			6461	7094	0	1			原创	3329		1
-3330	95	12	onto		4	onto	ˈɑntu	prep. 在…之上	The cat jumped onto the chair.			1535	926	1	3			原创	3330		1
+3330	95	12	onto		4	onto	ˈɑntu	prep. 到…上，向…上方	The cat jumped onto the chair.			1535	926	1	3			原创	3330		1
 3331	95	13	onward		4	onward	ˈɔnwərd	adj. 向前的，前进的　adv. 向前，前进，在先	The river flows ever onward, unstoppable.			15062	12108	0	1	12769239	Igider	CC0	3331		1
 3332	95	14	opaque		6	opaque	oʊˈpeɪk	n. 不透明物　adj. 不透明的，不传热的，不传导的	The glass is almost opaque.			11427	9310	0	1			原创	3332		1
 3333	95	15	open	opener / opening / openly	4	open	ˈoʊpən	v. 打开，开放，开办　adj. 开着的，公开的	Please open the window.		opener / opening / openly	403	355	1	5			原创	3333		1
@@ -3497,7 +3497,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3496	99	10	patient2		4	patient	ˈpeɪʃənt	n. 病人，患者	The nurse brought the patient some water.			384	572	1	4			原创	3496		1
 3497	99	11	patriot	patriotic / patriotism	6	patriot	ˈpeɪtriət	n. 爱国者，爱国主义者	The poet was remembered as a patriot.		patriotic / patriotism	11834	10621	0	2			原创	3497		1
 3498	99	12	patrol		6	patrol	pəˈtroʊl	n. 巡逻，巡逻员，侦察队　v. 巡逻，巡视	The guard made a routine patrol.			5439	4183	0	2			原创	3498		1
-3499	99	13	patron	patronize/Gise / patronage	6	patron	ˈpeɪtrən	n. 赞助人，顾客，保护人	Each patron of the library may borrow five books.		patronize / patronise / patronage	5058	4665	0	2			原创	3499		1
+3499	99	13	patron	patronize/Gise / patronage	6	patron	ˈpeɪtrən	n. 赞助人，常客，图书馆读者，保护人	Each patron of the library may borrow five books.		patronize / patronise / patronage	5058	4665	0	2			原创	3499		1
 3500	99	14	pattern		4	pattern	ˈpætərn	n. 图案，模式，规律，样式　vt. 仿照，以图案装饰	The fabric has a floral pattern.			676	1017	1	4			原创	3500		1
 3501	99	15	pause		4	pause	pɔz	n. 暂停，中止，停顿，间歇　vi. 暂停，中止，停顿	She took a short pause before answering.			2566	2777	1	3			原创	3501		1
 3502	99	16	pave	pavement	4	pave	peɪv	vt. 铺设，安排，铺满，为…铺路	The town plans to pave the path next year.		pavement	8451	7086	0	2			原创	3502		1
@@ -3566,11 +3566,11 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3565	100	37	petroleum		4	petroleum	pəˈtroʊliəm	n. 石油	The region exports petroleum.			8161	8098	0	2			原创	3565		1
 3566	100	38	petty		4	petty	ˈpɛˌti	adj. 琐碎的，小规模的，小气的，委琐的	They argued over a petty detail.			6407	6435	0	2			原创	3566		1
 3567	100	39	pharmacy	pharmaceutical	6	pharmacy	ˈfɑrməsi	n. 药房，配药学，制药业	We passed by the pharmacy before coming home.		pharmaceutical	15531	8014	0	1	5361068	kanlaon	CC BY 2.0 FR	3567		1
-3568	100	40	phase		4	phase	feɪz	n. 时期，局面，方面，位相　vt. 使调整相位，使定相，使一致	The second phase of construction begins today.			1682	2244	1	3			原创	3568		1
+3568	100	40	phase		4	phase	feɪz	n. 阶段，时期，方面，相位　vt. 分阶段进行，调整相位	The second phase of construction begins today.			1682	2244	1	3			原创	3568		1
 3569	100	41	phenomenon		4	phenomenon	fəˈnɑməˌnɑn	n. 现象，迹象，表现，奇迹	The northern lights are a natural phenomenon.			2392	2466	0	2			原创	3569		1
 3570	100	42	philosophy	philosophical / philosopher	4	philosophy	fəˈlɑsəfi	n. 哲学，人生观，哲学思想，哲理	She studies philosophy at university.		philosophical / philosopher	2351	2252	1	3			原创	3570		1
 3571	101	1	photo(graph)	photographic / photographer / photography	4	photo	ˈfoʊˌtoʊ	n. 照片，相片	May I take a photo of the garden?	photograph	photographic / photographer / photography	3394	1328	0	5			原创	3571		1
-3572	101	2	phrase	phrasal	4	phrase	freɪz	n. 惯用语，词组，成语，措词　vt. 用短语表达，把分成短句	I used the phrase she suggested in my poem.		phrasal	2081	2589	1	3	13057052	frpzzd	CC BY 2.0 FR	3572		1
+3572	101	2	phrase	phrasal	4	phrase	freɪz	n. 短语，词组，惯用语，措辞　vt. 措辞，用…方式表达	I used the phrase she suggested in my poem.		phrasal	2081	2589	1	3	13057052	frpzzd	CC BY 2.0 FR	3572		1
 3573	101	3	physical		4	physical	ˈfɪzɪkəl	adj. 身体的，物质的，自然的，物理学的　n. 体格检查	The job involves physical labor.			1047	802	1	4			原创	3573		1
 3574	101	4	physician		4	physician	fəˈzɪʃən	n. 医师，内科医师，解除痛苦者	A local physician gave a talk at the school.			6142	2041	0	2			原创	3574		1
 3575	101	5	physics	physicist	4	physics	ˈfɪzɪks	n. 物理学，物理过程，物理现象	Our physics class studied the motion of a pendulum.		physicist	3720	3417	1	2			原创	3575		1
@@ -3604,7 +3604,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3603	101	33	pity		4	pity	ˈpɪti	n. 遗憾，同情，怜悯，憾事　vt. 同情，怜悯　vi. 觉得可怜，有同情心	What a pity we missed the concert!			3803	6927	1	2			原创	3603		1
 3604	101	34	pizza		4	pizza	ˈpitsə	n. 比萨饼	They ordered a pizza to share.			7979	3918	0	2			原创	3604		1
 3605	101	35	place	placement	4	place	pleɪs	n. 地方，地点，位置，住所　vt. 放置，寄予，认出　vi. 名次列前	Please put the book back in its place.		placement	162	181	1	2			原创	3605		1
-3606	101	36	plague		4	plague	pleɪɡ	n. 瘟疫，天罚，麻烦，灾祸　vt. 折磨，使苦恼，使得灾祸	The town recovered slowly after the plague.			7688	6638	0	2			原创	3606		1
+3606	101	36	plague		4	plague	pleɪɡ	n. 瘟疫，鼠疫，灾祸，麻烦　vt. 折磨，困扰，给…带来灾祸	The town recovered slowly after the plague.			7688	6638	0	2			原创	3606		1
 3607	101	37	plain		4	plain	pleɪn	adj. 清楚的，朴素的，平常的　n. 平原	She explained the idea in plain language.			2762	3549	1	3			原创	3607		1
 3608	101	38	plaintiff		6	plaintiff	ˈpleɪntəf	n. 原告，起诉人	I am the plaintiff in that trial.			2277	4939	0	1	806667	CM	CC BY 2.0 FR	3608		1
 3609	101	39	plan	planning / planner	4	plan	plæn	n. 计划，方案，策略，方法　vt. 计划，设计，意欲　vi. 订计划	We need a plan for the weekend.		planning / planner	442	413	1	5			原创	3609		1
@@ -3734,7 +3734,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3733	104	37	prey		6	prey	preɪ	n. 被掠食者，牺牲者　vi. 捕食	The owl watched its prey from a branch.			4181	5502	0	2			原创	3733		1
 3734	104	38	price	priceless	4	price	praɪs	n. 价格，代价，价值　vt. 定…的价格	The price of rice has fallen.		priceless	338	475	1	5			原创	3734		1
 3735	104	39	pride	proud	4	pride	praɪd	n. 骄傲，自尊心，自豪，精华　vt. 以…自豪	She takes pride in her work.		proud	2878	2801	1	3			原创	3735		1
-3736	104	40	priest		4	priest	prist	n. 祭司，牧师，神父，神质人员	The priest greeted us at the church door.			2532	2293	1	3			原创	3736		1
+3736	104	40	priest		4	priest	prist	n. 神父，祭司，神职人员	The priest greeted us at the church door.			2532	2293	1	3			原创	3736		1
 3737	104	41	primary	primarily	4	primary	ˈpraɪˌmɛri	n. 最主要者，原色　adj. 主要的，初期的，根本的	Our primary concern is the quality of the water.		primarily	1172	1504	1	3			原创	3737		1
 3738	104	42	prime		4	prime	praɪm	adj. 首要的，最好的　n. 全盛时期，质数　v. 使准备好	The building is a prime example of modern architecture.			838	1667	0	3			原创	3738		1
 3739	105	1	primitive		4	primitive	ˈprɪmətɪv	n. 原始人，早期艺术家　adj. 原始的，上古的	The museum displays primitive tools.			4019	5798	0	2			原创	3739		1
@@ -3921,8 +3921,8 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 3920	109	14	recycle	recyclable	4	recycle	riˈsaɪkəl	vt. 使再循环，重新利用，再制　n. 再循环	We recycle paper and glass.		recyclable	7344	5806	0	2			原创	3920		1
 3921	109	15	red		4	red	rɛd	adj. 红的，红色的，红肿的，流血的　n. 红色，红颜料，赤字	The traffic light turned red.			796	598	1	5			原创	3921		1
 3922	109	16	reduce	reduction	4	reduce	rəˈdus	vt. 减少，分解，降低，使衰退　vi. 减少，减肥，缩小	The environment thrives when we reduce our waste.		reduction	567	701	1	4	12767985	Igider	CC0	3922		1
-3923	109	17	redundant	redundancy	6	redundant	rɪˈdʌndənt	adj. 多余的，过多的，冗长的	The company made most of its employees redundant.		redundancy	4968	12969	0	2	8247639	Ergulis	CC BY 2.0 FR	3923		1
-3924	109	18	reel		6	reel	ril	n. 卷轴，卷盘　v. 踉跄，受到震动，卷收	I only watched the highlight reel.			9829	7527	0	3	10164893	ddnktr	CC0	3924		1
+3923	109	17	redundant	redundancy	6	redundant	rɪˈdʌndənt	adj. 多余的，过剩的，被裁减的，冗长的	The company made most of its employees redundant.		redundancy	4968	12969	0	2	8247639	Ergulis	CC BY 2.0 FR	3923		1
+3924	109	18	reel		6	reel	ril	n. 卷轴，卷盘，一卷影片，短片集锦　v. 踉跄，受到震动，卷收	I only watched the highlight reel.			9829	7527	0	3	10164893	ddnktr	CC0	3924		1
 3925	109	19	refer	reference	4	refer	rəˈfɜr	vt. 提交，归诸于，把…提交，使求助于　vi. 提到，涉及，查阅	Please refer to the attached map.		reference	728	1156	0	4			原创	3925		1
 3926	109	20	referee		6	referee	ˌrɛfərˈi	n. 仲裁人，调解人，裁判员　v. 仲裁，裁判	The referee blew the whistle.			4635	8516	0	2			原创	3926		1
 3927	109	21	referendum		6	referendum	ˌrɛfərˈɛndəm	n. 全民公决，全民投票	Voters approved the proposal in a referendum.			4445	6758	0	3			原创	3927		1
@@ -4051,7 +4051,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4050	112	18	revolve		4	revolve	riˈvɑlv	v. 旋转，反复考虑，循环出现	The planets revolve around the sun.			8409	7394	0	1			原创	4050		1
 4051	112	19	reward	rewarding	4	reward	rɪˈwɔrd	n. 报酬，酬谢，赏金　vt. 奖赏，酬谢，给…应有报应	She offered a reward for the missing dog.		rewarding	2819	3392	1	3			原创	4051		1
 4052	112	20	rhetoric	rhetorical	6	rhetoric	ˈrɛtərɪk	n. 修辞，修辞学，雄辩	The course examines the rhetoric of public speeches.		rhetorical	5706	3713	0	2			原创	4052		1
-4053	112	21	rhythm	rhythmic	4	rhythm	ˈrɪðəm	n. 旋律，节奏，韵律，匀称	I find peace in the rhythm of the waves.		rhythmic	3420	3280	1	3	12770679	Igider	CC0	4053		1
+4053	112	21	rhythm	rhythmic	4	rhythm	ˈrɪðəm	n. 节奏，韵律，律动，规律	I find peace in the rhythm of the waves.		rhythmic	3420	3280	1	3	12770679	Igider	CC0	4053		1
 4054	112	22	rib		4	rib	rɪb	n. 肋骨，肋状物，笑话　vt. 装肋状物于，戏弄	We only serve the prime rib dinner on weekends.			5074	4568	0	2	6628115	Eccles17	CC BY 2.0 FR	4054		1
 4055	112	23	ribbon		4	ribbon	ˈrɪbən	n. 缎带，色带，带状物　vt. 用丝带装饰，把…撕成条状　vi. 形成带状	She tied a ribbon around the box.			5617	4838	0	2			原创	4055		1
 4056	112	24	rice		4	rice	raɪs	n. 米，米饭，稻　vt. 将…压成米粒状	We had rice and vegetables for lunch.			4143	2740	1	3			原创	4056	常配着蔬菜吃的白色谷粒主食	1
@@ -4081,7 +4081,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4080	113	6	roast		4	roast	roʊst	v. 烤，烘焙　adj. 烤制的　n. 烤肉	They served roast chicken for dinner.			12050	7679	0	2			原创	4080	用干热使食物表面焦香	1
 4081	113	7	rob	robbery	4	rob	rɑb	v. 抢夺，抢掠，剥夺	Lack of sleep can rob us of energy.		robbery	5202	5071	1	2			原创	4081		1
 4082	113	8	robot	robotic	4	robot	ˈroʊˌbɑt	n. 机器人，自动机械	The robot carried boxes across the floor.		robotic	6669	4523	0	1			原创	4082		1
-4083	113	9	robust		6	robust	roʊˈbʌst	adj. 健康的，强健的，要用力气的，坚定的	We need a robust method for measuring progress.			6874	6419	0	2			原创	4083		1
+4083	113	9	robust		6	robust	roʊˈbʌst	adj. 强健的，结实的，可靠的，坚定有力的	We need a robust method for measuring progress.			6874	6419	0	2			原创	4083		1
 4084	113	10	rock	rocky	4	rock	rɑk	n. 岩石，岩礁，石头，基石　vt. 摇摆，摇动，使摇晃　vi. 摇，摇动	A large rock blocked the path.		rocky	1070	869	1	4			原创	4084		1
 4085	113	11	rocket		4	rocket	ˈrɑkət	n. 火箭，烟火　vi. 急升，猛涨，飞驰　vt. 用火箭运载	They built a rocket to explore space.			6074	4094	0	3	12774972	Igider	CC0	4085		1
 4086	113	12	rod		4	rod	rɑd	n. 竿，笞鞭，小枝	He carried a fishing rod to the lake.			3674	4575	0	2			原创	4086	钓鱼时用来系线的细长工具	1
@@ -4162,7 +4162,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4161	115	3	scarce	scarcity / scarcely	4	scarce	skɛrs	adj. 难得的，稀罕的，缺乏的	Fresh water is scarce in the desert.		scarcity / scarcely	6882	6771	0	2			原创	4161		1
 4162	115	4	scare	scary	4	scare	skɛr	n. 惊吓，恐慌　vt. 惊吓，使恐慌　vi. 受惊	Loud sounds can scare young animals.		scary	7593	3807	1	2			原创	4162		1
 4163	115	5	scatter		4	scatter	ˈskætər	v. 撒，散开，分散　n. 散布，零星少量	The farmer will scatter seeds on the ground.			4116	3754	0	2	14026127	Roaming	CC BY 2.0 FR	4163	把一把种子抛向田地各处	1
-4164	115	6	scenario		6	scenario	sɪˈnɛrioʊ	n. 剧本提纲，情节，剧本，方案	The report describes a possible future scenario.			5562	2756	0	2			原创	4164		1
+4164	115	6	scenario		6	scenario	sɪˈnɛrioʊ	n. 可能出现的情形，设想，情节，剧本提纲	The report describes a possible future scenario.			5562	2756	0	2			原创	4164		1
 4165	115	7	scene	scenery / scenic	4	scene	sin	n. 场，情景，镜头，发生地点	The first scene takes place in a café.		scenery / scenic	1112	738	1	4			原创	4165	戏剧或电影中地点相对固定的片段	1
 4166	115	8	scent		4	scent	sɛnt	n. 气味，香味，香水，踪迹　vt. 闻出，嗅，发觉　vi. 嗅猎，发出气味	The room was filled with the scent of roses.			5433	4460	0	2			原创	4166		1
 4167	115	9	schedule		4	schedule	ˈskɛdʒʊl	n. 时间表，计划，日程　v. 安排，预定	The train arrived on schedule.			2702	2144	1	4			原创	4167		1
@@ -4171,7 +4171,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4170	115	12	school	schooling	4	school	skul	n. 学校，学院，学派，一群鱼	The school offers free music lessons.		schooling	165	125	1	5			原创	4170		1
 4171	115	13	science	scientific / scientist	4	science	ˈsaɪəns	n. 科学，学科，学问，自然科学	Her favorite subject is science.		scientific / scientist	794	889	1	4			原创	4171		1
 4172	115	14	scissors		4	scissors	ˈsɪzərz	pl. 剪刀	I need a pair of scissors.			8705	8906	1	1			原创	4172		1
-4173	115	15	scold		4	scold	skoʊld	n. 好骂街的人，责骂　v. 责骂	Please do not scold him for asking questions.			15769	10246	0	1			原创	4173		1
+4173	115	15	scold		4	scold	skoʊld	v. 责骂，训斥　n. 爱训斥别人的人	Please do not scold him for asking questions.			15769	10246	0	1			原创	4173		1
 4174	115	16	scope		4	scope	skoʊp	n. 范围，机会，广度，眼界	The study is limited in scope.			2487	3107	0	2			原创	4174		1
 4175	115	17	score		4	score	skɔr	n. 得分，成绩，乐谱　v. 得分，打分	He composed the score for the film.			1818	1070	1	4	12777212	Igider	CC0	4175		1
 4176	115	18	scorn	scornful	6	scorn	skɔrn	n. 轻蔑，藐视，嘲笑，被嘲弄的人　vt. 轻蔑，不屑做	She reacted to the suggestion with scorn.		scornful	11677	11935	0	1			原创	4176		1
@@ -4200,7 +4200,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4199	115	41	secretary	secretarial	4	secretary	ˈsɛkrəˌtɛri	n. 秘书，书记，大臣	The secretary arranged the meeting.		secretarial	613	2009	1	3			原创	4199		1
 4200	115	42	section		4	section	ˈsɛkʃən	n. 区段，部分，区域，节　vt. 把…分段，把…切片　vi. 被切成片	Read the first section of the report.			409	818	1	4			原创	4200		1
 4201	116	1	sector		4	sector	ˈsɛktər	n. 部门，行业，区域，扇形	She works in the public sector.			909	1974	1	4			原创	4201		1
-4202	116	2	secular		6	secular	ˈsɛkjələr	n. 修道院外的教士　adj. 世俗的，现世的，长期的	The exhibition includes both religious and secular art.			5841	4219	0	1			原创	4202		1
+4202	116	2	secular		6	secular	ˈsɛkjələr	adj. 世俗的，非宗教的，长期的　n. 在俗教士	The exhibition includes both religious and secular art.			5841	4219	0	1			原创	4202		1
 4203	116	3	secure	security	4	secure	sɪkˈjʊr	adj. 安全的，牢固的，有保障的　v. 获得，固定，保护	We hope to secure funding for the project.		security	1654	2489	1	4			原创	4203		1
 4204	116	4	seduce	seduction / seductive	6	seduce	sɪˈdus	v. 诱使，引诱	Bright advertisements can seduce shoppers into spending more.		seduction / seductive	9673	8606	0	2			原创	4204		1
 4205	116	5	see		4	see	si	vt. 看见，查看，参观，游览　vi. 看，观看，注意　n. 主教的职位	Can you see the sign from here?			47	67	1	5			原创	4205		1
@@ -4248,7 +4248,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4247	117	5	shabby		6	shabby	ˈʃæbi	adj. 衣衫褴褛的，低劣的，破旧的，吝啬的	The old sofa looked shabby.			10226	10996	0	1			原创	4247		1
 4248	117	6	shade	shady	4	shade	ʃeɪd	n. 荫，阴暗，遮光物，灯罩　vi. 渐变　vt. 使阴暗，使渐变，遮蔽	We rested in the shade of a tree.		shady	3205	2984	1	3			原创	4248	树冠挡住阳光后留下的凉快地方	1
 4249	117	7	shadow		4	shadow	ˈʃæˌdoʊ	n. 阴影，荫，影子，影像　vt. 遮蔽，使朦胧，预示　vi. 渐变，变阴暗	The tower cast a long shadow.			2006	1668	1	3			原创	4249		1
-4250	117	8	shaft		6	shaft	ʃæft	n. 轴，箭杆，矛，矿井　vt. 装杆于，利用	A shaft of light fell across the floor.			4733	5366	0	2			原创	4250	一束照进来的光线	1
+4250	117	8	shaft		6	shaft	ʃæft	n. 轴杆，箭杆，竖井，一道光　vt. 给…装杆，亏待	A shaft of light fell across the floor.			4733	5366	0	2			原创	4250	一束照进来的光线	1
 4251	117	9	shake	shaky	4	shake	ʃeɪk	v. 摇动，握（手），颤抖，动摇　n. 摇动，震动	The two players stopped to shake hands.		shaky	1076	942	1	4			原创	4251		1
 4252	117	10	shall		4	shall	ʃæl	aux. 将要，用于提出建议或征求意见	Shall we take a short break?			474	2197	1	4			原创	4252		1
 4253	117	11	shallow		4	shallow	ˈʃæloʊ	n. 水浅的地方，浅滩　adj. 浅的，肤浅的　v. 变浅	The water is shallow near the shore.			4269	4123	1	2			原创	4253		1
@@ -4278,7 +4278,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4277	117	35	shiver		4	shiver	ˈʃɪvər	vi. 颤抖，哆嗦，被打碎　vt. 使迎风飘动，粉碎　n. 战栗，碎块	It makes me shiver just to think of it.			5205	6211	0	2	4597306	Hybrid	CC BY 2.0 FR	4277		1
 4278	117	36	shock		4	shock	ʃɑk	n. 震惊，冲击，休克，电击　v. 使震惊	Can the economy withstand another shock?			1998	2298	1	4	12766162	Igider	CC0	4278		1
 4279	117	37	shoe		4	shoe	ʃu	n. 鞋，靴，外胎　vt. 给…穿鞋，为马钉蹄铁	A small stone got into my shoe.			1885	1423	1	3			原创	4279	套在脚上、保护脚底的穿戴物	1
-4280	117	38	shoot		4	shoot	ʃut	n. 射击，狩猎，芽，射伤　vt. 射击，射中，损毁　vi. 射出，射击，发出	The photographer plans to shoot the scene at dawn.			1257	732	1	4			原创	4280		1
+4280	117	38	shoot		4	shoot	ʃut	v. 拍摄，射击，射中，投篮，迅速移动　n. 嫩芽，拍摄，射击，狩猎	The photographer plans to shoot the scene at dawn.			1257	732	1	4			原创	4280		1
 4281	117	39	shop	shopping	4	shop	ʃɑp	n. 商店，工厂，车间　vi. 购物，到处寻找　vt. 选购	The shop closes at six.		shopping	648	1338	1	4			原创	4281		1
 4282	117	40	shore		4	shore	ʃɔr	n. 海岸，海滨，斜撑柱　vt. 把…送上岸，支撑，支持	They watched dolphins swimming near the shore.			3519	3244	0	3	12764705	Igider	CC0	4282		1
 4283	117	41	short	shortage / shorts	4	short	ʃɔrt	adj. 短的，矮的，不足的　adv. 突然，未达到　n. 短片	We took a short walk after lunch.		shortage / shorts	500	627	1	2			原创	4283		1
@@ -4438,12 +4438,12 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4437	121	27	sophisticated	sophistication	4	sophisticated	səˈfɪstəˌkeɪtɪd	adj. 复杂的，久经世故的	The lab uses sophisticated equipment to measure light.		sophistication	3019	3077	0	3			原创	4437		1
 4438	121	28	sore		4	sore	sɔr	adj. 悲伤的，痛的，引起痛苦的　n. 痛处，溃疡，疮	My legs are sore after the long walk.			6510	6349	1	2			原创	4438		1
 4439	121	29	sorrow	sorrowful	4	sorrow	ˈsɑroʊ	n. 悲伤，哀惜，不幸　vi. 悲伤，懊悔，遗憾	Is life a balance of joy and sorrow?		sorrowful	7116	6304	0	1	12778551	Igider	CC0	4439		1
-4440	121	30	sorry		4	sorry	ˈsɑri	adj. 难过的，悲哀的，遗憾的	I'm sorry I kept you waiting.			870	1205	1	4			原创	4440		1
+4440	121	30	sorry		4	sorry	ˈsɑri	adj. 抱歉的，遗憾的，难过的	I'm sorry I kept you waiting.			870	1205	1	4			原创	4440		1
 4441	121	31	sort		4	sort	sɔrt	n. 种类，类型　v. 分类，整理，排序	That sort of thing is very common here.			421	835	1	5	10116948	ddnktr	CC0	4441		1
 4442	121	32	soul		4	soul	soʊl	n. 灵魂，心灵，精神，精髓　adj. 黑人的	The old market is the soul of the town.			2291	1604	1	3			原创	4442		1
 4443	121	33	sound1		4	sound	saʊnd	n. 声音　v. 听起来	I love the sound of rain on the roof.			780	702	1	2			原创	4443		1
 4444	121	34	sound2		4	sound	saʊnd	adj. 可靠的，健全的，完好的	Her advice was based on sound research.			780	702	1	2			原创	4444		1
-4445	121	35	soup		4	soup	sup	n. 汤，马力　vt. 加速，增加马力	The soup needs a little more salt.			4360	2997	1	2			原创	4445	把食材加水煮成的液体菜肴	1
+4445	121	35	soup		4	soup	sup	n. 汤，羹　vt. 增强性能（与 up 连用）	The soup needs a little more salt.			4360	2997	1	2			原创	4445	把食材加水煮成的液体菜肴	1
 4446	121	36	sour		4	sour	ˈsaʊər	adj. 酸的，变质的，不友好的　v. 变酸，恶化	The grapes are still too sour to eat.			7745	5281	1	2			原创	4446		1
 4447	121	37	source		4	source	sɔrs	n. 来源，水源，根源，原始资料	Sunlight is our main source of energy.			633	597	1	4			原创	4447		1
 4448	121	38	south	southern	4	south	saʊθ	n. 南方，南　adj. 南的，向南的　adv. 在南方　vi. 转向南方	Many birds fly south for the winter.		southern	601	636	1	4			原创	4448		1
@@ -4489,7 +4489,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4488	122	36	splash		4	splash	splæʃ	v. 泼，溅，溅湿　n. 泼溅声，溅起的水花	He fell into the water with a splash.			6624	6696	0	2	8729962	LeeSooHa	CC BY 2.0 FR	4488	落水时水花四起的声音	1
 4489	122	37	splendid	splendo(u)r	4	splendid	ˈsplɛndɪd	adj. 光亮的，了不起的，灿烂的，壮丽的	We had a splendid view of the harbor.		splendor / splendour	3954	7708	0	2			原创	4489		1
 4490	122	38	split		4	split	splɪt	v. 分开，分摊，裂开　n. 分裂，裂缝　adj. 分裂的	We agreed to split the cost equally.			2573	2910	1	4			原创	4490		1
-4491	122	39	spoil		4	spoil	spɔɪl	n. 战利品，赃物，奖品，变质　vt. 损坏，破坏，溺爱　vi. 腐坏，掠夺	Too much heat can spoil the milk.			4282	6411	1	2			原创	4491		1
+4491	122	39	spoil		4	spoil	spɔɪl	vt. 损坏，破坏，溺爱，使变质　vi. 变质，腐坏　n. 战利品，赃物	Too much heat can spoil the milk.			4282	6411	1	2			原创	4491		1
 4492	122	40	spokesman/spokeswoman	spokesperson	4	spokesman	ˈspoʊksmən	n. 发言人，代言者	A spokesman for the company confirmed the news.	spokeswoman	spokesperson	2144	2723	0	4			原创	4492		1
 4493	122	41	sponge	spongy	6	sponge	spʌndʒ	n. 海绵，海绵蛋糕　v. 用海绵擦洗	Wipe the table with a damp sponge.		spongy	7966	9290	0	1			原创	4493		1
 4494	122	42	sponsor	sponsorship	4	sponsor	ˈspɑnsər	n. 保证人，赞助者，发起者，倡议者　vt. 发起，赞助，倡议	A local bank agreed to sponsor the event.		sponsorship	4150	3453	0	3			原创	4494		1
@@ -4553,7 +4553,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4552	124	16	stay		4	stay	steɪ	v. 停留，保持，暂住　n. 逗留	We decided to stay another night.			549	409	1	5			原创	4552		1
 4553	124	17	steady	steadily	4	steady	ˈstɛdi	adj. 稳定的，平稳的，沉着的　v. 使稳定	She held the ladder steady for me.		steadily	2922	2914	1	3			原创	4553		1
 4554	124	18	steak		4	steak	steɪk	n. 牛排，鱼排，肉排	How would you like your steak cooked?			7171	4634	0	2			原创	4554		1
-4555	124	19	steal		4	steal	stil	vt. 剽窃，偷偷地做，偷窃，vi. 窃取	Someone tried to steal my bicycle.			1891	1784	1	3			原创	4555		1
+4555	124	19	steal		4	steal	stil	v. 偷窃，窃取，剽窃，偷偷移动　n. 便宜货，抢断	Someone tried to steal my bicycle.			1891	1784	1	3			原创	4555		1
 4556	124	20	steam	steamy / steamer	4	steam	stim	n. 蒸汽，水蒸气　v. 蒸，冒热气	Steam rose from the cup.		steamy / steamer	2756	4139	1	3			原创	4556		1
 4557	124	21	steel		4	steel	stil	n. 钢，钢铁　v. 使坚强，使做好准备	The bridge is made of steel.			2282	2152	1	3			原创	4557	以铁和碳为主、常用于桥梁的合金	1
 4558	124	22	steep		4	steep	stip	adj. 陡峭的，急剧的，过高的　v. 浸泡	The path is too steep for a bicycle.			3793	3973	1	2			原创	4558		1
@@ -4561,9 +4561,9 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4560	124	24	stem1		4	stem	stɛm	n. 茎，柄，词干	The flower has a long green stem.			4527	3414	0	3			原创	4560	支撑花和叶的绿色部分	1
 4561	124	25	stem2		4	stem	stɛm	v. 起源于，遏制	Many mistakes stem from a lack of practice.			4527	3414	0	3			原创	4561		1
 4562	124	26	step		4	step	stɛp	n. 步，步骤，台阶　v. 迈步，踏	Take one step forward.			720	587	1	5			原创	4562	一只脚抬起再落地的动作	1
-4563	124	27	stereotype		6	stereotype	ˈstɛriəˌtaɪp	n. 铅版，陈规，老套　vt. 使用铅版，把…印制成盲文，套用老套	Her experience challenges a common stereotype.			7958	4936	0	2			原创	4563		1
-4564	124	28	stern		6	stern	stɜrn	n. 尾部，船尾，臀　adj. 严厉的，严格的，坚定的	The teacher gave us a stern warning.			9588	10140	0	2			原创	4564		1
-4565	124	29	steward(ess)		6	steward	ˈstuərd	n. 管理人，招待员，管家，乘务员	A steward showed us to our seats.	stewardess		4750	10595	0	2			原创	4565		1
+4563	124	27	stereotype		6	stereotype	ˈstɛriəˌtaɪp	n. 刻板印象，成见，老套的模式，铅版　vt. 对…形成刻板印象，把…模式化	Her experience challenges a common stereotype.			7958	4936	0	2			原创	4563		1
+4564	124	28	stern		6	stern	stɜrn	adj. 严厉的，严格的，坚定的　n. 船尾，尾部	The teacher gave us a stern warning.			9588	10140	0	2			原创	4564		1
+4565	124	29	steward(ess)		6	steward	ˈstuərd	n. 乘务员，活动服务员，管家，管理人　vt. 管理，照管	A steward showed us to our seats.	stewardess		4750	10595	0	2			原创	4565		1
 4566	124	30	stick1		4	stick	stɪk	n. 棍，棒，枝条	The child drew a circle with a stick.			1545	1209	1	3			原创	4566	可拿来在地上画圈的细长树枝	1
 4567	124	31	stick2	sticky	4	stick	stɪk	v. 粘贴，卡住，坚持	Please stick the label on the box.		sticky	1545	1209	1	3			原创	4567		1
 4568	124	32	stiff	stiffen	4	stiff	stɪf	adj. 僵硬的，生硬的，艰难的，激烈的	He stands stiff as a poker on the stage.		stiffen	4115	4084	1	2	3362311	AlanF_US	CC BY 2.0 FR	4568		1
@@ -4626,7 +4626,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 4625	126	5	studio		4	studio	ˈstudiˌoʊ	n. 工作室，画室，演播室，电影制片厂	The artist rents a small studio downtown.			1191	1515	1	4			原创	4625		1
 4626	126	6	study		4	study	ˈstʌdi	n. 学习，研究，学科，论文　vt. 学习，读书，研究　vi. 学习，思索	I plan to study economics at university.			270	240	1	5			原创	4626		1
 4627	126	7	stuff	stuffy / stuffing	4	stuff	stʌf	n. 原料，要素，东西，材料　vt. 装填　vi. 狼吞虎咽	Where shall I put all this stuff?		stuffy / stuffing	1375	996	1	4			原创	4627		1
-4628	126	8	stumble		6	stumble	ˈstʌmbəl	n. 绊倒，蹒跚而行，失足　vt. 使绊倒，使困惑　vi. 绊倒，失足，失策	A loose paving stone made me stumble.			5372	4001	0	2			原创	4628		1
+4628	126	8	stumble		6	stumble	ˈstʌmbəl	vi. 绊脚，踉跄，结巴，失误　n. 绊倒，失足，差错	A loose paving stone made me stumble.			5372	4001	0	2			原创	4628		1
 4629	126	9	stump		6	stump	stʌmp	n. 残株，树桩，烟蒂，讲演台　vt. 砍断，挑战，难住　vi. 蹒跚而走	We sat on a tree stump to rest.			8806	7320	0	2			原创	4629		1
 4630	126	10	stun	stunning	6	stun	stʌn	vt. 使昏迷，使震惊，打昏　n. 昏迷，猛击	The news seemed to stun the audience.		stunning	11636	5131	0	2			原创	4630		1
 4631	126	11	stupid	stupidity	4	stupid	ˈstupɪd	adj. 愚蠢的，糊涂的	I made a stupid mistake in my calculation.		stupidity	2558	2704	1	3			原创	4631		1
@@ -5199,7 +5199,7 @@ id	page	row	raw	related	level	word	ipa	meaning	example	aliases	family	bnc	frq	ox
 5198	139	32	waist		4	waist	weɪst	n. 腰部，腰	The skirt is too loose around the waist.			4386	4304	1	2			原创	5198		1
 5199	139	33	wait	waiter/waitress	4	wait	weɪt	n. 等待，等候　vt. 等候，期待，延缓　vi. 等，等候，耽搁	Please wait for me outside the theater.		waiter / waitress	463	400	1	5			原创	5199		1
 5200	139	34	waive	waiver	6	waive	weɪv	v. 放弃（权利），免除（费用）	The bank agreed to waive the fee.		waiver	11896	10383	0	1			原创	5200		1
-5201	139	35	wake	waken	4	wake	weɪk	vt. 叫醒，激发　vi. 醒来，醒着，觉醒　n. 守侯，守夜，尾迹	I usually wake up before the alarm rings.		waken	2178	1764	1	3			原创	5201		1
+5201	139	35	wake	waken	4	wake	weɪk	v. 醒来，叫醒，唤起　n. 守灵，尾流，航迹	I usually wake up before the alarm rings.		waken	2178	1764	1	3			原创	5201		1
 5202	139	36	walk		4	walk	wɔk	v. 步行，散步，遛　n. 散步，步行路程	Let's go for a walk after dinner.			458	358	1	5			原创	5202		1
 5203	139	37	wall		4	wall	wɔl	n. 墙，墙壁，垣，内壁　adj. 墙的　vt. 给…建墙，禁闭，用墙围住	A large map hangs on the wall.			577	571	1	5			原创	5203	围隔房间、可以悬挂地图的部分	1
 5204	139	38	wallet		4	wallet	ˈwɔlət	n. 皮夹	I left my wallet in the car.			7130	5587	1	1			原创	5204		1

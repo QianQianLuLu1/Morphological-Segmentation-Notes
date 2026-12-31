@@ -1,6 +1,24 @@
 拆词记  /  运行库与构建工具
 
-1.7.0 交互动效使用的附加依赖
+拆词记 Copyright (C) 2026 宋博睿
+本项目以 GNU Affero General Public License v3.0（AGPL-3.0）开源，协议全文见仓库根目录 LICENSE。
+下列第三方运行库、模型与数据仍适用各自许可，版权归各原作者所有。
+
+1.15.0 本机加密与跟读评分
+
+Tink Android 1.24.0 · Google LLC · Apache License 2.0
+com.google.crypto.tink:tink-android:1.24.0
+https://repo.maven.apache.org/maven2/com/google/crypto/tink/tink-android/1.24.0/tink-android-1.24.0.jar
+SHA-256 86ff5d879d4ac5e827ae3974c90fce1a25e7c2698538af833ed824efbfe4c06e
+仅调用 Streaming AEAD 和 AesGcmHkdfStreaming。安装包内的 Apache License 2.0 全文见 pronunciation/notices.txt。
+
+Pronunciada 2.0.0、Ciada 0.2.0、kaldi-native-fbank 1.23.3、KISS FFT 和 ONNX Runtime 1.28.0
+评分模型中含 ZIPA 衍生成果和使用 WikiPron 标签训练的组件。
+版权、许可全文与改编说明见 app/src/main/assets/pronunciation/notices.txt。
+固定版本、来源与重建方法见 tools/pronunciada.md。
+原生编译环境为 Android NDK 28.1.13356709 和 CMake 3.22.1。
+
+1.10.0 交互动效使用的附加依赖
 
 AndroidX DynamicAnimation · Android Open Source Project · Apache License 2.0
 androidx.dynamicanimation:dynamicanimation:1.1.0

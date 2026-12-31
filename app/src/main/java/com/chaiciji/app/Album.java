@@ -12,7 +12,7 @@ final class Album {
     final List<Card> cards;
     final Rewards rewards;
     final Map<Integer,Integer> counts=new LinkedHashMap<>();
-    final Map<Integer,Integer> queued=new LinkedHashMap<>();
+    final Map<Integer,Priority.Request> queued=new LinkedHashMap<>();
     private final int[] cet;
     Pack active;
     int packs,draws,stars,bestGoal,goalRun,theme,stage=1;
@@ -142,13 +142,15 @@ final class Album {
         }
         for(int b=1;b<=4;b++){
             Album a=state.album(b);
-            for(Pack p:history(db,b,true))a.active=p;
+            a.active=Pack.first(history(db,b,true));
             state.books.get(b).album=a;
         }
-        try(Cursor c=db.rawQuery("SELECT book,card,copies FROM book_owned ORDER BY first_at,rowid",null)){
+        long start=Rewards.midnight(today),end=Rewards.midnight(today+1);
+        try(Cursor c=db.rawQuery("SELECT book,card,copies,first_at FROM book_owned ORDER BY first_at,rowid",null)){
             while(c.moveToNext()){
                 Album a=state.album(c.getInt(0));int id=c.getInt(1);
-                a.counts.put(id,c.getInt(2));a.tiers[state.word(id).tier]++;a.rewards.owned++;
+                a.counts.put(id,c.getInt(2));a.tiers[state.word(id).tier]++;
+                a.rewards.collect(c.getLong(3),start,end);
                 a.draws+=c.getInt(2);
             }
         }
@@ -157,12 +159,7 @@ final class Album {
                     c.getInt(3),c.getLong(4),today);
         }
         try(Cursor c=db.rawQuery("SELECT DISTINCT book,day FROM book_reviews WHERE book<5 ORDER BY book,day",null)){
-            int prev=0,run=0;long last=0;
-            while(c.moveToNext()){
-                int book=c.getInt(0);long date=c.getLong(1);
-                run=prev==book && date==last+1?run+1:1;prev=book;last=date;
-                Rewards r=state.album(book).rewards;r.longest=Math.max(run,r.longest);
-            }
+            while(c.moveToNext())state.album(c.getInt(0)).rewards.studyDay(c.getLong(1),today);
         }
     }
 }

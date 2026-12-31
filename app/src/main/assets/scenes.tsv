@@ -1,0 +1,160 @@
+S	0	talk	周五的排练室	4005	reserve	357	available	725	campus
+L	200001	Can we reserve a room for our band on Friday?	我们能订一间周五用的乐队排练室吗？	NZ0rOBBBM54Qe2ZEnFeeQBBGEHucP543EDBMnhCdJ1MQLJwrOC4QnUc4EDB7nBkuGAY=	NZ1IOBBBMxB7ZkScV3tAEEYQe5w/NxAwTHsQnSdTexAsnEg4LhCdTDgQMHucGS6dGAY=
+L	200002	The music room is only available before noon.	音乐教室只有中午以前空着。	UVMQNzScP55EZjUQe5w/njcQZkQQnCE4NjMQU0CcGDZTLCo2ECxmMJxMnhA4nD+eOAQ=	UVMQNzScP0RmNRB7nD83EGZEEJwfODYzEFNAnBg2UywqNhAsUzCcTHsQOJw/OAQ=
+L	200003	Our drummer has a class on the other side of campus until twelve.	鼓手要在校园另一头上课到十二点。	nSdTEC57nIo3UxAyK0QQRhA1NpxFnj0QnUc4EFEzEJyKUVMQPZwZLhBHQBA1nCs3OlM9EFM4PpxmNhA+QZxWNkAE	nSdTexAue5yKN1N7EDJIRBBGEDU2nEg9EJ1MOBBRMxCcilFTexA9nBkuEIpAEDWcSDc6Uz0QnYo4PpxmNhA+QZxWNkAE
+L	200004	What about the small theatre at two?	那下午两点去小剧场怎么样？	QZ1HPhBTLJwnPhBRUxA9N5xMnjYQd5xmUz5TECs+ED6cP54G	QZ2KPhBTLJwnPhBRUxA9N5xMNhB3nDNTfVN7EEg+ED6cPwY=
+L	200005	Great, I can bring the keys after lunch.	太好了，我午饭后可以把钥匙带过去。	XHucGD4DEJ0ZEDUrOBAse5xmcBBRUxA1nDOeRBCcRZ4wPlMQNpyKOIUE	XHucGD4DEJ0ZEDVIOBAse5xmcBBRUxA1nDNEEJxIMD5TexA2nIo4hQQ=
+Q	为什么没选音乐教室？	鼓手上午要上课	房间只能容纳两人	午饭后才能借乐器	0	音乐教室只在中午前有空，而鼓手十二点才下课。
+Q	两人最后约在哪里排练？	校园另一头的教室	小剧场	音乐教室	1	第四句提出小剧场，最后一句的 Great 表示接受。
+S	0	talk	租房先付多少	3983	rent	1117	contract	1382	deposit
+L	200006	Does the monthly rent include electricity?	每月的租金包含电费吗？	LpyKRBBRUxA3nIo4dzYzEHucVjg+EGY4NTacP54uEGY2nVY1PnucZj1mPjMG	LpyKRBBRUxA3nIo4dzYzEHucVjg+EGY4NTacPy4QUzadVjU+e5xmPVN9MwY=
+L	200007	The contract covers water, but you pay for electricity separately.	合同里包水费，电费要另付。	UVMQNZxHOD57KzU+EDWcikBTRBBBnEyePlMDECydij4QND+eEDqcGBAwTJ4QZjadVjU+e5xmPWY+MxA9nFY6U3tTPjYzBA==	UVMQNZxFOD57SDU+EDWcikBTe0QQQZxMfVN7AxAsnYo+EDQ/EDqcGBAwTHsQUzadVjU+e5xmPVN9MxA9nFY6U3tTPjYzBA==
+L	200008	How much do I need to pay today?	我今天得付多少钱？	Mp0nEDecioUQLpw/nhCdGRA4nDOeLhA+UxA6nBgQPlMunBgG	Mp0nEDecioUQLpw/EJ0ZEDicMy4QPlMQOpwYED5TLpwYBg==
+L	200009	Just a deposit of two hundred dollars to hold the room.	只要付两百美元的定金留住房间。	UpyKPT4QRhAuZjqcR0RmPhBHQBA+nD+eEDKcijgue1MuEC6cRzZTRBA+UxAynCE2LhBRUxB7nD+eNwQ=	UpyKPT4QRhAuUzqcRURmPhCKQBA+nD8QMpyKOC57Uy4QLpxFNlN7RBA+UxAynB82LhBRUxB7nD83BA==
+L	200010	Can I pay the first month when I move in?	我可以入住时再付第一个月的房租吗？	NZ0rOBCdGRA6nBgQUVMQMJxXnj0+EDecijh3EEGdVjgQnRkQN5w/nkAQnGY4Bg==	NZ1IOBCdGRA6nBgQUVMQMJxXez0+EDecijh3EEGdVjgQnRkQN5w/QBCcZjgG
+L	200011	Yes, that works for me.	可以，没问题。	NJxWPQMQUZwrPhBBnFeeNT0QMEyeEDedM54E	NJxWPQMQUZxIPhBBnFd7NT0QMEx7EDedMwQ=
+Q	哪一笔费用需要单独支付？	水费	看房费	电费	2	答复里的 separately 说明电费另算，水费已经包含在内。
+Q	今天这两百美元有什么用途？	付清首月房租	预留房间	预存水电费	1	to hold the room 表明这笔定金用于预留房间，房租可以入住时再付。
+S	0	read	食堂的小碗	710	cafeteria	5220	waste	3665	portion
+L	200012	The campus cafeteria used to serve rice in one size of bowl.	校园食堂以前只用一种大小的碗盛米饭。	UVMQNZwrNzpTPRA1nSswZj6cZlN7ZlMQNJw/nj0+ED5TED2cV55AEHucGT0QZjgQQZyKOBA9nBlEEEdAECycITYE	UVMQNZxINzpTPRA1nUgwUz6cZnszUxA0nD89PhA+UxA9nFd7QBB7nBk9EGY4EEGcijgQPZwZRBCKQBAsnB82BA==
+L	200013	At the end of lunch, staff weighed the food waste.	午餐结束后，工作人员会给剩饭剩菜称重。	nSs+EFEzEJxWOC4QR0AQNpyKOIUDED0+nEWeMBBBnBguEFFTEDCcP54uEEGcGD0+BA==	nUg+EFEzEJxWOC4QikAQNpyKOIUDED0+nEgwEEGcGC4QUVMQMJw/LhBBnBg9PgQ=
+L	200014	Last month they added a smaller portion at a lower price.	上个月，他们增加了价格更低的小份米饭。	NpxFnj0+EDecijh3EFEYEJwrLmYuEEYQPTecTJ42UxA6nEyegyo4ECs+EEYQNpwhUxA6e5wZPQQ=	NpxIPT4QN5yKOHcQURgQnEgusS4QRhA9N5xMNlN7EDqcTHuDUzgQSD4QRhA2nB9TexA6e5wZPQQ=
+L	200015	Anyone still hungry could get more rice for free.	没吃饱的人可以免费再添饭。	nFY4ZkGKOBA9PpxmNhAynIpwXHszEDWHLhBcVj4QN5xMnhB7nBk9EDBMnhAwe5wzngQ=	nFY4M0GdijgQPT6cZjYQMpyKcFx7MxA1hy4QXFY+EDecTHsQe5wZPRAwTHsQMHucMwQ=
+L	200016	By Friday the bins held half as much food as before.	到了周五，桶里的剩饭剩菜只有原先的一半。	LJ0ZEDB7nBkuGBBRUxAsnGY4RBAynFY2LhAynEWeMBArRBA3nIqFEDCcP54uECtEECxmMJxMngQ=	LJ0ZEDB7nBkunRgQUVMQLJxmOEQQMpxWNi4QMpxIMBBIRBA3nIqFEDCcPy4QSEQQLFMwnEx7BA==
+Q	工作人员如何记录每天的剩饭情况？	给剩饭剩菜称重	清点卖出的饭票	询问食客是否吃饱	0	第二句中的 weighed 表示称重，测量对象是 food waste。
+Q	哪项安排能打消顾客对小份米饭的顾虑？	每周五都打折	每碗饭都一样大	不够吃时可以免费添饭	2	小份可能吃不饱，第四句的 get more rice for free 正好解决这个问题。
+S	0	read	绕河的公交车	4946	traffic	4100	route	1353	delay
+L	200017	Heavy traffic near the station often made the morning bus late.	车站附近的拥堵常让早班公交晚点。	MpxWQDMQPnucKzBmNRA4nWZTEFFTED0+nBiDKjgQnEcwKjgQN50YLhBRUxA3nEyeOGZwECycij0QNpwYPgQ=	MpxWQDMQPnucSDBmNRA4nWZ7EFFTED0+nBiDUzgQnEwwKjgQN50YLhBRUxA3nEx7OGZwECycij0QNpwYPgQ=
+L	200018	In May the driver tried a longer route along the river.	五月，司机尝试了一条沿河绕行的较长路线。	ZjgQN5wYEFFTEC57nBlAUxA+e5wZLhBGEDacR3BcUxB7nD+ePhBTNpxHcBBRUxB7nGZAUwQ=	ZjgQN5wYEFFTEC57nBlAU3sQPnucGS4QRhA2nExwXFN7EHucPz4QUzacTHAQUVMQe5xmQFN7BA==
+L	200019	There was only one traffic light on that road.	那条路上只有一个红绿灯。	UZ1WnhBBR0QQnCE4NjMQQZyKOBA+e5wrMGY1EDacGT4QnUc4EFGcKz4Qe5whLgQ=	UZ1WexBBikQQnB84NjMQQZyKOBA+e5xIMGY1EDacGT4QnUw4EFGcSD4Qe5wfLgQ=
+L	200020	The average delay fell from ten minutes to two.	平均晚点时间从十分钟降到两分钟。	UTMQnCtAU3tmUhAuZjacGBAwnFY2EDB7RzcQPpxWOBA3nGY4Zj49ED5TED6cP54E	UTMQnEhAU3tmUhAuZjacGBAwnFY2EDB7ijcQPpxWOBA3nGY4Uz49ED5TED6cPwQ=
+L	200021	Passengers voted to keep the new route for the rest of the year.	乘客投票决定，今年余下的时间继续走新路线。	OpwrPWY4UlNEEECcIT5mLhA+UxA1nDOeOhBRUxA4NJw/nhB7nD+ePhAwTJ4QUVMQe5xWPT4QR0AQUVMQNJxmUwQ=	OpxIPSo4UlN7RBBAnB99sS4QPlMQNZwzOhBRUxA4nD8Qe5w/PhAwTHsQUVMQe5xWPT4QikAQUVMQNJxmewQ=
+Q	沿河的路线有什么特点？	更短但路口更多	路程更远但红绿灯少	必须穿过车站广场	1	第二、三句分别说明了路程更远和只有一个红绿灯。
+Q	改道后，平均晚点时间缩短了多少？	八分钟	两分钟	十分钟	0	平均晚点从十分钟降至两分钟，相差八分钟。
+S	1	talk	雨天的训练	331	attend	103992	practice	2976	match
+L	200022	Can you attend football practice after school?	放学后你能来参加足球训练吗？	NZ0rOBA0P54QUz6cVjguEDCchz4sTJ42EDp7nCs1PmY9EJxFnjA+UxA9NZw/njYG	NZ1IOBA0PxBTPpxWOC4QMJyHPiydTDYQOnucSDU+Uz0QnEgwPlN7ED01nD82Bg==
+L	200023	I thought the rain had closed the field.	我以为下雨后球场就关闭了。	nRkQd5xMnj4QUVMQe5wYOBAyKy4QNTacIUQuEFFTEDCcM542LgQ=	nRkQd5xMPhBRUxB7nBg4EDJILhA1NpwfRC4QUVMQMJwzNi4E
+L	200024	It has, so we are meeting in the gym instead.	是关了，所以我们改在体育馆集合。	nWY+EDKcK0QDED2dIRBBM54QRZ4QN5wznj5mcBBmOBBRUxBSnGY3EGY4PT6cVi4E	nWY+EDKcSEQDED2dHxBBMxBFexA3nDN9ZnAQZjgQUVMQUpxmNxBmOD0+nFYuBA==
+L	200025	Will we still play the match on Saturday?	周六的比赛还踢吗？	QZ1mNhBBM54QPT6cZjYQOjacGBBRUxA3nCuFEJ1HOBA9nCs+Uy4YBg==	QZ1mNhBBMxA9PpxmNhA6NpwYEFFTEDecSIUQnUw4ED2cSH1Tey6dGAY=
+L	200026	Yes, the sun should be out by then.	踢，到时候应该放晴了。	NJxWPQMQUVMQPZyKOBCDnYcuECwznhCcJz4QLBkQUZxWOAQ=	NJxWPQMQUVMQPZyKOBCDnYcuECwzEJwnPhAsGRBRnFY4BA==
+Q	今天放学后要去哪里集合？	足球场	体育馆	教室	1	球场因下雨关闭，第三句说明集合地点改到了体育馆。
+Q	周六的安排有什么变化？	改成练习赛	比赛推迟一天	比赛照常进行	2	回答中的 Yes 表示周六仍然有比赛，预计届时会放晴。
+S	1	talk	博物馆的两扇门	3159	museum	4881	ticket	2244	guide
+L	200027	Is this the way into the museum?	从这里能进博物馆吗？	nWZEEFFmPRBRUxBBnBgQnGY4Pj+eEFFTEDc0P55EnDOeUzcG	nWZEEFFmPRBRUxBBnBgQnGY4Pj8QUVMQNzQ/RJwzUzcG
+L	200028	Yes, but this line is for people who need a ticket.	能，不过这条队是给需要买票的人排的。	NJxWPQMQLJ2KPhBRZj0QNpwZOBBmRBAwTJ4QOpwznjoqNhAynT+eEDicM54uEEYQPpxmNWY+BA==	NJxWPQMQLJ2KPhBRZj0QNpwZOBBmRBAwTHsQOpwzOio2EDKdPxA4nDMuEEYQPpxmNVM+BA==
+L	200029	I bought mine online last night.	我昨晚在网上买好了。	nRkQLJxMnj4QN5wZOBBHODacGTgQNpxFnj0+EDicGT4E	nRkQLJxMPhA3nBk4EJ1FODacGTgQNpxIPT4QOJwZPgQ=
+L	200030	Then go through the blue door and show the guide your phone.	那就从蓝色的门进去，让导游看一下你的手机。	UZxWOBBcnSEQd3s/nhBRUxAsNpw/nhAunEyeECs4LhCDnCEQUVMQXJwZLhA0TJ4QMJwhOAQ=	UZxWOBBcnR8Qd3s/EFFTECw2nD8QLpxMexBIOC4Qg5wfEFFTEFycGS4QNId7EDCcHzgE
+Q	这位游客何时买的票？	昨晚	今天早上	到达博物馆后	0	last night 指昨晚，游客已经在网上购票。
+Q	游客接下来应该怎么做？	继续排队买票	从蓝门进去出示手机	到网上重新订票	1	最后一句给出两个连续动作，先过蓝门，再给导游看手机。
+S	1	read	屋檐下的午餐	3579	picnic	2027	forest	4268	shelter
+L	200031	We packed a picnic and walked into the forest.	我们带好野餐的食物，走进了森林。	QZ0znhA6nCs1PhBGEDqcZjU4ZjUQKzguEEGcTJ41PhCcZjg+P54QUVMQMJxHe2Y9PgQ=	QZ0zEDqcSDU+EEYQOpxmNTidZjUQSDguEEGcTDU+EJxmOD4/EFFTEDCcTHtTPT4E
+L	200032	It started to rain before we reached the lake.	还没走到湖边，天就下起雨来。	nWY+ED0+nEWePmYuED5TEHucGDgQLGYwnEyeEEEznhB7nDOehT4QUVMQNpwYNQQ=	nWY+ED0+nEV7fbEuED5TEHucGDgQLFMwnEx7EEEzEHucM4U+EFFTEDacGDUE
+L	200033	We found a wooden shelter beside the path.	我们在小路旁找到了一座木制的避雨亭。	QZ0znhAwnCc4LhBGEEGchy4qOBCDnFY2PlMQLGY9nBkuEFFTEDqcRZ53BA==	QZ0zEDCcJzguEEYQQZyHLio4EIOcVjY+U3sQLFM9nBkuEFFTEDqcSHcE
+L	200034	While we ate, a little bird flew in and shook its wings.	我们吃饭时，一只小鸟飞进来抖了抖翅膀。	QZ0ZNhBBM54QnBg+AxBGEDacZj4qNhAsnFeeLhAwNpw/nhCcZjgQKzguEIOchzUQZj49EEGcZnBEBA==	QZ0ZNhBBMxCcGD4DEEYQNpxmfSo2ECycV3suEDA2nD8QnGY4EEg4LhCDnIc1EGY+PRBBnGZwRAQ=
+L	200035	We stayed until the bird flew out into the sunshine.	我们一直待到小鸟飞进阳光里才离开。	QZ0znhA9PpwYLhBTOD6cZjYQUVMQLJxXni4QMDacP54QnCc+EJxmOD4/nhBRUxA9nIo4gxk4BA==	QZ0zED0+nBguEJ2KOD6cZjYQUVMQLJxXey4QMDacPxCcJz4QnGY4Pj8QUVMQPZyKOIOdGTgE
+Q	大家在哪里吃的午餐？	湖边的船上	家里	小路旁的避雨亭里	2	到达湖边之前就下起了雨，大家找到避雨亭后在那里吃饭。
+Q	离开时天气如何？	已经放晴	雨越下越大	仍在下雪	0	最后一句的 into the sunshine 说明外面已有阳光。
+S	1	read	窗台上的豆苗	4206	seed	4413	soil	5222	water
+L	200036	I put a bean seed in a cup of soil on my windowsill.	我在窗台上放了一杯土，里面种了一粒豆子。	nRkQOp2HPhBGECycM544ED2cM54uEGY4EEYQNZyKOhBHQBA9nCk2EJ1HOBA3GRBBnGY4LiE9ZjYE	nRkQOp2HPhBGECycMzgQPZwzLhBmOBBGEDWcijoQikAQPZwpNhCdTDgQNxkQQZxmOC4fPZ1mNgQ=
+L	200037	My sister wanted to water it every hour.	妹妹想每小时给它浇一次水。	N50ZED2cZj0+UxBBnEc4PmYuED5TEEGcTJ4+UxBmPhCcVkBTezMQnCdTBA==	N50ZED2cZj0+U3sQQZxFOD6xLhA+UxBBnEx9U3sQZj4QnFZAU3szEJwnU3sE
+L	200038	I showed her how to feel the soil with one finger.	我教她用一根手指摸摸土。	nRkQg5whLhAyV54QMp0nED5TEDCcM542EFFTED2cKTYQQWZREEGcijgQMJxmcFxTBA==	nRkQg5wfLhAyV3sQMp0nED5TEDCcMzYQUVMQPZwpNhBBZlEQQZyKOBAwnGZwXFN7BA==
+L	200039	We only added water when the top felt dry.	只有表层的土摸起来干了，我们才加水。	QZ0znhCcITg2MxCcKy5mLhBBnEyePlMQQZ1WOBBRUxA+nEc6EDCcVjY+EC57nBkE	QZ0zEJwfODYzEJxILrEuEEGcTH1TexBBnVY4EFFTED6cRToQMJxWNj4QLnucGQQ=
+L	200040	A green shoot appeared on the fifth day.	第五天冒出了一棵绿芽。	RhBce5wznjgQg5w/nj4QUzqcZlMuEJ1HOBBRUxAwnGYwdxAunBgE	RhBce5wzOBCDnD8+EFM6nGZ7LhCdTDgQUVMQMJxmMHcQLpwYBA==
+Q	他们如何决定是否该浇水？	每天按闹钟提醒浇水	用手指判断表土干湿	看到绿芽就停止浇水	1	第三、四句说明他们会先摸一摸表土，只在土干时浇水。
+Q	第五天发生了什么？	老师发了纸杯	豆苗被移到室外	豆子发芽了	2	a green shoot 在这里指刚冒出来的绿芽。
+S	2	talk	论文开头怎么改	1569	draft	4844	thesis	101808	evidence
+L	200041	Did you get a chance to read the first draft of my thesis?	您有时间看我论文的初稿了吗？	LpxmLhA0P54QXFY+EEYQhZxFnjg9ED5TEHucM54uEFFTEDCcV549PhAue5xFnjA+EEdAEDcZEHecM549Zj0G	LpxmLhA0PxBcVj4QRhCFnEg4PRA+UxB7nDMuEFFTEDCcV3s9PhAue5xIMD4QikAQNxkQd5wzPVM9Bg==
+L	200042	I did, but I had to wait until page eight to find your main claim.	看了，不过我一直读到第八页才找到你的主要论点。	nRkQLpxmLgMQLJ2KPhCdGRAyKy4QPlMQQZwYPhBTOD6cZjYQOpwYUhCcGD4QPlMQMJwZOC4QNEyeEDecGDgQNTacGDcE	nRkQLpxmLgMQLJ2KPhCdGRAySC4QPlMQQZwYPhCdijg+nGY2EDqcGFIQnBg+ED5TEDCcGTguEDSHexA3nBg4EDU2nBg3BA==
+L	200043	Should I move the evidence to the front as well?	那我也应该把证据移到前面吗？	g52HLhCdGRA3nD+eQBBRMxCcVkBmLio4PRA+UxBRUxAwe5yKOD4QK0QQQZxWNgY=	g52HLhCdGRA3nD9AEFEzEJxWQFMuKjg9ED5TEFFTEDB7nIo4PhBIRBBBnFY2Bg==
+L	200044	Leave the tables where they are and open with the claim.	表格留在原处，把论点放在开头就行。	NpwznkAQUVMQPpwYLCo2RBBBnVaeEFEYEEWeECs4LhCcIToqOBBBZlEQUVMQNTacGDcE	NpwzQBBRUxA+nBgsKjZEEEGdVnsQURgQRXsQSDguEJwfOio4EEFmURBRUxA1NpwYNwQ=
+L	200045	That way readers will know what to look for in the tables.	这样读者就知道该在表格中找什么了。	UZwrPhBBnBgQe5wzni5TRBBBZjYQOJwhEEGdRz4QPlMQNpyHNRAwTJ4QZjgQUVMQPpwYLCo2RAQ=	UZxIPhBBnBgQe5wzLlN7RBBBZjYQOJwfEEGdij4QPlMQNpyHNRAwTHsQZjgQUVMQPpwYLCo2RAQ=
+Q	初稿的主要问题是什么？	表格数量太少	缺少研究证据	核心论点出现得太晚	2	读者到第八页才找到主要论点，反馈针对的是信息顺序。
+Q	对方建议怎样修改？	先写论点，保留表格原有位置	删除表格，改用文字概括	把所有表格都放在开头	0	leave the tables where they are 是让表格留在原处，open with 指以论点开篇。
+S	2	talk	两杯茶的差别	1833	experiment	105626	variable	1124	control
+L	200046	Why did we use identical cups in the tea experiment?	我们在茶水实验中为什么要用完全相同的杯子？	QZ0ZEC6cZi4QQTOeEDScP55EEBkunFY4PmY1KjYQNZyKOj0QZjgQUVMQPpwznhBmNT06nFZ7ZjcqOD4G	QZ0ZEC6cZi4QQTMQNJw/RBAZLpxWOD5TNSo2EDWcijo9EGY4EFFTED6cMxBmNT06nFZ7UzdTOD4G
+L	200047	We wanted the lid to be the only variable.	我们想让杯盖成为唯一的变量。	QZ0znhBBnEc4PmYuEFFTEDacZi4QPlMQLDOeEFEzEJwhODYzEECcVp57ZlMsKjYE	QZ0zEEGcRTg+sS4QUVMQNpxmLhA+UxAsMxBRMxCcHzg2MxBAnFZ7M1MsKjYE
+L	200048	How did you control the starting temperature?	你们是怎样控制初始温度的？	Mp0nEC6cZi4QND+eEDVTOD57nCE2EFFTED0+nEWePmZwED6cVjc6e2aFUwY=	Mp0nEC6cZi4QND8QNVM4PnucHzYQUVMQPT6cRXt9ZnAQPpxWNzp7U4VTewY=
+L	200049	I filled both cups from one pot and checked them with a thermometer.	我用同一壶茶倒满两个杯子，再用温度计测量。	nRkQMJxmNi4QLJwhdxA1nIo6PRAwe0c3EEGcijgQOpxHPhArOC4QhZxWNT4QUZ1WNxBBZlEQRhB3UzecRzdmPlME	nRkQMJxmNi4QLJwfdxA1nIo6PRAwe4o3EEGcijgQOpxFPhBIOC4QhZxWNT4QUZ1WNxBBZlEQRhB3U3s3nEU3U31TewQ=
+L	200050	After ten minutes the tea under the lid was still warmer.	十分钟后，有盖杯子里的茶依然更热。	nEWeMD5TED6cVjgQN5xmOGY+PRBRUxA+nDOeEJyKOC5TEFFTEDacZi4QQUdEED0+nGY2EEGcTJ43UwQ=	nEgwPlN7ED6cVjgQN5xmOFM+PRBRUxA+nDMQnIo4LlN7EFFTEDacZi4QQYpEED0+nGY2EEGcTHs3U3sE
+Q	实验刻意改变了哪个条件？	杯子的材质	杯子是否加盖	茶的初始温度	1	the only variable 指唯一有意改变的条件，这里是盖子。
+Q	同一壶茶和温度计有什么作用？	比较两杯茶的颜色	加快茶水冷却	让两杯茶的起始条件尽量一致	2	从同一壶倒茶并测温，可以减少起始温度不同对比较结果的影响。
+S	2	read	夜间巴士该不该留	664	budget	2507	income	1363	demand
+L	200051	A town council faced a smaller transport budget this year.	今年，一个镇议会可用的交通预算减少了。	RhA+nCc4EDWcJzg9KjYQMJwYPT4QRhA9N5xMnjZTED57nEWeOD06TJ4+ECycilJmPhBRZj0QNJxmUwQ=	RhA+nCc4EDWcJzg9KjYQMJwYPT4QRhA9N5xMNlN7ED57nEg4PTqdTHs+ECycilJmPhBRZj0QNJxmewQ=
+L	200052	It planned to cut the last bus because ticket income was low.	由于票款收入低，议会打算取消末班车。	nWY+EDo2nCs4LhA+UxA1nIo+EFFTEDacRZ49PhAsnIo9ECxmNZxHRBA+nGY1Zj4QnGZwNYo3EEFHRBA2nCEE	nWY+EDo2nEg4LhA+UxA1nIo+EFFTEDacSD0+ECycij0QLFM1nIpEED6cZjVTPhCcZjg1nYo3EEGKRBA2nB8E
+L	200053	A nurse pointed out that many night workers used monthly passes.	一名护士指出，许多上夜班的人使用月票。	RhA4nFeePRA6nCk4PmYuEJwnPhBRKz4QN5xWODMQOJwZPhBBnFeeNVNEEDScP55ELhA3nIo4dzYzEDqcRZ49ZkQE	RhA4nFd7PRA6nCk4PrEuEJwnPhBRSD4QN5xWODMQOJwZPhBBnFd7NVN7RBA0nD9ELhA3nIo4dzYzEDqcSD2xRAQ=
+L	200054	Those trips were missing from the daily ticket figures.	这些乘车记录没有计入每日售票数据。	UZ0hRBA+e5xmOj0QQVeeEDecZj1mcBAwe0c3EFFTEC6cGDYzED6cZjVmPhAwnGZcU0QE	UZ0fRBA+e5xmOj0QQVd7EDecZj1mcBAwe4o3EFFTEC6cGDYzED6cZjVTPhAwnGZcNFN7RAQ=
+L	200055	After counting passengers directly, the council found enough demand to keep the service.	议会直接统计乘客人数后，发现需求足以支持保留这趟车。	nEWeMD5TEDWcJzg+ZnAQOpwrPWY4UlNEEC5me5xWNT42MwMQUVMQNZwnOD0qNhAwnCc4LhBmOJyKMBAuZjecRZ44LhA+UxA1nDOeOhBRUxA9nFeeQGY9BA==	nEgwPlN7EDWcJzg+ZnAQOpxIPSo4UlN7RBAuU3ucVjU+NjMDEFFTEDWcJzg9KjYQMJwnOC4QZjicijAQLmY3nEg4LhA+UxA1nDM6EFFTED2cV3tAUz0E
+Q	为什么每日售票量低估了实际客流？	月票乘客无需每天购票	售票机在夜间停止工作	夜班工人都乘坐私家车	0	月票乘客乘了车，却没有出现在每日售票数字里。
+Q	议会改变决定的依据是什么？	月票价格上涨	直接统计得到的乘客人数	护士承诺补足预算	1	末句中的 counting passengers directly 点明了新的统计方式。
+S	2	read	空办公室变住宅	5093	urban	102520	housing	3645	policy
+L	200056	An urban district had empty offices and a shortage of housing.	某城区有大量闲置办公室，住房却供不应求。	RjgQnFeeLCo4EC6cZj0+e2Y1PhAyKy4QnFY3Oj4zEJxHMGY9ZkQQKzguEEYQg5xMnj5mUhBHQBAynCdEZnAE	RjgQnFd7LFM4EC6cZj0+e2Y1PhAySC4QnFY3Oj4zEJxMMFM9sUQQSDguEEYQg5xMe31mUhCKQBAynCdEZnAE
+L	200057	A new policy allowed owners to turn offices into flats.	新政策允许业主把办公室改成公寓。	RhA4NJw/nhA6nEc2Zj0zEFM2nCcuEJwhOFNEED5TED6cV544EJxHMGY9ZkQQnGY4Pj+eEDA2nCs+PQQ=	RhA4nD8QOpxFNlM9MxBTNpwnLhCcHzhTe0QQPlMQPpxXezgQnEwwUz2xRBCcZjg+PxAwNpxIPj0E
+L	200058	Some buildings had wide floors with very few windows near the centre.	一些楼层的进深很大，中间区域几乎没有窗户。	PZ2KNxAsnGY2LmZwRBAyKy4QQZwZLhAwNpxMnkQQQWZREECcVnszEDA0nD+eEEGcZjguIUQQOJ1mUxBRUxA9nFY4PlME	PZ2KNxAsnGY2LmZwRBAySC4QQZwZLhAwNpxMe0QQQWZREECcVnszEDA0nD8QQZxmOC4fRBA4nWZ7EFFTED2cVjg+U3sE
+L	200059	Architects placed the bedrooms along the outer walls to give them daylight.	建筑师把卧室安排在外墙一侧，以便获得自然光。	nEWeNWY+VjU+PRA6NpwYPT4QUVMQLJxWLns/njdEEFM2nEdwEFEzEJwnPlMQQZxMnjZEED5TEFycZkAQUZ1WNxAunBg2GT4E	nEV7NVM+nVY1Pj0QOjacGD0+EFFTECycVi57nT83RBBTNpxMcBBRMxCcJ31TexBBnEw2RBA+UxBcnGZAEFGdVjcQLpwYNp0ZPgQ=
+L	200060	The darker space in the middle became shared storage.	中间较暗的区域则成了公共储物间。	UVMQLpxFnjVTED06nBg9EGY4EFFTEDecZi4qNhAsZjWcGDcQg5xWni4QPT6cTJ57ZlIE	UVMQLpxFezVTexA9OpwYPRBmOBBRUxA3nGYuKjYQLFM1nBg3EIOcVnsuED0+nEx7ZlIE
+Q	这项政策同时回应了哪两个问题？	租金上涨与通勤时间长	办公楼闲置与住房短缺	商铺不足与停车困难	1	第一句并列提出空置办公室和住房短缺，第二句给出改造办法。
+Q	为何卧室要靠外墙布置？	方便使用公共储物间	增加办公室数量	让自然光照进卧室	2	to give them daylight 说明这个布局是为了采光。
+S	3	talk	改期还是取消	100578	booking	729	cancel	3936	refund
+L	200061	Can I move my booking from Sunday to Monday?	我能把预订从周日改到周一吗？	NZ0rOBCdGRA3nD+eQBA3GRAsnIc1ZnAQMHtHNxA9nIo4LhgQPlMQN5yKOC4YBg==	NZ1IOBCdGRA3nD9AEDcZECychzVmcBAwe4o3ED2cijgunRgQPlMQN5yKOC6dGAY=
+L	200062	We have no rooms on Monday, but Tuesday is still open.	周一没有空房，不过周二还有。	QZ0znhAyK0AQOJwhEHucP543RBCdRzgQN5yKOC4YAxAsnYo+ED40nD+eRC4YEGZEED0+nGY2EJwhOio4BA==	QZ0zEDJIQBA4nB8Qe5w/N0QQnUw4EDecijgunRgDECydij4QPpw/RC6dGBBmRBA9PpxmNhCcHzoqOAQ=
+L	200063	What happens if I cancel today?	如果我今天取消会怎样？	QZ1HPhAynCs6KjhEEGYwEJ0ZEDWcKzg9KjYQPlMunBgG	QZ2KPhAynEg6UzhEEGYwEJ0ZEDWcSDg9KjYQPlMunBgG
+L	200064	You get a full refund if you call before six this evening.	如果您今晚六点前来电，就能获得全额退款。	NJ0/nhBcVj4QRhAwnIc2EHucM54wijguEGYwEDQ/nhA1nEyeNhAsZjCcTJ4QPZxmNT0QUWY9EJwznkA4ZnAE	NJ0/EFxWPhBGEDCchzYQe5wzMIo4LhBmMBA0PxA1nEw2ECxTMJxMexA9nGY1PRBRZj0QnDNAOGZwBA==
+L	200065	I will check my train times and call back at five.	我查一下火车时刻，五点再打来。	nRkQQWY2EIWcVjUQNxkQPnucGDgQPpwZN0QQKzguEDWcTJ42ECycKzUQKz4QMJwZQAQ=	nRkQQWY2EIWcVjUQNxkQPnucGDgQPpwZN0QQSDguEDWcTDYQLJxINRBIPhAwnBlABA==
+Q	旅馆哪天还有空房？	周二	周一	周三	0	周一已满，Tuesday is still open 表示周二还可以预订。
+Q	客人说五点回电，为什么这个时间合适？	五点才能查询车次	五点是最早入住时间	五点仍在全额退款时限内	2	旅馆要求在傍晚六点前来电，五点符合这一条件。
+S	3	talk	书展的志愿班次	5189	volunteer	4271	shift	4167	schedule
+L	200066	I would like to volunteer at the book fair on Saturday.	我想参加周六书展的志愿服务。	nRkQQYcuEDacGTUQPlMQQJ1HNlM4PpxmUxArPhBRUxAsnIc1EDCcVp4QnUc4ED2cKz5TLhgE	nRkQQYcuEDacGTUQPlMQQJ1FNlM4PpxmexBIPhBRUxAsnIc1EDCcVnsQnUw4ED2cSH1Tey6dGAQ=
+L	200067	Could you take the morning shift at the information desk?	你能在咨询台上早班吗？	NZ2HLhA0P54QPpwYNRBRUxA3nEyeOGZwEIOcZjA+ECs+EFEzEJ1mODBTN5wYgyo4EC6cVj01Bg==	NZ2HLhA0PxA+nBg1EFFTEDecTHs4ZnAQg5xmMD4QSD4QUTMQnWY4MFN7N5wYg1M4EC6cVj01Bg==
+L	200068	My work schedule only leaves me free after lunch.	按我的工作安排，只有午饭后才有空。	N50ZEEGcV541EIOcVi40P542EJwhODYzEDacM55ARBA3nTOeEDB7nDOeEJxFnjA+UxA2nIo4hQQ=	N50ZEEGcV3s1ED01nFZShzYQnB84NjMQNpwzQEQQN50zEDB7nDMQnEgwPlN7EDacijiFBA==
+L	200069	In that case, could you help pack books from two until five?	那你能从两点到五点帮忙打包图书吗？	ZjgQUZwrPhA1nBg9AxA1hy4QND+eEDKcVjY6EDqcKzUQLJyHNT0QMHtHNxA+nD+eEFM4PpxmNhAwnBlABg==	ZjgQUZxIPhA1nBg9AxA1hy4QND8QMpxWNjoQOpxINRAsnIc1PRAwe4o3ED6cPxCdijg+nGY2EDCcGUAG
+L	200070	Yes, I can stay another hour if you need me.	可以，如果需要，我还能多留一个小时。	NJxWPQMQnRkQNSs4ED0+nBgQUzicilFTEJwnUxBmMBA0P54QOJwzni4QN50zngQ=	NJxWPQMQnRkQNUg4ED0+nBgQUzicilFTexCcJ1N7EGYwEDQ/EDicMy4QN50zBA==
+Q	为什么对方没有接受咨询台的班次？	对书展不熟悉	上午要工作	不想接待访客	1	第三句提到午饭后才有空，和早班时间冲突。
+Q	双方说定的主要任务是什么？	下午打包图书	上午在咨询台值班	晚上清扫展馆	0	第四句提出下午两点至五点打包图书，最后一句同意了这一安排。
+S	3	read	海滩上的瓶盖	100868	coastal	3613	plastic	103940	pollution
+L	200071	A coastal town asked volunteers to count litter on its busiest beach.	一座沿海小镇请志愿者统计最热门海滩上的垃圾。	RhA1nCE9Pio2ED6cJzgQnEWePTU+EECdRzZTOD6cZlNEED5TEDWcJzg+EDacZj5TEJ1HOBBmPj0QLJxmRDNmPT4QLJwznoUE	RhA1nB89Pio2ED6cJzgQnEg9NT4QQJ1FNlM4Ppxme0QQPlMQNZwnOD4QNpxmfVN7EJ1MOBBmPj0QLJxmRDOxPT4QLJwzhQQ=
+L	200072	Plastic bottle caps were the most common item near the cafe.	咖啡馆附近最常见的垃圾是塑料瓶盖。	OjacKz0+ZjUQLJxHPio2EDWcKzo9EEFXnhBRUxA3nCE9PhA1nEc3UzgQnBk+ZjcQOJ1mUxBRUxA1nCswGAQ=	OjacSD0+ZjUQLJxFfVM2EDWcSDo9EEFXexBRUxA3nB89PhA1nEU3UzgQnBl9UzcQOJ1mexBRUxA1SDCcGAQ=
+L	200073	To tackle this source of pollution, the cafe installed a water tap.	为减少这类污染，咖啡馆安装了一个饮水龙头。	PlMQPpwrNSo2EFFmPRA9nEyePRBHQBA6UzY0nD+egyo4AxBRUxA1nCswGBBmOD0+nEyeNi4QRhBBnEyePlMQPpwrOgQ=	PlMQPpxINSo2EFFmPRA9nEx7PRCKQBA6UzacP4NTOAMQUVMQNUgwnBgQZjg9PpxMNi4QRhBBnEx9U3sQPpxIOgQ=
+L	200074	Visitors could fill their own bottles without buying a drink.	游客可以给自带的水瓶接水，无需购买饮料。	QJxmRGY+U0QQNYcuEDCcZjYQUVaeEJwhOBAsnEc+KjZEEEFmUZwnPhAsnBlmcBBGEC57nGZwNQQ=	QJxmRFN9U3tEEDWHLhAwnGY2EFFWexCcHzgQLJxFfVM2RBBBZlGcJz4QLJwZZnAQRhAue5xmcDUE
+L	200075	A month later, volunteers counted fewer caps but just as many wrappers.	一个月后，志愿者发现瓶盖少了，包装纸却和以前一样多。	RhA3nIo4dxA2nBg+UwMQQJ1HNlM4PpxmU0QQNZwnOD5mLhAwNJw/nlMQNZwrOj0QLJ2KPhBSnIo9PhArRBA3nFY4MxB7nCs6U0QE	RhA3nIo4dxA2nBh9U3sDEECdRTZTOD6cZntEEDWcJzg+sS4QMDScP1N7EDWcSDo9ECydij4QUpyKPT4QSEQQN5xWODMQe5xIOlN7RAQ=
+Q	咖啡馆为什么安装饮水龙头？	鼓励人们购买瓶装水	给志愿者清洗垃圾用	方便游客给自带水瓶接水	2	第四句说明游客可以自行接水，从而减少购买瓶装饮料的需要。
+Q	哪项观察最能说明这项措施的局限？	志愿者增加了	包装纸的数量没有减少	海滩不再接待游客	1	just as many 表示一样多，说明瓶盖减少的同时，另一类垃圾没有变化。
+S	3	read	多走一站路	101011	congestion	3518	pedestrian	4966	transport
+L	200076	To ease congestion, the city moved two bus stops away from a busy junction.	为缓解拥堵，市里把两个公交站迁到了离繁忙路口较远的地方。	PocQnDOeRBA1UzhSnFY9hTgDEFFTED2cZj4zEDecP55ALhA+nD+eECycij0QPT6cRzo9EFNBnBgQMHtHNxBGECycZkQzEFKcinA1gyo4BA==	PocQnDNEEDVTOFKcVj2FUzgDEFFTED2cZn0zEDecP0AuED6cPxAsnIo9ED0+nEU6PRBTQZwYEDB7ijcQRhAsnGZEMxBSnIpwNYNTOAQ=
+L	200077	Buses crossed the junction faster, but passengers had a longer walk.	公交车通过路口更快了，但乘客要多走一段路。	LJyKPWZEEDV7nEc9PhBRUxBSnIpwNYMqOBAwnEWePT5TAxAsnYo+EDqcKz1mOFJTRBAyKy4QRhA2nEdwXFMQQZxMnjUE	LJyKPbFEEDV7nEw9PhBRUxBSnIpwNYNTOBAwnEg9PlN7AxAsnYo+EDqcSD0qOFJTe0QQMkguEEYQNpxMcFxTexBBnEw1BA==
+L	200078	A pedestrian crossing near the new stops had no traffic lights.	新车站附近的一处人行横道没有红绿灯。	RhA6Zi6cVj0+e2ZTOBA1e5xHPWZwEDidZlMQUVMQODScP54QPT6cRzo9EDIrLhA4nCEQPnucKzBmNRA2nBk+PQQ=	RhA6Uy6cVj0+ezNTOBA1e5xMPWZwEDidZnsQUVMQOJw/ED0+nEU6PRAySC4QOJwfED57nEgwZjUQNpwZPj0E
+L	200079	Several older residents said they felt unsafe crossing the road.	几位年长居民表示，过马路时他们觉得不安全。	PZxWQFN7UzYQnCE2LlMQe5xWRGYuKjg+PRA9nFYuEFEYEDCcVjY+EIo4PZwYMBA1e5xHPWZwEFFTEHucIS4E	PZxWQFN7UzYQnB82LlN7EHucVkRTLio4Pj0QPZxWLhBRGBAwnFY2PhCdijg9nBgwEDV7nEw9ZnAQUVMQe5wfLgQ=
+L	200080	The transport team agreed to install lights before moving any more stops.	交通部门同意先安装信号灯，再迁移其他车站。	UVMQPnucRZ44PTpMnj4QPpwznjcQU1x7nDOeLhA+hxBmOD0+nEyeNhA2nBk+PRAsZjCcTJ4QN5w/nkBmcBCcVjgzEDecTJ4QPT6cRzo9BA==	UVMQPnucSDg9Okx7PhA+nDM3EFNce5wzLhA+hxBmOD0+nEw2EDacGT49ECxTMJxMexA3nD9AZnAQnFY4MxA3nEx7ED0+nEU6PQQ=
+Q	车站迁移后，哪项情况有所改善？	公交车通过路口更快	乘客步行距离缩短	道路两旁多了座椅	0	第二句指出公交车通过路口的速度提高了，但步行距离反而增加了。
+Q	居民的反馈促成了哪个决定？	把所有车站迁回原位	关闭人行横道	继续迁站前先安装信号灯	2	最后一句用 before 说明了先后顺序，先装信号灯，再考虑其他站点。
+S	4	talk	没写完的访谈报告	100370	assignment	101891	extension	4639	submit
+L	200081	Could I have an extension on the interview assignment?	访谈作业可以延期交吗？	NZ2HLhCdGRAyK0AQRjgQZjU9PpxWOIMqOBCdRzgQUTMQnGY4PlNAND+eEFM9nBk4Nyo4PgY=	NZ2HLhCdGRAySEAQRjgQZjU9PpxWOIMqOBCdTDgQUTMQnGY4PlN7QDSdPxBTPZwZODdTOD4G
+L	200082	What held you up?	你遇到什么困难了？	QZ1HPhAynFY2LhA0P54QnYo6Bg==	QZ2KPhAynFY2LhA0PxCdijoG
+L	200083	The last person on my list was away from campus all week.	我名单上的最后一位受访者整周都不在学校。	UVMQNpxFnj0+EDqcV549KjgQnUc4EDcZEDacZj0+EEFHRBBTQZwYEDB7RzcQNZwrNzpTPRCcTJ42EEGcM541BA==	UVMQNpxIPT4QOpxXez0qOBCdTDgQNxkQNpxmPT4QQYpEEFNBnBgQMHuKNxA1nEg3OlM9EJxMNhBBnDM1BA==
+L	200084	Please submit two interviews today and the last one on Monday.	今天先交两份访谈，最后一份周一交。	OjacM55EED1TLDecZj4QPpw/nhCcZjg+U0A0P55EED5TLpwYECs4LhBRUxA2nEWePT4QQZyKOBCdRzgQN5yKOC4YBA==	OjacM0QQPVMsN5xmPhA+nD8QnGY4PlN7QDSdP0QQPlMunBgQSDguEFFTEDacSD0+EEGcijgQnUw4EDecijgunRgE
+L	200085	That gives me the weekend to finish the final transcript.	那我就有周末的时间整理最后一份访谈记录了。	UZwrPhBcnGZARBA3nTOeEFFTEEGdM541nFY4LhA+UxAwnGY4ZoMQUVMQMJwZOCo2ED57nEWeOD01e2Y6PgQ=	UZxIPhBcnGZARBA3nTMQUVMQQZwzNZ1WOC4QPlMQMJxmOFODEFFTEDCcGTgqNhA+e5xIOEQ1e51mOj4E
+Q	学生为什么申请延期？	录音文件损坏	一位受访者不在学校	需要重新选择题目	1	第三句说最后一位受访者整周都离开了学校。
+Q	对方允许学生怎样交作业？	周一一次交齐	今天只交最后一份	今天交两份，周一补交一份	2	第四句把三份访谈分成两批，只有最后一份可以晚交。
+S	4	talk	陶片的位置	100322	archaeology	3681	pottery	2773	layer
+L	200086	Why does our archaeology class have to sketch the whole pit?	为什么考古课要求我们画出整个探坑的草图？	QZ0ZEC6cikQQnSdTEJ1FnjVmnEc2U1IzEDU2nEWePRAyK0AQPlMQPTWcVoUQUVMQMpwhNhA6nGY+Bg==	QZ0ZEC6cikQQnSdTexCdRXs1M5xFNlNSMxA1NpxIPRAySEAQPlMQPTWcVoUQUVMQMpwfNhA6nGY+Bg==
+L	200087	A piece of pottery tells us more when we know exactly where it lay.	知道一块陶片的确切位置，才能从中获得更多信息。	RhA6nDOePRBHQBA6nEc+U3szED6cVjZEEJ2KPRA3nEyeEEGdVjgQQTOeEDicIRBmXEScKzU+NjMQQZ1WnhBmPhA2nBgE	RhA6nDM9EIpAEDqcRX1TezMQPpxWNkQQnYo9EDecTHsQQZ1WOBBBMxA4nB8QZlxEnEg1PjYzEEGdVnsQZj4QNpwYBA==
+L	200088	Does a deeper layer always mean an older object?	地层越深，里面的东西就一定越古老吗？	LpyKRBBGEC6cM546UxA2nBhTEJxMnjZBGEQQN5wznjgQRjgQnCE2LlMQnEcsUlY1PgY=	LpyKRBBGEC6cMzpTexA2nBhTexCcTDZBnRhEEDecMzgQRjgQnB82LlN7EJxFLFJTNT4G
+L	200089	Usually it does, but a burrowing animal can move things around.	通常是这样，但穴居动物打洞时可能会移动物品。	NJw/npOHUzYzEGY+EC6cikQDECydij4QRhAsnIp7IWZwEJwrOGY3KjYQNSs4EDecP55AEHecZnBEEFN7nCc4LgQ=	NJw/k1NBUzYzEGY+EC6cikQDECydij4QRhAsnFd7H2ZwEJxIOFM3KjYQNUg4EDecP0AQd5xmcEQQU3ucJzguBA==
+L	200090	Then I should mark that rabbit hole on my drawing too.	那我也应该在图上标出那个兔子洞。	UZxWOBCdGRCDnYcuEDecRZ41EFGcKz4Qe5wrLGY+EDKcITYQnUc4EDcZEC57nEyeZnAQPpw/ngQ=	UZxWOBCdGRCDnYcuEDecRXs1EFGcSD4Qe5xILFM+EDKcHzYQnUw4EDcZEC57nClwED6cPwQ=
+Q	画出整个探坑的主要目的是什么？	记录出土物的位置和周围情况	练习陶器图案设计	统计课堂人数	0	第二句强调陶片的确切位置能为分析提供更多信息。
+Q	兔子洞为什么值得标记？	它能直接证明陶片的年代	打洞可能改变物品原来的位置	陶片通常藏在兔子洞中	1	第四句说明穴居动物可能移动物品，所以仅靠深度判断年代有时不可靠。
+S	4	read	候鸟的中转站	3052	migrate	2255	habitat	4466	species
+L	200091	Some birds migrate thousands of kilometres without stopping for long.	有些鸟迁徙数千公里，途中很少长时间停留。	PZ2KNxAsnFeeLkQQNxlce5wYPhB3nCdEKjguRBBHQBA1nGY2UzedM54+U0QQQWZRnCc+ED0+nEc6ZnAQMEyeEDacR3AE	PZ2KNxAsnFd7LkQQN5wZXHudGD4Qd5wnRCo4LkQQikAQNVM2nEU3U31Te0QQQWZRnCc+ED0+nEU6ZnAQMEx7EDacTHAE
+L	200092	One small species relies on a chain of shallow lakes along its route.	有一种小型鸟类依靠沿途一连串的浅水湖泊。	QZyKOBA9N5xMnjYQPTqcM56DZkQQe2Y2nBlEEJ1HOBBGEIWcGDgQR0AQg5wrNiEQNpwYNT0QUzacR3AQZj49EHucP54+BA==	QZyKOBA9N5xMNhA9OpwzgzNEEHuxNpwZRBCdTDgQRhCFnBg4EIpAEIOcSDYfEDacGDU9EFM2nExwEGY+PRB7nD8+BA==
+L	200093	Each lake provides a temporary habitat rich in insects.	每座湖泊都提供了一处昆虫丰富的临时栖息地。	nDOehRA2nBg1EDp7U0CcGS5EEEYQPpxWNzpTe1N7MxAynCssZj4rPhB7nGaFEGY4EJxmOD1WNT49BA==	nDOFEDacGDUQOntTQJwZLkQQRhA+nFY3OlN7nVZ7MxAynEgsUz6dSD4Qe5xmhRBmOBCcZjg9nVY1Pj0E
+L	200094	When one lake dried up, the birds had to fly much farther between meals.	其中一座湖干涸后，鸟儿要飞更远才能再次进食。	QZ1WOBBBnIo4EDacGDUQLnucGS4QnYo6AxBRUxAsnFeeLkQQMisuED5TEDA2nBkQN5yKhRAwnEWeUVMQLGY+QZwznjgQN5wznjZEBA==	QZ1WOBBBnIo4EDacGDUQLnucGS4QnYo6AxBRUxAsnFd7LkQQMkguED5TEDA2nBkQN5yKhRAwnEV7UVN7ECxTPkGcMzgQN5wzNkQE
+L	200095	Even birds that reached the next lake arrived with less energy to spare.	即使是抵达下一座湖的鸟儿，剩余的体力也更少了。	nDOeQCo4ECycV54uRBBRKz4Qe5wznoU+EFFTEDicVjU9PhA2nBg1EFN7nBlALhBBZlEQNpxWPRCcVjhTUjMQPlMQPTqcVp4E	nDNAUzgQLJxXey5EEFFIPhB7nDOFPhBRUxA4nFY1PT4QNpwYNRBTe5wZQC4QQWZREDacVj0QnFY4U3tSMxA+UxA9OpxWewQ=
+Q	浅水湖泊在迁徙过程中起什么作用？	为鸟类提供永久巢穴	让鸟类避开所有天敌	让鸟类途中停留并补充食物	2	湖泊是 temporary habitat，湖边丰富的昆虫可以供鸟儿觅食。
+Q	一座湖干涸后，为什么到达下一站的鸟也会受影响？	两次进食之间要飞得更远	下一座湖也已经干涸	昆虫开始捕食鸟类	0	第四句说明进食间隔内的飞行距离变长，最后一句点出体力消耗增加的结果。
+S	4	read	火山喷发后的凉夏	101784	eruption	323	atmosphere	4675	sunlight
+L	200096	A powerful volcanic eruption can send sulfur dioxide high into the atmosphere.	强烈的火山喷发能把二氧化硫送入高层大气。	RhA6nCdTMIc2EEBHNjWcKzhmNRBme5yKOoMqOBA1KzgQPZxWOC4QPZyKNjBTEC4ZnEc1PRkuEDKcGRCcZjg+P54QUTMQnCs+N1M9MGZTBA==	RhA6nCdTezAqNhBARTY1nEg4ZjUQU3ucijqDUzgQNUg4ED2cVjguED2cijYwU3sQLhmcRTU9nRkuEDKcGRCcZjg+PxBRMxCcSD43Uz0wnWZ7BA==
+L	200097	There the gas can form tiny droplets that reflect sunlight back into space.	这种气体在那里能形成细小的液滴，把阳光反射回太空。	UZ1WnhBRUxBcnCs9EDUrOBAwnEyeNxA+nBk4MxAue5xHOjZmPj0QUSs+EHtmMDacVjU+ED2cijg2GT4QLJwrNRCcZjg+P54QPTqcGD0E	UZ1WexBRUxBcnEg9EDVIOBAwnEx7NxA+nBk4MxAue5xFOjZTPj0QUUg+EHtTMDacVjU+ED2cijg2nRk+ECycSDUQnGY4Pj8QPTqcGD0E
+L	200098	Less energy then reaches the surface of the Earth.	这样一来，到达地球表面的能量就减少了。	NpxWPRCcVjhTUjMQUZxWOBB7nDOehWZEEFFTED2cV54wZj0QR0AQUTMQnFeedwQ=	NpxWPRCcVjhTe1IzEFGcVjgQe5wzhbFEEFFTED2cV3swUz0QikAQUTMQnFd7dwQ=
+L	200099	As a result, the following summer may be cooler than usual.	因此，接下来的夏天可能比往常凉爽。	nStEEEYQe2ZEnIo2PgMQUVMQMJxHNiFmcBA9nIo3UxA3nBgQLDOeEDWcP542UxBRUzgQNJw/npOHUzYE	nUhEEEYQe1NEnIo2PgMQUVMQMJxFNh9mcBA9nIo3U3sQN5wYECwzEDWcPzZTexBRUzgQNJw/k1NBUzYE
+L	200100	The effect gradually fades as the droplets fall out of the air.	随着这些液滴从空气中沉降，这一影响会逐渐减弱。	UTMQZjCcVjU+EFx7nCtShzYzEDCcGC5EECtEEFFTEC57nEc6NmY+PRAwnEyeNhCcJz4QR0AQUTMQnFaeBA==	UTMQUzCcVjU+EFx7nEhSU0FTNjMQMJwYLkQQSEQQUVMQLnucRTo2Uz49EDCcTDYQnCc+EIpAEFEzEJxWewQ=
+Q	液滴如何影响到达地面的能量？	吸收地表的全部热量	把部分阳光反射回太空	让太阳释放更多光线	1	第二、三句说明液滴反射阳光，地表接收的能量随之减少。
+Q	降温效应为什么会减弱？	夏季不再有阳光	地球逐渐远离火山	空气中的液滴逐渐沉降	2	末句的 as the droplets fall out of the air 指液滴沉降时，这一影响会逐渐消退。

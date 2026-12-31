@@ -5,84 +5,72 @@ import android.text.TextUtils;
 import android.view.View;
 import android.widget.*;
 import java.util.*;
+import com.chaiciji.app.RootFamilies.Group;
 import static com.chaiciji.app.Rules.*;
 import static com.chaiciji.app.Ui.*;
 
 /** The group list is derived from real card fragments, so it follows catalog updates. */
 final class Topics {
-    private static final String[] KINDS={"前缀","词根","后缀"};
+    private static final String[] KINDS={"前缀",RootFamilies.ROOT,"后缀"};
     private final Screens s;
     private final MainActivity a;
     private final Ui u;
     private int kind,position;
     private String query="";
-    private boolean revealed;
+    private boolean revealed,fromRewards,onlyPending;
     private Group current;
-    private static final class Group {
-        final String part;
-        final List<Card> cards=new ArrayList<>();
-        final Set<String> glosses=new LinkedHashSet<>();
-        Group(String part){this.part=part;}
-        String title(){
-            List<String> distinct=new ArrayList<>(glosses);
-            return String.join("、",distinct.subList(0,Math.min(3,distinct.size())))+(distinct.size()>3?"等":"");
-        }
-        String examples(){
-            Set<String> words=new LinkedHashSet<>();
-            for(Card c:cards){
-                words.add(c.word);
-                if(words.size()==3)break;
-            }
-            return String.join("   ·   ",words);
-        }
-    }
+    private List<Card> session=List.of();
     Topics(Screens screens){s=screens;a=s.a;u=s.u;}
-    private static List<Group> groups(List<Card> source,int kind,String q){
-        Map<String,Group> all=new TreeMap<>();
-        for(Card c:source){
-            Morphology m=c.morphology;
-            if(m==null)continue;
-            for(int i=0;i<m.parts.length;i++)if(m.types[i].equals(KINDS[kind])){
-                Group g=all.computeIfAbsent(m.parts[i],Group::new);
-                if(g.cards.isEmpty() || g.cards.get(g.cards.size()-1)!=c)g.cards.add(c);
-                Collections.addAll(g.glosses,m.glosses[i].split("、"));
-            }
-        }
-        List<Group> result=new ArrayList<>(all.values());
-        result.sort(Comparator.comparingInt((Group g)->g.cards.size()).reversed());
-        if(!q.isEmpty()){
-            result.removeIf(g->!g.part.contains(q) && g.glosses.stream().noneMatch(t->t.contains(q)) &&
-                g.cards.stream().noneMatch(c->c.word.toLowerCase(Locale.ROOT).contains(q) || c.meaning.contains(q)));
-            result.sort(Comparator.comparingInt(g->g.part.equals(q)?0:g.part.contains(q)?1:2));
-        }
-        return result;
-    }
     void save(Bundle b){
         if(s.route==null || !s.route.startsWith("topic"))return;
         b.putInt("topicKind",kind);b.putString("topicQuery",query);
+        b.putBoolean("topicFamilies",fromRewards);
         if(current!=null)b.putString("topicPart",current.part);
-        b.putInt("topicIndex",position);b.putBoolean("topicOpen",revealed);
+        if("topicStudy".equals(s.route)){
+            b.putBoolean("topicPending",onlyPending);
+            b.putInt("topicCard",session.get(position).id);
+            b.putInt("topicIndex",position);b.putBoolean("topicOpen",revealed);
+        }
     }
     boolean restore(Bundle b,String route){
         if(!route.startsWith("topic"))return false;
-        kind=b.getInt("topicKind");query=b.getString("topicQuery","");
+        fromRewards=b.getBoolean("topicFamilies");
+        kind=fromRewards?1:b.getInt("topicKind");query=b.getString("topicQuery","");
         if(route.equals("topicQueue")){queue();return true;}
         if(!route.equals("topics")){
-            for(Group g:groups(a.collection().cards,kind,""))if(g.part.equals(b.getString("topicPart"))){
+            Album book=a.collection();
+            for(Group g:RootFamilies.groups(book.cards,book.rewards,KINDS[kind],"",fromRewards))if(g.part.equals(b.getString("topicPart"))){
                 current=g;
                 if(route.equals("topicWords"))words();
-                else study(Math.min(g.cards.size()-1,b.getInt("topicIndex")),b.getBoolean("topicOpen"),false);
+                else{
+                    onlyPending=b.getBoolean("topicPending");
+                    session=onlyPending?g.pending():g.cards;
+                    int index=b.getInt("topicIndex");
+                    if(b.containsKey("topicCard")){
+                        index=0;
+                        while(index<session.size() && session.get(index).id!=b.getInt("topicCard"))index++;
+                    }
+                    if(index>=session.size())words();
+                    else study(index,b.getBoolean("topicOpen"),false);
+                }
                 return true;
             }
         }
         index();return true;
     }
-    void open(){query="";kind=0;index();}
+    void open(){open(false);}
+    void families(){open(true);}
+    private void open(boolean rewards){
+        fromRewards=rewards;query="";kind=rewards?1:0;
+        s.resetPosition(key());index();
+    }
     private void index(){
-        current=null;
+        current=null;session=List.of();
         LinearLayout view=u.col(),top=u.col();
-        u.add(view,a.bar("词根词缀专题",true,u.tool(INFO,"专题说明",()->s.notice("怎样学构词",
-                "同一片段在不同词中可能有多种含义。搜片段、中文或例词，点开专题对照记忆。这里可以自由练习。\n\n加入复习后，已学词提前复习，未学词优先作为本书新词。仅在正式学习中自评后计入进度，随时可取消。"))),MATCH,60);
+        u.add(view,a.bar(fromRewards?"词根家族":"词根词缀专题",true,u.tool(INFO,"专题说明",()->s.notice("怎样学构词",
+                "同一片段在不同词中可能有多种含义。搜片段、中文或例词，点开专题对照记忆。这里可以自由练习。\n\n"+
+                "同一词根有至少 3 个不同拼写，就组成一个家族。在本书中，每个拼写首次升金点亮一格，满 3 格点亮家族。专题练习不计分。\n\n"+
+                "加入复习后，已学词提前复习，未学词优先作为本书新词。仅在正式学习中自评后计入进度，随时可取消。"))),MATCH,60);
         u.pad(top,18,4);
         EditText search=u.field("片段、含义或例词",android.text.InputType.TYPE_CLASS_TEXT|
                 android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS,50);
@@ -93,11 +81,13 @@ final class Topics {
         SearchResults results=new SearchResults(u);
         info.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         Runnable render=()->{
-            int category=kind;
-            List<Card> source=a.collection().cards;
-            String q=query.trim().toLowerCase(Locale.ROOT);
-            results.load(()->groups(source,category,q),groups->{
-                Motion.text(u,info,a.getString(R.string.topic_count,a.bookName(),groups.size()));
+            Album book=a.collection();
+            String category=KINDS[kind],q=query;
+            boolean families=fromRewards;
+            results.load(()->RootFamilies.groups(book.cards,book.rewards,category,q,families),groups->{
+                String countText=families?a.bookName()+" · "+groups.size()+" 个家族":
+                        a.getString(R.string.topic_count,a.bookName(),groups.size());
+                Motion.text(u,info,countText);
                 if(groups.isEmpty())return u.placeholder(BOOK,"没有匹配的专题，试试其他片段或类别");
                 return s.list(key(),groups.size(),i->{
                     Group g=groups.get(i);
@@ -111,28 +101,34 @@ final class Topics {
                     TextView sample=u.txt(g.examples(),14,SUB,false);
                     sample.setSingleLine();sample.setEllipsize(TextUtils.TruncateAt.END);
                     u.add(item,sample,MATCH,WRAP);
+                    if(g.family()){u.gap(item,5);progress(item,g);}
                     u.click(item,()->{
                         if(!results.current(item))return;
-                        u.dismissKeyboard(search);current=g;words();
+                        u.dismissKeyboard(search);s.saveListPosition();current=g;
+                        s.resetPosition(wordsKey());words();
                     });
                     return item;
                 });
             });
         };
-        u.add(top,u.segment(KINDS,kind,i->{if(kind!=i){kind=i;render.run();}}),MATCH,44);
+        if(!fromRewards)u.add(top,u.segment(KINDS,kind,i->{if(kind!=i){kind=i;s.resetPosition(key());render.run();}}),MATCH,44);
         LinearLayout foot=u.row();u.add(foot,info,0,45,1);
-        u.add(foot,u.button("优先复习 "+a.collection().queued.size(),AQUA,TEAL,()->{u.dismissKeyboard(search);queue();}),113,39);
+        u.add(foot,u.button("优先复习 "+a.collection().queued.size(),AQUA,TEAL,()->{u.dismissKeyboard(search);s.saveListPosition();queue();}),113,39);
         u.add(top,foot,MATCH,49);u.add(view,top,MATCH,WRAP);u.add(view,results,MATCH,0,1);
         results.watch(search,text->{query=text;s.resetPosition(key());render.run();});
         search.setOnEditorActionListener((v,action,e)->{u.dismissKeyboard(search);return true;});
-        a.page(view,()->{u.dismissKeyboard(search);a.selectTab(1);},false);s.route="topics";render.run();
+        a.page(view,()->{
+            u.dismissKeyboard(search);
+            if(fromRewards)RewardPages.open(s);else a.selectTab(1);
+        },false);s.route="topics";render.run();
     }
-    private String key(){return "topics/"+a.scope()+"/"+kind;}
+    private String key(){return (fromRewards?"families/":"topics/")+a.scope()+"/"+kind;}
+    private String wordsKey(){return key()+"/"+current.part;}
     private void queue(){
         List<Integer> ids=new ArrayList<>(a.collection().queued.keySet());
         LinearLayout view=u.col();
         u.add(view,a.bar("优先复习",true,u.chip(a.bookName(),AQUA,TEAL)),MATCH,58);
-        if(ids.isEmpty())u.add(view,u.placeholder(BOOK,"还没有安排，翻开专题词卡后可加入复习"),MATCH,0,1);
+        if(ids.isEmpty())u.add(view,u.placeholder(BOOK,"可从专题词卡或自由练习结果页加入复习"),MATCH,0,1);
         else u.add(view,s.list("priority/"+a.scope(),ids.size(),i->{
             int id=ids.get(i);
             Card c=a.collectedWord(id);
@@ -144,30 +140,68 @@ final class Topics {
         }),MATCH,0,1);
         a.page(view,this::index,false);s.route="topicQueue";
     }
+    private void progress(LinearLayout parent,Group group){
+        LinearLayout row=u.row();
+        String label=(group.lit()?"家族已点亮":"词根家族")+"  ·  金卡 "+group.slots()+" / "+RootFamilies.GOAL;
+        u.add(row,u.fitStart(label,9,14,group.lit()?DARK[3]:TEAL,true),0,30,1);
+        for(int i=0;i<RootFamilies.GOAL;i++){
+            u.gap(row,4);
+            View cell=new View(a);
+            cell.setBackground(u.shape(i<group.slots()?GLOW[3]:LINE,5));
+            u.add(row,cell,19,9);
+        }
+        u.add(parent,row,MATCH,30);
+    }
     private void words(){
+        session=List.of();
         Group g=current;
         LinearLayout view=u.col(),top=u.col();
         u.add(view,a.bar(g.part,true,u.chip(g.cards.size()+" 张词卡",AQUA,TEAL)),MATCH,57);
         u.pad(top,19,5);
         u.add(top,u.fitStart(g.title(),11,16,INK,true),MATCH,32);
-        u.add(top,u.button("专题学习",MINT,INK,()->study(0,false,true)),MATCH,49);
+        if(g.family())progress(top,g);
+        LinearLayout actions=u.row();
+        u.add(actions,u.button("专题学习",MINT,INK,()->start(false,0,false)),0,49,1);
+        if(g.family() && !g.lit()){
+            u.gap(actions,8);
+            u.add(actions,u.button("专练未升金词",AQUA,TEAL,()->start(true,0,false)),0,49,1);
+        }
+        u.add(top,actions,MATCH,49);
         u.add(view,top,MATCH,WRAP);u.gap(view,6);
-        u.add(view,s.list("topicWords/"+a.scope()+"/"+kind+"/"+g.part,g.cards.size(),i->{
+        u.add(view,s.list(wordsKey(),g.cards.size(),i->{
             Card c=g.cards.get(i);
             LinearLayout item=s.panel(WHITE);
             u.pad(item,14,12);
             LinearLayout row=u.row();u.add(row,u.fitStart(c.word,12,19,INK,true),0,31,1);
-            String state=a.collection().queued.containsKey(c.id)?"已安排":s.learned(c.id)?"已学":"未学";
-            u.add(row,u.chip(state,AQUA,TEAL),WRAP,26);u.add(item,row,MATCH,WRAP);
+            boolean quick=g.family() && !g.lit() && !g.counted(c);
+            String state=!quick && a.collection().queued.containsKey(c.id)?"已安排":s.learned(c.id)?"已学":"未学";
+            if(g.family() && g.counted(c))u.add(row,u.chip(a.collection().rewards.tier(c.id)==2?"金卡":"同拼写已升金",SOFT[3],DARK[3]),WRAP,26);
+            else u.add(row,u.chip(state,AQUA,TEAL),WRAP,26);
+            u.add(item,row,MATCH,WRAP);
             u.add(item,u.txt(String.join(" + ",c.morphology.parts),14,TEAL,true),MATCH,WRAP);u.gap(item,4);
             u.add(item,u.txt(c.morphology.hint,14,SUB,false),MATCH,WRAP);
-            u.click(item,()->study(i,true,true));return item;
+            if(quick){
+                u.gap(item,8);
+                LinearLayout tools=u.row();
+                Rewards rewards=a.collection().rewards;
+                String status=rewards.tier(c.id)==0?"还未解锁闪卡":"升金进度 "+(rewards.halfway(c.id)?1:0)+" / 2";
+                u.add(tools,u.fitStart(status,9,13,SUB,false),0,45,1);
+                u.add(tools,s.priorityButton(c),110,45);
+                u.add(item,tools,MATCH,WRAP);
+            }
+            u.click(item,()->start(false,i,true));return item;
         }),MATCH,0,1);
         a.page(view,this::index,false);s.route="topicWords";
     }
+    private void start(boolean pending,int index,boolean answer){
+        if(a.busy)return;
+        onlyPending=pending;
+        session=pending?current.pending():current.cards;
+        study(index,answer,true);
+    }
     private void study(int index,boolean answer,boolean fresh){
         position=index;revealed=answer;
-        List<Card> words=current.cards;
+        List<Card> words=session;
         LinearLayout body=u.col();
         u.pad(body,18,10);
         WordSheet card=new WordSheet(u,words.get(index),2,answer,null,true);
@@ -189,7 +223,7 @@ final class Topics {
             revealed=true;card.showAnswer();priority.run();
         }),MATCH,0,7);
         u.add(body,controls,MATCH,49);
-        s.cardStep("topicStudy",current.part+"  ·  回想词义",index,words.size(),body,this::words);
+        s.cardStep("topicStudy",current.part+(onlyPending?"  ·  专练未升金词":"  ·  回想词义"),index,words.size(),body,this::words);
         card.present(fresh);
     }
 }

@@ -1,5 +1,6 @@
 /.work/
 /.gradle/
+/app/.cxx/
 /.idea/
 **/build/
 local.properties

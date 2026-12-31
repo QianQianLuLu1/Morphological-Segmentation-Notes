@@ -8,6 +8,7 @@ import android.widget.*;
 import androidx.core.view.OneShotPreDrawListener;
 import java.util.ArrayList;
 import java.util.Locale;
+import java.util.function.Consumer;
 import static android.view.Gravity.*;
 import static com.chaiciji.app.Rules.*;
 import static com.chaiciji.app.Ui.*;
@@ -84,6 +85,66 @@ final class PronunciationPanel extends LinearLayout {
         int rate=u.glass.prefs.getInt(SPEED,1);
         return rate>=0 && rate<RATES.length?RATES[rate]:1f;
     }
+    static String transcription(Reading reading,boolean us){
+        return "/"+(us?reading.usIpa:reading.ukIpa)+"/";
+    }
+
+    /** One control per expected sound. The visible mark and spoken label also
+     * expose a practice suggestion when the learner cannot distinguish colours. */
+    static void feedback(Ui u,LinearLayout body,PronunciationCoach.Report report,
+                         Consumer<PronunciationCoach.Phone> listen){
+        u.gap(body,14);
+        LinearLayout card=u.col();u.pad(card,12,12);
+        card.setBackground(u.shape(WHITE,16,LINE,1));
+        u.add(body,card,MATCH,WRAP);
+        int focus=report.priority();
+        TextView score=u.txt("美音跟读   "+report.score()+" / 100",20,INK,true);
+        score.setAccessibilityHeading(true);
+        u.add(card,score,MATCH,WRAP);u.gap(card,6);
+        String help=focus<0?"点按音素，回听对应片段。":"带 * 的音建议再练，点按可回听片段。";
+        u.add(card,u.txt(help,14,SUB,false),MATCH,WRAP);
+        TextView tip=u.txt("",15,INK,false);
+        tip.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        ArrayList<TextView> buttons=new ArrayList<>();
+        int cols=u.ctx.getResources().getConfiguration().screenWidthDp<340?3:4;
+        LinearLayout row=null;
+        for(int j=0;j<report.phones().size();j++){
+            if(j%cols==0){u.gap(card,7);row=u.add(card,u.row(),MATCH,WRAP);}
+            else u.gap(row,6);
+            int index=j;
+            PronunciationCoach.Phone phone=report.phones().get(index);
+            boolean weak=phone.practice();
+            int bg=weak?BLUSH:AQUA,fg=weak?0xff943909:TEAL;
+            TextView symbol=u.fit(phone.ipa()+(weak?" *":""),12,19,fg,true);
+            symbol.setTextLocale(Locale.US);
+            symbol.setContentDescription("音素 "+phone.ipa()+"，"+phone.grade()+
+                    (weak?"，建议再练":"")+(phone.aligned()?"，回放片段":"，查看发音提示"));
+            symbol.setBackground(u.shape(bg,12,fg,j==focus?2:0));
+            symbol.setSelected(j==focus);
+            u.click(symbol,12,()->{
+                for(int k=0;k<buttons.size();k++){
+                    boolean selected=k==index,practice=report.phones().get(k).practice();
+                    TextView button=buttons.get(k);
+                    button.setSelected(selected);
+                    button.setBackground(u.shape(practice?BLUSH:AQUA,12,practice?0xff943909:TEAL,selected?2:0));
+                }
+                Motion.text(u,tip,phone.tip()+(phone.aligned()?"":"\n该音没有可单独回放的片段。"));
+                listen.accept(phone);
+            });
+            buttons.add(u.add(row,symbol,0,48,1));
+            if(index==report.phones().size()-1){
+                for(int spare=index%cols+1;spare<cols;spare++){u.gap(row,6);u.add(row,new Space(u.ctx),0,1,1);}
+            }
+        }
+        u.gap(card,10);
+        tip.setText(focus<0?"各音都比较清楚，试试连贯地再读一遍。":report.phones().get(focus).tip());
+        u.add(card,tip,MATCH,WRAP);
+        if(!report.stress().isEmpty()){
+            u.gap(card,8);u.add(card,u.txt(report.stress(),15,TEAL,true),MATCH,WRAP);
+        }
+        u.gap(card,8);
+        u.add(card,u.txt("评分仅供跟读练习参考，不计入学习进度。",13,SUB,false),MATCH,WRAP);
+    }
     private boolean visiblePage(){
         return isShown() && (u.onPage(this) || u.modal!=null && u.modal.isShowing()
                 && getRootView()==u.modal.getWindow().getDecorView());
@@ -99,7 +160,7 @@ final class PronunciationPanel extends LinearLayout {
         Line(Reading reading,boolean us){
             super(u.ctx);
             this.reading=reading;this.us=us;
-            ipa="/"+(us?reading.usIpa:reading.ukIpa)+"/";
+            ipa=transcription(reading,us);
             setGravity(CENTER_VERTICAL);setMinimumHeight(u.dp(48));
             u.pad(this,u.compact()?8:12,4);
             TextView accent=u.mid(us?"美":"英",13,us?(u.colors.night?DARK[3]:0xff77410d):TEAL,true);

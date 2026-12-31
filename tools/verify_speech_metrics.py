@@ -24,7 +24,7 @@ def verify(jobs, measurements):
             raise ValueError(f'Duplicate input {key}')
         expected[key] = word, tokens.hex()
     seen = set()
-    groups = {'words': [], 'examples': [], 'extra': []}
+    groups = {'words': [], 'examples': [], 'extra': [], 'scenes': []}
     for row in measurements:
         card, reading = int(row['card']), int(row['reading'])
         key = card, reading, row['accent']
@@ -37,16 +37,20 @@ def verify(jobs, measurements):
                 or not 150 <= ms <= (18000 if reading == 0 else 6000) or not 70 <= active <= ms):
             raise ValueError(f'Invalid or repeated waveform for {key}')
         seen.add((card, digest))
-        groups['examples' if reading == 0 else 'extra' if card > 100000 else 'words'].append(ms)
+        group = 'scenes' if card > 200000 else 'examples' if reading == 0 else 'extra' if card > 100000 else 'words'
+        groups[group].append(ms)
     if expected:
         raise ValueError(f'{len(expected)} missing results, starting with {next(iter(expected))}')
     return {key: dict(count=len(times), min_ms=min(times), max_ms=max(times))
             for key, times in groups.items() if times}
 
 
-def check_package(apk):
+def check_package(apk, subset='all'):
+    names = ['cet.sqlite', 'speech/model_quantized.onnx', 'speech/bf_emma.bin', 'speech/af_heart.bin']
+    if subset in ('all', 'scenes'):
+        names.append('scenes.tsv')
     with ZipFile(apk) as z:
-        for name in ['cet.sqlite', 'speech/model_quantized.onnx', 'speech/bf_emma.bin', 'speech/af_heart.bin']:
+        for name in names:
             with z.open('assets/' + name) as included, (ASSETS / name).open('rb') as source:
                 if hashlib.file_digest(included, 'sha256').digest() != hashlib.file_digest(source, 'sha256').digest():
                     raise ValueError('APK asset mismatch: ' + name)
@@ -60,11 +64,13 @@ if __name__ == '__main__':
     args = arg.parse_args()
     summary = {}
     if args.apk:
-        check_package(args.apk)
+        check_package(args.apk, args.subset)
         with args.apk.open('rb') as stream:
             summary['apk_sha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
     with (ASSETS / 'cet.sqlite').open('rb') as stream:
         summary['lexicon_sha256'] = hashlib.file_digest(stream, 'sha256').hexdigest()
+    if args.subset in ('all', 'scenes'):
+        summary['scenes_sha256'] = hashlib.sha256((ASSETS / 'scenes.tsv').read_bytes()).hexdigest()
     inputs = pronunciations(args.subset)
     summary['subset'] = args.subset
     summary['groups'] = verify(inputs, rows(args.files))

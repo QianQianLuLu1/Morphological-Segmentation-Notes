@@ -3,6 +3,7 @@ package com.chaiciji.app;
 import android.app.Application;
 import android.content.ContentValues;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.database.Cursor;
 import android.database.sqlite.*;
 import android.os.Handler;
@@ -20,6 +21,7 @@ import static com.chaiciji.app.Rules.*;
 public final class Store extends Application {
     final BackupPages.Transfer transfer=new BackupPages.Transfer();
     volatile BookImport pendingTerms;
+    volatile boolean foreground;
     int importBook;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -27,6 +29,31 @@ public final class Store extends Application {
     private long dismissedDay=Long.MIN_VALUE;
 
     interface Action { void run(Local data) throws Exception; }
+    interface LocalCall<T> { T run(Local data) throws Exception; }
+    // Provider reads and encryption happen outside this queue. Only the database phase is serialized.
+    <T> Future<T> serialized(LocalCall<T> action){
+        return worker.submit(()->{
+            if(db==null){
+                initializePreferences(getSharedPreferences("preferences",MODE_PRIVATE),getDatabasePath("learning.db").exists());
+                db=new Local(this,readLibrary(this),"learning.db");
+            }
+            return action.run(db);
+        });
+    }
+    // Queue the snapshot with grading and restores. Slow document-provider I/O runs elsewhere.
+    Future<Catalog> backupSnapshot(File destination){
+        return worker.submit(()->{
+            if(db!=null){
+                Backup.write(db,destination);
+                return db.catalog;
+            }
+            if(!getDatabasePath("learning.db").isFile())throw new IOException("找不到本机学习记录");
+            try(Local source=new Local(this,readLibrary(this),"learning.db")){
+                Backup.write(source,destination);
+                return source.catalog;
+            }
+        });
+    }
     // Serialize the check with grading. A cold broadcast needs only the
     // learning file, never the vocabulary, UI or the speech engine.
     void remind(long day,Runnable finish){
@@ -46,17 +73,22 @@ public final class Store extends Application {
             }finally{finish.run();}
         });
     }
+    // Write the default only on first install. In 1.8, a missing drawMemory
+    // preference meant a single face, even if the user never touched the switch.
+    static void initializePreferences(SharedPreferences prefs,boolean hasDatabase) throws IOException {
+        if(prefs.contains("welcomePending"))return;
+        boolean fresh=!hasDatabase && !prefs.contains("startup");
+        SharedPreferences.Editor editor=prefs.edit().putBoolean("welcomePending",fresh);
+        if(fresh && !prefs.contains(WordSheet.DRAW_MEMORY))editor.putBoolean(WordSheet.DRAW_MEMORY,true);
+        if(!editor.commit())throw new IOException("Cannot save initial preferences");
+    }
     void update(Action action, Consumer<State> result, Consumer<Exception> failed) {
         worker.execute(()->{
             try {
                 if(db==null){
                     // Decide before the first open creates the file. An interruption on
                     // the welcome screen must not turn a new install into an upgrade.
-                    android.content.SharedPreferences prefs=getSharedPreferences("preferences",MODE_PRIVATE);
-                    if(!prefs.contains("welcomePending")){
-                        boolean fresh=!getDatabasePath("learning.db").exists() && !prefs.contains("startup");
-                        if(!prefs.edit().putBoolean("welcomePending",fresh).commit())throw new IOException();
-                    }
+                    initializePreferences(getSharedPreferences("preferences",MODE_PRIVATE),getDatabasePath("learning.db").exists());
                     db=new Local(this,readLibrary(this),"learning.db");
                 }
                 if(action!=null) action.run(db);
@@ -77,9 +109,23 @@ public final class Store extends Application {
         final long id,created;
         final int pool,count,shown;
         final int[] ids;
+        private BitSet reservations;
         boolean automatic;
         Pack(long id,long created,int pool,int count,int shown,int[] ids) {
             this.id=id; this.created=created; this.pool=pool; this.count=count; this.shown=shown; this.ids=ids;
+        }
+        BitSet hidden(){
+            if(reservations==null){
+                reservations=new BitSet();
+                for(int i=shown;i<count;i++)reservations.set(ids[i]);
+            }
+            return reservations;
+        }
+        static Pack first(List<Pack> queue){
+            if(queue.isEmpty())return null;
+            Pack head=Collections.min(queue,Comparator.comparingLong((Pack p)->p.created).thenComparingLong(p->p.id));
+            for(Pack p:queue)if(p!=head)head.hidden().or(p.hidden());
+            return head;
         }
     }
     /** Permanent, dense card numbers include archived rows. Display order never indexes history. */
@@ -136,7 +182,9 @@ public final class Store extends Application {
         }
         boolean hasUndo,hasRating;
         Learning.Overview learning=new Learning.Overview();
+        StudyTime.History timing=new StudyTime.History();
         final WeakWords weak=new WeakWords();
+        final Mastery mastery=new Mastery();
         Rewards rewards=new Rewards();
         Pack active;
         State(Catalog catalog,int[] copies,Books books) {
@@ -157,13 +205,19 @@ public final class Store extends Application {
             return result;
         }
         Progress next(int mode,boolean pending,long now) {
+            return next(mode,pending,now,null);
+        }
+        Progress next(int mode,boolean pending,long now,Mastery history) {
             if(pending){
                 Progress priority=Priority.first(this,mode,0);
                 if(priority!=null)return priority;
             }
             Progress best=null;
             for(Progress p:modes.get(mode).values()){
-                if(pending && p.reviews==0)return p;
+                if(pending && p.reviews==0){
+                    if(history==null || learning.words.containsKey(p.id) || !history.confirmedElsewhere(0,p.id))return p;
+                    if(best==null)best=p;
+                }
                 if(!pending && p.dueBefore(best,now))best=p;
             }
             return best;
@@ -240,7 +294,7 @@ public final class Store extends Application {
         final Context context;
         private final Random random=new Random();
         Local(Context context,Catalog catalog,String file) {
-            super(context,file,null,6);
+            super(context,file,null,8);
             this.catalog=catalog;
             this.context=context.getApplicationContext();
             setWriteAheadLoggingEnabled(true);
@@ -259,6 +313,9 @@ public final class Store extends Application {
             installStudyUpgrade(db);
             installV5(db);
             installV6(db);
+            Priority.installCustom(db);
+            SyncStore.install(db);
+            StudyTime.install(db);
         }
         private void installV6(SQLiteDatabase db){
             Album.install(db);
@@ -281,7 +338,7 @@ public final class Store extends Application {
                     "exam INTEGER NOT NULL,reserve INTEGER NOT NULL CHECK(reserve>=0))");
         }
         @Override public void onUpgrade(SQLiteDatabase db,int oldV,int newV) {
-            if(oldV<1 || oldV>5 || newV!=6)throw new SQLiteException("Unsupported learning database version "+oldV);
+            if(oldV<1 || oldV>7 || newV!=8)throw new SQLiteException("Unsupported learning database version "+oldV);
             // Verify card identities before using the new pool metadata for a plan.
             if(oldV==1){
                 catalog.verifyOriginalNumbers();
@@ -294,7 +351,10 @@ public final class Store extends Application {
             if(oldV<4)installStudyUpgrade(db);
             if(oldV<5)installV5(db);
             if(oldV==5)Books.upgradeAnswers(db);
-            installV6(db);
+            if(oldV<6)installV6(db);
+            if(oldV<7)Priority.installCustom(db);
+            SyncStore.install(db);
+            StudyTime.install(db);
         }
         // SQLiteOpenHelper wraps onCreate and onUpgrade in a transaction.
         private void installCatalog(SQLiteDatabase db){
@@ -382,10 +442,11 @@ public final class Store extends Application {
             enroll(db,card,mode,now);
         }
         void add(int card,int mode) {enroll(getWritableDatabase(),card,mode,System.currentTimeMillis());}
-        /** Preserve the only open pack and its hidden slots. All automatic draws are
+        /** Preserve every pending pack and its hidden slots. All automatic draws are
          * closed packs and share the reveal/collection transaction with manual draws. */
         void fillToday(int mode,long now){fillToday(mode,now,0);}
-        void fillToday(int mode,long now,int focus){
+        void fillToday(int mode,long now,int focus){fillToday(mode,now,focus,null);}
+        void fillToday(int mode,long now,int focus,Mastery history){
             SQLiteDatabase db=getWritableDatabase();
             db.beginTransaction();
             try{
@@ -394,7 +455,7 @@ public final class Store extends Application {
                 int[] owned=copies(db);
                 Pack open=active(db);
                 BitSet reserved=new BitSet(),enrolled=new BitSet();
-                if(open!=null)for(int i=open.shown;i<open.count;i++)reserved.set(open.ids[i]);
+                if(open!=null)reserved.or(open.hidden());
                 try(Cursor c=db.rawQuery("SELECT DISTINCT card FROM progress",null)){
                     while(c.moveToNext())enrolled.set(c.getInt(0));
                 }
@@ -407,7 +468,7 @@ public final class Store extends Application {
                         need--;
                     }else if(!reserved.get(c.id))available.add(c);
                 }
-                for(int[] ids:Today.packs(available,need,random,focus)){
+                for(int[] ids:Today.packs(available,need,random,focus,history)){
                     ContentValues v=new ContentValues();
                     v.put("pool",o.pool());v.put("count",ids.length);v.put("created",now);v.put("closed",1);
                     long id=db.insertOrThrow("packs",null,v);
@@ -425,6 +486,9 @@ public final class Store extends Application {
             db.execSQL("INSERT OR IGNORE INTO progress(mode,card,due) VALUES(?,?,?)",new Object[]{mode,card,now});
         }
         void grade(int mode, Progress old,int grade,long now){
+            grade(mode,old,grade,now,0);
+        }
+        void grade(int mode, Progress old,int grade,long now,long elapsed){
             if(!catalog.byId[old.id].active)return;
             SQLiteDatabase db=getWritableDatabase();
             db.beginTransaction();
@@ -444,7 +508,8 @@ public final class Store extends Application {
                         reveal(db,pack,0,old.id,mode);
                     }else enroll(db,old.id,mode,now);
                 }
-                Progress change=rate(old,mode,grade,now);
+                boolean missed=grade==2 && old.reviews>0 && WeakWords.afterMiss(db,0,mode,old.id,now);
+                Progress change=rate(old,mode,grade,now,missed);
                 ContentValues v=new ContentValues();v.put("reviews",change.reviews);v.put("streak",change.streak);v.put("due",change.due);
                 int updated=db.update("progress",v,"mode=? AND card=? AND reviews=?",new String[]{""+mode,""+old.id,""+old.reviews});
                 if(updated==1) {
@@ -454,6 +519,7 @@ public final class Store extends Application {
                     review.put("grade",grade);review.put("next_at",change.due);
                     long id=db.insertOrThrow("reviews",null,review);
                     Learning.record(db,id,old.id,mode,now,grade,old.reviews==0);
+                    StudyTime.record(db,0,old.reviews==0,Learning.day(now),elapsed);
                     Priority.clear(db,0,old.id);
                     Learning.checkGoal(db,now);
                 }
@@ -477,8 +543,7 @@ public final class Store extends Application {
             return out;
         }
         private Pack active(SQLiteDatabase db) {
-            List<Pack> a=packs(db,"WHERE p.closed=0");
-            return a.isEmpty()?null:a.get(0);
+            return Pack.first(packs(db,"WHERE p.closed=0"));
         }
         State state() {
             SQLiteDatabase db=getReadableDatabase();
@@ -494,6 +559,7 @@ public final class Store extends Application {
             }
             s.active=active(db);
             s.learning=Learning.overview(db,now);
+            s.timing=StudyTime.read(db,s.learning.date);
             s.rewards=Rewards.read(db,s.learning.date);
             s.hasUndo=Backup.previous(this)!=null;
             s.packCount=(int)android.database.DatabaseUtils.longForQuery(db,"SELECT COUNT(*) FROM packs",null);

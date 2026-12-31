@@ -17,17 +17,33 @@ final class StudyPages {
     private final Ui u;
     private final TextView[] dueByMode=new TextView[3];
     private EditText goal;
+    private GoalSuggestion timing;
+    private String restoredMinutes;
     private boolean byCount;
     StudyPages(Screens screens){s=screens;a=s.a;u=s.u;}
     void save(Bundle b){
         b.putBoolean("byErrorCount",byCount);
         if("goals".equals(s.route))b.putString("draftGoal",draft());
+        if(timing!=null && ("goals".equals(s.route) || "exam".equals(s.route)))b.putString("draftMinutes",timing.draft());
     }
     String draft(){return goal==null?null:goal.getText().toString();}
-    void restore(Bundle b){byCount=b.getBoolean("byErrorCount");}
+    void restore(Bundle b){byCount=b.getBoolean("byErrorCount");restoredMinutes=b.getString("draftMinutes");}
     private void home(){a.selectTab(a.tab);}
 
     int order(){return a.prefs.getInt("learnOrder",0);}
+    static String unfamiliarKey(int book){return "unfamiliarFirst."+book;}
+    Mastery familiarity(int book){
+        return book>=0 && book<Books.FIRST_CUSTOM && a.prefs.getBoolean(unfamiliarKey(book),false)?a.state.mastery:null;
+    }
+    void unfamiliarPreference(LinearLayout panel,int book){
+        if(book<0 || book>=Books.FIRST_CUSTOM)return;
+        s.line(panel);
+        s.toggle(panel,"优先学陌生词",unfamiliarKey(book),false);
+        int count=Today.familiarCount(a.state,book);
+        String detail="本书有 "+count+" 个新词在其他词书已连续两次记住，且近 7 天最后一次实测答对。"+
+                "开启后，在同等优先级下稍后学习这些词，本书进度仍单独计算。";
+        u.add(panel,u.txt(detail,13,TEAL,false),MATCH,WRAP);
+    }
     void goals(String draft){
         Learning.Overview o=a.state.learning;
         LinearLayout body=u.col(),box=s.panel(WHITE),row=u.row();
@@ -50,6 +66,7 @@ final class StudyPages {
                 "四级阅读样本（1995–2019）中同一拼写出现至少 12 次。":
                 "六级真题样本（2020–2025）中同一词条至少出现 4 次，跨两个年份。")+
                 "先复习，再从已收集的新词中优先学习高频词，自动补包也按此顺序。",13,TEAL,false),MATCH,WRAP);
+        unfamiliarPreference(plan,0);
         u.gap(plan,6);u.add(body,plan,MATCH,WRAP);u.gap(body,14);
         u.add(box,u.txt(o.plan==null?"每天学几个新词？":"手动目标",18,INK,true),MATCH,WRAP);
         u.gap(box,6);u.add(box,u.txt("三种模式共享目标，同一张词卡首次学习只计一次。",14,SUB,false),MATCH,WRAP);
@@ -71,7 +88,11 @@ final class StudyPages {
             u.pad(preset,4,3);
             u.add(choices,preset,0,46,1);
         }
-        u.add(box,choices,MATCH,WRAP);u.gap(box,14);
+        u.add(box,choices,MATCH,WRAP);
+        String minutes=draft==null?null:timing==null?restoredMinutes:timing.draft();
+        timing=new GoalSuggestion(s,box,0,goal,minutes);
+        restoredMinutes=null;
+        u.gap(box,14);
         u.add(box,u.button(o.plan==null?"保存目标":"结束备考并保存手动目标",INK,WHITE,this::saveGoal),MATCH,51);
         u.add(body,box,MATCH,WRAP);
         s.label(body,"今天的复习");
@@ -113,6 +134,7 @@ final class StudyPages {
         u.dismissKeyboard(goal);
     }
     void refreshGoals(){
+        if(timing!=null)timing.refresh();
         long now=System.currentTimeMillis();
         for(int m=0;m<3;m++){
             int n=a.state.counts(m,now)[1];
@@ -124,10 +146,9 @@ final class StudyPages {
         int n=value();
         if(n<1 || n>Learning.MAX){goal.setError("请输入 1 到 999 之间的整数");return;}
         u.dismissKeyboard(goal);
-        boolean achieved=a.state.learning.achieved;
-        a.update(db->Learning.target(db.getWritableDatabase(),n,System.currentTimeMillis()),session->{
+        a.updateLearning(db->Learning.target(db.getWritableDatabase(),n,System.currentTimeMillis()),session->{
             home();
-            a.toast(!achieved && a.state.learning.achieved?"今日目标已达成，打卡成功！":"每日目标已保存");
+            a.toast("每日目标已保存");
             if(u.haptics.current(session))u.pageFeedback(Cue.SUCCESS);
         });
     }

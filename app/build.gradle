@@ -6,14 +6,26 @@ android {
     namespace 'com.chaiciji.app'
     compileSdk 35
     buildToolsVersion '35.0.1'
+    ndkVersion '28.1.13356709'
+    externalNativeBuild {
+        cmake {
+            path file('src/main/cpp/CMakeLists.txt')
+            version '3.22.1'
+        }
+    }
     // The encrypted Play dependency report varies between builds of the same APK.
     dependenciesInfo { includeInApk = false }
     defaultConfig {
         applicationId "com.chaiciji.app"
         minSdk 31
         targetSdk 35
-        versionCode 9
-        versionName "1.7.0"
+        versionCode 17
+        versionName "1.15.0"
+        externalNativeBuild {
+            cmake {
+                arguments '-DANDROID_STL=c++_static', '-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON'
+            }
+        }
         resValue 'string', 'app_version', versionName
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -42,9 +54,17 @@ android {
     }
     // Keep the model directly mappable. Compress the native libraries for a single universal APK.
     androidResources { noCompress += ['sqlite', 'onnx', 'bin'] }
-    packaging { jniLibs { useLegacyPackaging = true } }
+    packaging {
+        jniLibs {
+            useLegacyPackaging = true
+            // Keep the byte-identical upstream ORT binaries pinned in speech_assets.txt.
+            keepDebugSymbols += ['**/libonnxruntime*.so']
+        }
+    }
 }
 dependencies {
+    // Pinned upstream Android artifact for completely offline builds. Only Streaming AEAD is used.
+    implementation files('libs/tink-android-1.24.0.jar')
     implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.28.0'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'androidx.dynamicanimation:dynamicanimation:1.1.0'

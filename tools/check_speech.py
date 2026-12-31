@@ -1,5 +1,6 @@
 """Exercise every pronunciation against the bundled ONNX model. Keeps metrics, never audio."""
 import argparse
+import base64
 import csv
 import hashlib
 import sqlite3
@@ -10,10 +11,31 @@ from pathlib import Path
 
 ASSETS = Path(__file__).resolve().parents[1] / 'app/src/main/assets'
 SPEECH = ASSETS / 'speech'
-SUBSETS = ('all', 'cet', 'extra', 'shared')
+SUBSETS = ('all', 'lexicon', 'cet', 'extra', 'shared', 'scenes')
+
+
+def scene_sentences(source):
+    sentences = []
+    with source.open(encoding='utf8') as stream:
+        for line in stream:
+            fields = line.rstrip('\r\n').split('\t')
+            if fields[0] != 'L':
+                continue
+            _, key, text, _, uk, us = fields
+            tokens = [base64.b64decode(value, validate=True) for value in (uk, us)]
+            if (int(key) != 200001 + len(sentences) or not text.strip()
+                    or any(not 3 <= len(ids) <= 510 for ids in tokens)):
+                raise ValueError('Invalid scene speech for ' + key)
+            sentences.append((int(key), 0, text, *tokens))
+    if len(sentences) != 100:
+        raise ValueError('Missing scene speech')
+    return sentences
 
 
 def pronunciations(subset='all'):
+    scenes = scene_sentences(ASSETS / 'scenes.tsv') if subset in ('all', 'scenes') else []
+    if subset == 'scenes':
+        return jobs_for(scenes)
     with closing(sqlite3.connect((ASSETS / 'cet.sqlite').as_uri()+'?mode=ro', uri=True)) as db:
         keys = [(card, i, word) for card, word, ipa in db.execute('SELECT id,word,ipa FROM words ORDER BY id')
                 for i in range(1, len(ipa.split(', '))+1)]
@@ -26,12 +48,17 @@ def pronunciations(subset='all'):
                             'JOIN extra ON id=card ORDER BY card').fetchall()
     if len(extra) != 5845:
         raise ValueError('Missing extra vocabulary speech')
-    if len(sentences) != 5377 or len(shared) != 553:
+    if len(sentences) != 5377 or len(shared) != 3433:
         raise ValueError('Missing sentence speech')
     if len({k[0] for k in keys}) != 5377 or keys != [row[:3] for row in rows]:
         raise ValueError('Word list and pronunciation keys differ')
-    selected = {'all': rows + sentences + extra + shared, 'cet': rows + sentences,
+    lexicon = rows + sentences + extra + shared
+    selected = {'all': lexicon + scenes, 'lexicon': lexicon, 'cet': rows + sentences,
                 'extra': extra + shared, 'shared': shared}[subset]
+    return jobs_for(selected)
+
+
+def jobs_for(selected):
     return [(card, idx, word, accent, ids) for card, idx, word, uk, us in selected
             for accent, ids in (('uk', uk), ('us', us))]
 
@@ -77,6 +104,8 @@ def check(output, jobs, speed=1.0, subset='all'):
     measure = create_measurement(speed)
     print('ONNX Runtime', ort.__version__, 'CPU', jobs, 'jobs. Speed:', speed,
           'Lexicon:', (ASSETS/'cet.sha256').read_text().strip())
+    if subset in ('all', 'scenes'):
+        print('Scenes:', hashlib.sha256((ASSETS/'scenes.tsv').read_bytes()).hexdigest())
     output.parent.mkdir(parents=True, exist_ok=True)
     start = time.monotonic()
     failed = 0

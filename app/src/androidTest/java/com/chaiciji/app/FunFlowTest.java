@@ -165,15 +165,15 @@ public class FunFlowTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             await(scene,"雅思");
             scene.onActivity(a->a.update(db->Priority.set(db,3,6,1,true,System.currentTimeMillis()),token->a.selectTab(1)));
-            idle(scene);tap(scene,"词根词缀专题");tap(scene,"优先复习 1");
+            idle(scene);tap(scene,"专项练习");tap(scene,"词根词缀专题");tap(scene,"优先复习 1");
             tap(scene,"取消复习");idle(scene);
             scene.onActivity(a->{
                 assertTrue(a.collection().queued.isEmpty());
                 assertNull(find(a.u.currentPage,"加入复习"));
                 assertNull(find(a.u.currentPage,"取消复习"));
-                assertNotNull(find(a.u.currentPage,"还没有安排，翻开专题词卡后可加入复习"));
+                assertNotNull(find(a.u.currentPage,"可从专题词卡或自由练习结果页加入复习"));
             });
-            scene.recreate();await(scene,"还没有安排，翻开专题词卡后可加入复习");
+            scene.recreate();await(scene,"可从专题词卡或自由练习结果页加入复习");
         }
     }
 }

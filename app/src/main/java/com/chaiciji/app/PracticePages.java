@@ -18,9 +18,10 @@ final class PracticePages {
     private final Screens s;
     private final MainActivity a;
     private final Ui u;
-    private boolean wrongOnly,daily;
+    private boolean wrongOnly,daily,sampling;
     private int kind=MIX,size=1,scope=-1,index;
     private EditText input;
+    private String restoringDraft;
     private Round round;
     private final ArrayList<String> responses=new ArrayList<>();
     PracticePages(Screens screens){s=screens;a=s.a;u=s.u;}
@@ -35,7 +36,12 @@ final class PracticePages {
         return pool;
     }
     void setup(boolean mistakes){
-        daily=false;wrongOnly=mistakes;scope=-1;size=1;kind=MIX;setup();
+        sampling=daily=false;wrongOnly=mistakes;scope=-1;size=1;kind=MIX;setup();
+    }
+    void sample(int mode,List<Question> questions){
+        sampling=true;daily=wrongOnly=false;kind=MIX;scope=mode;size=0;
+        round=new Round(kind,scope,false,questions);
+        index=0;responses.clear();question(null,true);
     }
     private void setup(){
         round=null;responses.clear();input=null;
@@ -65,14 +71,19 @@ final class PracticePages {
     }
     private void exit(){if(wrongOnly)s.studyPages.mistakes();else s.study();}
     boolean inDailyQuiz(){return daily && ("quiz".equals(s.route) || "quizFeedback".equals(s.route));}
-    void leave(){u.dismissKeyboard(input);if(daily)s.study();else setup();}
+    void leave(){
+        u.dismissKeyboard(input);
+        if(sampling){u.speech.stop();s.reports.resume();}
+        else if(daily)s.study();
+        else setup();
+    }
     void today(){
         if(a.busy)return;
         DailyQuiz[] opened={null};
         a.update(db->opened[0]=DailyQuiz.open(db,System.currentTimeMillis()),token->{
             DailyQuiz quiz=opened[0];
             if(quiz==null || quiz.done()){summary(quiz);return;}
-            daily=true;wrongOnly=false;kind=MIX;scope=-1;size=0;
+            sampling=false;daily=true;wrongOnly=false;kind=MIX;scope=-1;size=0;
             round=quiz.round;responses.clear();responses.addAll(quiz.responses);
             index=responses.size();question(null,true);
         });
@@ -84,11 +95,13 @@ final class PracticePages {
         a.update(db->DailyQuiz.skip(db.getWritableDatabase(),uid),token->today());
     }
     private void summary(DailyQuiz quiz){
-        Learning.Overview o=a.state.learning;Rewards rewards=a.state.rewards;
+        Learning.Overview o=a.state.learning;
         LinearLayout body=u.col(),hero=s.panel(INK);
         int due=a.state.dueAll(System.currentTimeMillis());
-        u.add(hero,u.fitStart(o.achieved?"今日已达标":due>0?"还有复习任务":"今日学习记录",11,24,WHITE,true),MATCH,43);
+        String heading=a.state.album(0).goalToday?"今日已达标":o.achieved?"已在其他词书打卡":due>0?"还有复习任务":"今日学习记录";
+        u.add(hero,u.fitStart(heading,11,24,WHITE,true),MATCH,43);
         u.add(hero,u.txt("新词 "+o.todayNew[0]+" 个    ·    复习 "+o.repeated+" 次    ·    连续 "+o.streak+" 天",15,MINT,true),MATCH,WRAP);
+        s.dashboard.weekly(hero);
         if(o.plan!=null){
             u.gap(hero,10);
             u.add(hero,u.txt(ExamPlan.POOLS[o.pool()]+"备考  ·  "+o.goalLabel(),14,WHITE,false),MATCH,WRAP);
@@ -106,15 +119,7 @@ final class PracticePages {
         }else u.add(result,u.txt("今天还没有可测的词。完成一次学习或复习后再来吧。",14,SUB,false),MATCH,WRAP);
         u.gap(result,9);u.add(result,u.txt("小测不影响已打卡的记录。错词最晚次日复习。",13,SUB,false),MATCH,WRAP);
         u.add(body,result,MATCH,WRAP);u.gap(body,13);
-        LinearLayout earned=s.panel(u.colors.night?SOFT[3]:0xffffefc6);
-        u.add(earned,u.txt("今日收获",17,INK,true),MATCH,WRAP);u.gap(earned,8);
-        u.add(earned,u.txt("新闪卡 "+rewards.todayFlash+" 张     新金卡 "+rewards.todayGold+" 张",15,INK,true),MATCH,WRAP);
-        String names=rewards.earnedToday();
-        u.gap(earned,7);u.add(earned,u.txt(names.isEmpty()?"累计解锁 "+rewards.badges()+" 枚勋章":names,14,DARK[3],false),MATCH,WRAP);
-        u.add(body,earned,MATCH,WRAP);u.gap(body,18);
-        if(("today".equals(s.route) || "quizFeedback".equals(s.route)) &&
-                (!names.isEmpty() || rewards.todayGold+rewards.todayFlash>0))
-            Motion.enter(u,earned,0,9,Motion.PAGE,104);
+        s.dashboard.earnings(body,0);
         if(due>0 || o.needed()>0){
             u.add(body,u.button("继续今日学习",SUN,INK,s::startToday),MATCH,52);u.gap(body,10);
         }
@@ -150,10 +155,11 @@ final class PracticePages {
         });
     }
     private String heading(Question q){
+        if(sampling)return "四六级"+(scope<0?"":SCOPES[scope+1])+" · 掌握抽测";
         return daily?"随堂小测":q.kind==CHOICE?"看中文选英文":KINDS[q.kind];
     }
     private void question(String draft,boolean fresh){
-        input=null;
+        input=null;restoringDraft=null;
         Question q=round.questions.get(index);
         LinearLayout view=u.col(),body=u.col(),prompt=u.wide()?u.col():body;
         u.pad(body,u.wide()?12:20,u.wide()?6:14);
@@ -253,7 +259,7 @@ final class PracticePages {
         });
     }
     private void feedback(){
-        input=null;
+        input=null;restoringDraft=null;
         Question q=round.questions.get(index);
         String given=responses.get(index);
         boolean right=q.right(given);
@@ -268,7 +274,7 @@ final class PracticePages {
         else if(a.state.learning.wrong(q.word.id))message="再答对一次即可移出错词本";
         else if(round.wrongOnly)message="已移出错词本";
         u.add(status,u.fitStart(message,7,13,INK,false),MATCH,23);
-        WordSheet sheet=new WordSheet(u,q.word,0,true,null);
+        WordSheet sheet=new WordSheet(u,q.word,0,true,null,false,Statistics.CET);
         if(q.kind==CLOZE)sheet.showTranslation();
         u.add(body,sheet,MATCH,0,1);
         boolean last=index+1==round.questions.size();
@@ -305,12 +311,16 @@ final class PracticePages {
         u.add(hero,u.fit(Math.round(100.0*correct/total)+"%",20,48,WHITE,true),MATCH,74);
         u.add(hero,u.fit("答对 "+correct+" 题     ·     答错 "+incorrect.size()+" 题",9,15,WHITE,false),MATCH,32);
         u.add(body,hero,MATCH,WRAP);u.gap(body,15);
-        if(!incorrect.isEmpty()){
-            u.add(body,u.button("重练本轮错词",SUN,INK,()->start(incorrect)),MATCH,52);u.gap(body,11);
+        if(sampling){
+            u.add(body,u.button("返回统计",INK,WHITE,this::leave),MATCH,51);
+        }else{
+            if(!incorrect.isEmpty()){
+                u.add(body,u.button("重练本轮错词",SUN,INK,()->start(incorrect)),MATCH,52);u.gap(body,11);
+            }
+            LinearLayout actions=u.row();
+            u.add(actions,u.button("再练一轮",AQUA,TEAL,()->start(null)),0,51,1);u.gap(actions,10);
+            u.add(actions,u.button("完成",INK,WHITE,this::exit),0,51,1);u.add(body,actions,MATCH,WRAP);
         }
-        LinearLayout actions=u.row();
-        u.add(actions,u.button("再练一轮",AQUA,TEAL,()->start(null)),0,51,1);u.gap(actions,10);
-        u.add(actions,u.button("完成",INK,WHITE,this::exit),0,51,1);u.add(body,actions,MATCH,WRAP);
         if(!incorrect.isEmpty()){
             s.label(body,"本轮错题");
             for(int id:incorrect){
@@ -320,17 +330,18 @@ final class PracticePages {
                 u.add(body,row,MATCH,WRAP);u.gap(body,9);
             }
         }
-        s.subpage("quizResult","测试成绩",body,null,this::setup);
+        s.subpage("quizResult","测试成绩",body,null,sampling?this::leave:this::setup);
     }
     void save(Bundle b){
         if(s.route==null || !s.route.startsWith("quiz"))return;
-        b.putBoolean("dailyPractice",daily);
+        b.putBoolean("dailyPractice",daily);b.putBoolean("testSample",sampling);
         b.putInt("testKind",kind);b.putInt("testSize",size);b.putInt("testScope",scope);
         b.putBoolean("testWrong",wrongOnly);
         if(round==null)return;
         b.putString("roundId",round.id);b.putLong("started",round.started);
         b.putBoolean("targeted",round.wrongOnly);
         if(input!=null)b.putString("spellingDraft",input.getText().toString());
+        else if(restoringDraft!=null)b.putString("spellingDraft",restoringDraft);
         b.putInt("testIndex",index);b.putInt("testCount",round.questions.size());
         for(int n=0;n<round.questions.size();n++){
             Question q=round.questions.get(n);
@@ -342,7 +353,8 @@ final class PracticePages {
     }
     boolean restore(Bundle b,String route){
         if(!route.startsWith("quiz"))return false;
-        daily=b.getBoolean("dailyPractice");
+        daily=b.getBoolean("dailyPractice");sampling=b.getBoolean("testSample");
+        if(sampling)s.reports.restoreFilters(b);
         kind=b.getInt("testKind",MIX);size=b.getInt("testSize",1);scope=b.getInt("testScope",-1);
         wrongOnly=b.getBoolean("testWrong");
         if(!b.containsKey("roundId")){setup();return true;}
@@ -374,6 +386,7 @@ final class PracticePages {
         }
         round=new Round(b.getString("roundId"),b.getLong("started"),kind,scope,b.getBoolean("targeted"),questions);
         // A tap may have committed between saving the Bundle and tearing down the old Activity.
+        if(sampling){s.route=route;restoringDraft=b.getString("spellingDraft");}
         a.update(db->{
             responses.clear();
             try(Cursor c=db.getReadableDatabase().rawQuery("SELECT response FROM answers WHERE quiz=? ORDER BY slot",new String[]{round.id})){

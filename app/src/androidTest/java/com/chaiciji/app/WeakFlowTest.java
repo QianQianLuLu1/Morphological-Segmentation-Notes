@@ -21,9 +21,37 @@ public class WeakFlowTest {
     private void back(ActivityScenario<MainActivity> scene){
         scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
     }
+    @Test public void priorityExplainsRepeatedFailuresWithoutChangingTheNextDueTime(){
+        requireTestProfile();
+        int[] book=new int[1],term=new int[1];
+        long[] due=new long[1];
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"我的词书");
+            scene.onActivity(a->a.update(db->{
+                int id=book[0]=Notebooks.create(db,"反复失误 "+UUID.randomUUID().toString().substring(0,8));
+                Notebooks.add(db,id,List.of(new BookImport.Entry("shore","岸边",0)));
+                int word=term[0]=db.state().books.get(id).words.get(0).id;
+                long now=System.currentTimeMillis();
+                Books.grade(db,id,word,0,0,now-1);
+                Books.grade(db,id,word,1,0,now);
+                due[0]=db.state().books.get(id).learned.get(word).due;
+            },unused->a.openBook(book[0])));
+            await(scene,"1 个词近 7 天答错或忘记至少 2 次");
+            tap(scene,"优先练这 1 个");await(scene,"近 7 天答错或忘记至少 2 次");
+            back(scene);tap(scene,"分类练习");tap(scene,"薄弱词");
+            await(scene,"反复失误");await(scene,"答错 0 次  ·  忘记 2 次");
+            scene.onActivity(a->{
+                Books.Volume v=a.state.books.get(book[0]);
+                assertEquals(due[0],v.learned.get(term[0]).due);
+                assertEquals(0,v.answered);
+                a.update(db->Notebooks.delete(db,book[0]),unused->a.openBook(0));
+            });
+            await(scene,"单词测试");
+        }
+    }
     @Test public void studyAndReportOpenTheMatchingListAndRememberItsOrigin() throws InterruptedException {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            await(scene,"我的词书");tap(scene,"薄弱词");
+            await(scene,"我的词书");tap(scene,"分类练习");tap(scene,"薄弱词");
             tap(scene,"挑战");scene.recreate();await(scene,"挑战");
             scene.onActivity(a->assertTrue(control(a,"挑战").isSelected()));
             recreateDuringRestore(scene);await(scene,"全部");
@@ -60,7 +88,7 @@ public class WeakFlowTest {
             tap(scene,"薄弱词");
             await(scene,"专项练习");scene.recreate();await(scene,"专项练习");
             back(scene);await(scene,"学习日历与成绩");back(scene);await(scene,"词书计划");
-            tap(scene,"薄弱词");tap(scene,"专项练习");
+            tap(scene,"分类练习");tap(scene,"薄弱词");tap(scene,"专项练习");
             await(scene,"1 / 5");
             scene.onActivity(a->{
                 assertTrue(a.screens.dated());

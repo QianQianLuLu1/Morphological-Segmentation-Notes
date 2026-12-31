@@ -17,6 +17,27 @@ public class AlbumTest {
     @BeforeClass public static void load() throws Exception {catalog=readLibrary(context);}
     @Before public void setup(){store=new Local(context,catalog,null);now=System.currentTimeMillis();}
     @After public void close(){store.close();}
+    @Test public void summarySeparatesEarlierBadgesAndNextReviewsByBook(){
+        long today=Learning.day(now),start=Rewards.midnight(today);
+        for(int b=1;b<=2;b++){
+            List<Rules.Card> cards=catalog.dictionary.books.get(b);
+            for(int i=0;i<10;i++){
+                // Book 1 crossed both thresholds yesterday. Book 2 crosses them today.
+                long day=today-(b==1?1:0)-(i==9?0:i<4?2:1);
+                assertTrue(Books.grade(store,b,cards.get(i).id,0,2,Rewards.midnight(day)+i));
+            }
+        }
+        State s=store.state();
+        assertEquals("",s.album(1).rewards.earnedToday());
+        assertEquals("收集达人 · 10 张\n坚持学习 · 3 天",s.album(2).rewards.earnedToday());
+        assertEquals(2,s.album(1).rewards.badges());
+        assertEquals(2,s.album(2).rewards.badges());
+        assertEquals("暂无",Today.nextReview(s,0,start));
+        assertEquals("暂无",Today.nextReview(s,3,start));
+        long firstDue=Rewards.midnight(today-3)+3*Rules.DAY;
+        assertEquals("现在",Today.nextReview(s,1,firstDue));
+        assertNotEquals("现在",Today.nextReview(s,2,firstDue));
+    }
     @Test public void learningAndGoldStayInOneBookEvenForSharedWords(){
         for(int word:new int[]{6,100012}){
             assertTrue(Books.grade(store,1,word,0,2,now));
@@ -115,6 +136,33 @@ public class AlbumTest {
             Backup.replace(store,file,Backup.inspect(store,file).digest);
             assertTrue(store.state().album(4).queued.containsKey(6));
         }finally{file.delete();File undo=Backup.previous(store);if(undo!=null)undo.delete();}
+    }
+    @Test public void drillBatchPreservesGradesAndExistingSchedulesAndRollsBackOnFailure(){
+        Books.grade(store,1,6,0,2,now-2);
+        Books.answer(store,1,6,UUID.randomUUID().toString(),0,Quiz.SPELL,"?",now-1);
+        Priority.set(store,4,6,1,true,now-1);
+        State before=store.state();
+        long due=before.books.get(1).learned.get(6).due;
+        List<ReviewBatch.Word> changes=List.of(new ReviewBatch.Word(1,6),new ReviewBatch.Word(0,6));
+        Priority.batch(store,changes,2,now,true);
+        Priority.batch(store,changes,2,now,true);
+        State active=store.state();
+        assertEquals(6,active.books.get(1).next(active.dictionary,true,now).id);
+        assertEquals(6,active.next(2,true,now).id);
+        assertEquals(0,active.owned);assertEquals(0,active.draws);
+        assertEquals(1,active.books.get(1).answered);
+        assertTrue(active.books.get(1).mistakes.contains(6));
+        Priority.batch(store,changes,2,now,false);
+        State undone=store.state();
+        assertEquals(due,undone.books.get(1).learned.get(6).due);
+        assertTrue(undone.album(4).queued.containsKey(6));
+        assertTrue(undone.album(0).queued.isEmpty());
+        try{
+            Priority.batch(store,List.of(changes.get(0),new ReviewBatch.Word(0,100012)),2,now,true);
+            fail("Invalid CET member");
+        }catch(IllegalArgumentException expected){
+            assertTrue(store.state().album(1).queued.isEmpty());
+        }
     }
     @Test public void clozeMasksAllWholeWordsAndCoversEveryExample(){
         int total=0;

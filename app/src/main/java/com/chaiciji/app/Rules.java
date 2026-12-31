@@ -123,7 +123,7 @@ final class Rules {
         }
     }
 
-    enum ReviewOrder { MANUAL, MISSED, FUZZY, NORMAL }
+    enum ReviewOrder { MANUAL, REPEATED, MISSED, FUZZY, NORMAL }
     static final class Progress {
         final int id, reviews, streak;
         final long due;
@@ -146,10 +146,20 @@ final class Rules {
         }
     }
     static Progress rate(Progress old,int mode,int grade,long now) {
+        return rate(old,mode,grade,now,false);
+    }
+    // A failed formal answer caps only the next successful rating. Queue
+    // priority and the self-rating streak are independent of this adjustment.
+    static Progress rate(Progress old,int mode,int grade,long now,boolean afterMiss) {
         if(mode<0 || mode>=3 || grade<0 || grade>=3) throw new IllegalArgumentException("Invalid grade");
         long base = MINUTES[mode][grade] * 60_000L;
         long delta = grade==2 ? Math.min(60*DAY, base << Math.min(6,old.streak)) : base;
+        if(afterMiss && grade==2 && old.reviews>0)delta=Math.min(base,3*DAY);
         return new Progress(old.id,old.reviews+1,grade==2 ? old.streak+1 : 0,now+delta);
+    }
+    static String nextInterval(Progress current,int mode,int grade,boolean afterMiss){
+        long minutes=rate(current,mode,grade,0,afterMiss).due/60_000L;
+        return (minutes<60?minutes+" 分钟":minutes<1440?(minutes/60)+" 小时":(minutes/1440)+" 天")+"后";
     }
 
     /** Sample fresh cards first, then repeats. Homographs and alternate spellings share a key. */

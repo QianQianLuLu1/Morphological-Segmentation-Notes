@@ -12,9 +12,28 @@ import static android.view.Gravity.*;
 import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.Rules.*;
 
-/** A real, scrollable paper face. Hidden text is never added to the accessibility tree. */
+/** Full reading sheets and the two draw layouts share the same reveal and audio rules. */
 @android.annotation.SuppressLint("ViewConstructor") // Requires a local card and learning mode.
 final class WordSheet extends LinearLayout {
+    enum Display { FULL, SIMPLE, PAIR }
+    static final String DRAW_MEMORY="drawMemory";
+    static Display drawDisplay(Ui u){
+        return u.glass.prefs.getBoolean(DRAW_MEMORY,false)?Display.PAIR:Display.SIMPLE;
+    }
+    static WordSheet draw(Ui u,Card word,int mode,boolean answered){
+        return new WordSheet(u,word,mode,answered,null,false,-1,drawDisplay(u),null,true);
+    }
+    static WordSheet study(Ui u,Card word,int mode,boolean answered,Runnable onAnswer){
+        return new WordSheet(u,word,mode,answered,onAnswer,true,-1,Display.FULL,null,true);
+    }
+    final Display display;
+    private final DrawFaces faces;
+    private final boolean detail;
+    private final WordSheet original;
+    private WordSheet expanded;
+    private final boolean offerPuzzle;
+    private QuickDrill quick;
+    private Bundle pendingPuzzle;
     final Ui u;
     final Card w;
     final int mode;
@@ -22,7 +41,7 @@ final class WordSheet extends LinearLayout {
     private final LinearLayout paper,body;
     private final ScrollView scroller;
     private final Motion.Slot phonetics,definition;
-    private final LinearLayout memory,example,notes,attribution;
+    private final LinearLayout memory,tryWord,example,practice,notes,attribution;
     private boolean soundShown,presented;
     private PronunciationPanel sounds;
     private LinearLayout foot,exampleBox;
@@ -39,7 +58,13 @@ final class WordSheet extends LinearLayout {
         this(u,w,mode,answered,onAnswer,externalAnswer,-1);
     }
     WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer,boolean externalAnswer,int volume){
+        this(u,w,mode,answered,onAnswer,externalAnswer,volume,Display.FULL,null,false);
+    }
+    private WordSheet(Ui u,Card w,int mode,boolean answered,Runnable onAnswer,boolean externalAnswer,int volume,
+                      Display display,WordSheet original,boolean allowPuzzle){
         super(u.ctx);
+        this.display=display;this.original=original;detail=original!=null;
+        offerPuzzle=allowPuzzle && w.active && w.morphology!=null && !Quiz.definition(w).isEmpty();
         this.u=u;this.w=w;this.mode=mode;this.answered=answered||mode==0;this.onAnswer=onAnswer;
         setOrientation(VERTICAL);setId(R.id.reading_card);
         MainActivity owner=u.ctx instanceof MainActivity?(MainActivity)u.ctx:null;
@@ -69,35 +94,72 @@ final class WordSheet extends LinearLayout {
         }else cardHeader(head,finish,sourceBook>0?WordIndex.NAMES[sourceBook]:"CET-"+w.level);
         body=u.col();
         u.pad(body,compact?14:19,0);
-        scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
-        u.add(paper,scroller,MATCH,0,1);
-        u.gap(body,compact?0:6);
         TextView title=u.fit(w.word,10,39,INK,true);title.setTypeface(HEAVY);
         if(w.word.length()>=16)title.setMaxLines(w.word.length()>35?4:2);
         title.setLetterSpacing(-.025f);
-        u.add(body,title,MATCH,w.word.length()>35?100:compact?44:58);
-        phonetics=u.add(body,new Motion.Slot(u),MATCH,WRAP);
-        u.gap(body,compact?9:13);
-        divider();
-        u.gap(body,compact?8:15);
-        definition=u.add(body,new Motion.Slot(u),MATCH,WRAP);
-        memory=u.add(body,u.col(),MATCH,WRAP);
-        example=u.add(body,u.col(),MATCH,WRAP);
-        notes=u.add(body,u.col(),MATCH,WRAP);
-        attribution=u.add(body,u.col(),MATCH,WRAP);
-        u.gap(body,10);
-        u.add(body,new Seal(u,w.tier),MATCH,0,1);
+        phonetics=new Motion.Slot(u);definition=new Motion.Slot(u);
+        memory=u.col();tryWord=u.col();example=u.col();practice=u.col();notes=u.col();attribution=u.col();
+        if(display!=Display.FULL && !detail){
+            scroller=null;
+            faces=new DrawFaces(u,display==Display.PAIR,title,new Seal(u,w.tier),this::fullText);
+            faces.block(DrawFaces.FRONT,3,phonetics);
+            definition.setPadding(0,u.dp(8),0,0);
+            faces.block(DrawFaces.FRONT,5,definition);
+            faces.block(DrawFaces.FRONT,4,memory);
+            faces.block(DrawFaces.FRONT,4,tryWord);
+            faces.block(DrawFaces.USAGE,display==Display.PAIR?5:2,example);
+            faces.block(DrawFaces.USAGE,1,practice);
+            faces.block(DrawFaces.USAGE,0,notes);
+            faces.block(DrawFaces.USAGE,0,attribution);
+            u.add(paper,faces,MATCH,0,1);
+        }else{
+            faces=null;
+            if(detail){
+                scroller=null;u.pad(body,0,0);hint=original.hint;
+            }else{
+                scroller=u.scroll(body);scroller.setFillViewport(true);scroller.setVerticalScrollBarEnabled(true);
+                u.add(paper,scroller,MATCH,0,1);
+            }
+            u.gap(body,compact?0:6);
+            u.add(body,title,MATCH,w.word.length()>35?100:compact?44:58);
+            u.add(body,phonetics,MATCH,WRAP);
+            u.gap(body,compact?9:13);divider();u.gap(body,compact?8:15);
+            for(View section:new View[]{definition,memory,tryWord,example,practice,notes,attribution})
+                u.add(body,section,MATCH,WRAP);
+            u.gap(body,10);
+            if(!detail)u.add(body,new Seal(u,w.tier),MATCH,0,1);
+        }
         if(!this.answered && !externalAnswer) {
-            foot=u.row();u.pad(foot,14,10);u.add(paper,foot,MATCH,71);
+            boolean shortDraw=faces!=null && compact;
+            foot=u.row();u.pad(foot,14,shortDraw?5:10);u.add(paper,foot,MATCH,shortDraw?58:71);
             u.add(foot,u.button("查看答案",INK,WHITE,this::showAnswer),MATCH,MATCH);
         }
-        Bundle saved=owner==null?null:owner.takeReading();
+        Bundle saved=owner==null || detail?null:owner.takeReading();
         restored=saved!=null && saved.getInt("card")==w.id && saved.getInt("mode")==mode &&
-                saved.getInt("book")==sourceBook && saved.getBoolean("answered")==this.answered;
+                saved.getInt("book")==sourceBook && saved.getBoolean("answered")==this.answered &&
+                display.name().equals(saved.getString("display","FULL"));
         if(restored && !this.answered && mode==2)hint=saved.getBoolean("hint");
         render();
+        if(detail && original.translated && toggleTranslation!=null)toggleTranslation.run();
         if(restored){
             if(saved.getBoolean("translated") && toggleTranslation!=null)toggleTranslation.run();
+            if(offerPuzzle && this.answered && saved.containsKey("puzzle")){
+                pendingPuzzle=saved.getBundle("puzzle");
+                // The first frame after rotation must not flash the spelling.
+                paper.setVisibility(INVISIBLE);
+                androidx.core.view.OneShotPreDrawListener.add(this,()->post(()->{
+                    if(u.modal==null && u.onPage(this))startPuzzle(pendingPuzzle);
+                    pendingPuzzle=null;
+                    if(quick==null)paper.setVisibility(VISIBLE);
+                }));
+            }
+            if(faces!=null){
+                faces.reveal(this.answered,saved.getInt("face"));
+                if(pendingPuzzle==null && saved.getBoolean("expanded"))androidx.core.view.OneShotPreDrawListener.add(this,()->post(()->{
+                    if(u.modal==null && u.onPage(this))fullText();
+                }));
+                return;
+            }
             int section=saved.getInt("section",-1);
             if(section>=0 && section<body.getChildCount()){
                 View anchor=body.getChildAt(section);
@@ -108,13 +170,61 @@ final class WordSheet extends LinearLayout {
             }
         }
     }
+    @Override protected void onDetachedFromWindow(){
+        // A date change can replace the study page while the dialog is open.
+        if(quick!=null)quick.close();
+        super.onDetachedFromWindow();
+    }
+    private void fullText(){
+        if(!u.onPage(this) || u.ctx instanceof MainActivity a && (a.busy || a.animating))return;
+        u.speech.stop();
+        // Render only the sections permitted by this mode. Never borrow a live
+        // view, reveal a hidden answer or consume the Activity's reading state.
+        WordSheet copy=new WordSheet(u,w,mode,answered,null,true,sourceBook,display,this,offerPuzzle);
+        Popups popup=new Popups(u,answered?"完整内容":"回想提示");
+        TextView close=u.button("返回卡片",INK,WHITE,()->{});
+        u.add(copy.body,close,MATCH,48);
+        expanded=copy;
+        android.app.Dialog dialog=popup.content(copy.body,()->{
+            if(expanded==copy)expanded=null;
+            u.speech.stop();
+        });
+        close.setOnClickListener(v->dialog.dismiss());
+        if(copy.translated || faces.page()==1){
+            View focus=copy.exampleBox!=null?copy.exampleBox:copy.practice;
+            androidx.core.view.OneShotPreDrawListener.add(focus,()->focus.requestRectangleOnScreen(
+                    new Rect(0,0,focus.getWidth(),focus.getHeight()),true));
+        }
+    }
+    private void startPuzzle(Bundle saved){
+        if(detail){
+            if(original.expanded!=this || !body.isShown())return;
+            if(translated!=original.translated && original.toggleTranslation!=null)original.toggleTranslation.run();
+            original.startPuzzle(saved);
+            return;
+        }
+        if(!answered || !offerPuzzle || quick!=null || !u.onPage(this) ||
+                !(u.ctx instanceof MainActivity a) || a.busy || a.animating)return;
+        // Keep the original layout, scroll position and grading controls intact.
+        // Blur alone would leave the spelling legible on some devices.
+        paper.setVisibility(INVISIBLE);
+        quick=new QuickDrill(a,w,sourceBook,display!=Display.FULL);
+        quick.open(saved,()->{quick=null;paper.setVisibility(VISIBLE);});
+    }
     // Preserve the section being read even if larger type or landscape rewraps the text.
     // The caller still determines the actual word, mode and whether the answer is visible.
     Bundle saveReading(){
         Bundle saved=new Bundle();
         saved.putInt("card",w.id);saved.putInt("mode",mode);saved.putInt("book",sourceBook);
         saved.putBoolean("answered",answered);saved.putBoolean("hint",hint);
-        saved.putBoolean("translated",translated);
+        if(quick!=null)saved.putBundle("puzzle",quick.save());
+        else if(pendingPuzzle!=null)saved.putBundle("puzzle",pendingPuzzle);
+        boolean showing=expanded!=null && expanded.body.isShown();
+        saved.putBoolean("expanded",showing);
+        saved.putBoolean("translated",showing?expanded.translated:translated);
+        saved.putString("display",display.name());
+        if(faces!=null){saved.putInt("face",faces.page());return saved;}
+        if(scroller==null)return saved;
         int y=scroller.getScrollY();
         for(int i=0;y>0 && i<body.getChildCount();i++){
             View section=body.getChildAt(i);
@@ -172,6 +282,11 @@ final class WordSheet extends LinearLayout {
         if(onAnswer!=null)onAnswer.run();
         u.haptics.fire(this,HapticPolicy.Cue.CONFIRM);
     }
+    void showPriorStudy(Mastery history,int book){
+        if(!answered || history==null)return;
+        int source=history.confirmingBook(book,w.id);
+        if(source>=0)field(notes,"跨书学习",WordIndex.NAMES[source]+"中已连续两次记住，近 7 天最后一次实测答对。本书进度单独计算。");
+    }
     private void render() {
         boolean compact=u.compact();
         // Never construct an answer, even offscreen, until it has been requested.
@@ -185,7 +300,7 @@ final class WordSheet extends LinearLayout {
                 if(presented)sounds.ready(true);
             }
         }else if(answered && sounds!=null)sounds.describe(true);
-        Motion.follow(u,example);Motion.follow(u,attribution);
+        if(faces==null){Motion.follow(u,example);Motion.follow(u,attribution);}
         if(answered) {
             TextView def=u.txt(w.meaning.replace('　','\n'),17,INK,true);def.setLineSpacing(u.dp(4),1.06f);
             definition.show(def,WRAP,0,6);
@@ -220,7 +335,8 @@ final class WordSheet extends LinearLayout {
             if(!hint && (!w.partOfSpeech().isEmpty() || !w.readings.isEmpty())){
                 u.gap(clue,14);
                 u.add(clue,u.button("给我提示",SOFT[w.tier],INK,()->{
-                    if(showHint())u.haptics.fire(this,HapticPolicy.Cue.SELECT);
+                    if(detail)original.showHint();
+                    if(showHint())u.haptics.fire(detail?original:this,HapticPolicy.Cue.SELECT);
                 }),MATCH,46);
             }
             definition.show(clue,WRAP,0,4);
@@ -236,45 +352,71 @@ final class WordSheet extends LinearLayout {
         }
         if(answered){
             if(w.bilingual!=null && exampleBox!=null)exampleTools();
+            if(display==Display.PAIR && !detail && w.example.isEmpty() && !w.readings.isEmpty()){
+                u.gap(example,10);
+                u.add(example,u.txt("听辨英美发音，再录下自己的读音作对比。",15,SUB,false),MATCH,WRAP);
+                u.add(example,new PronunciationPanel(u,w,true),MATCH,WRAP);
+            }
             if(!w.readings.isEmpty() && u.ctx instanceof MainActivity){
                 MainActivity a=(MainActivity)u.ctx;
                 LinearLayout actions=u.row();
-                u.gap(notes,10);
+                u.gap(practice,10);
                 u.add(actions,u.button("单词跟读",AQUA,TEAL,()->a.readAlong.open(w,false)),0,45,1);
                 if(w.bilingual!=null){
                     u.gap(actions,7);
                     u.add(actions,u.button("例句跟读",AQUA,TEAL,()->a.readAlong.open(w,true)),0,45,1);
                 }
-                u.add(notes,actions,MATCH,WRAP);
+                u.add(practice,actions,MATCH,WRAP);
             }
-            if(w.morphology!=null)showParts(w.morphology,compact);
-            associations();
-            if(memory.getChildCount()>0 && isAttachedToWindow())Motion.enter(u,memory,0,6,Motion.SWAP,18);
-            if(!w.aliases.isEmpty()){
-                boolean nonstandard=w.word.equals("Celsius")||w.word.equals("sober");
-                String note=nonstandard?"（建议使用卡面拼写）":
-                        w.word.equals("homosexual")?"（带冒犯意味，避免使用）":"";
-                field(notes,"大纲并列词形",w.aliases+note);
+            if(display!=Display.SIMPLE)extensions(compact);
+            if(offerPuzzle){
+                u.gap(tryWord,9);
+                u.add(tryWord,u.button(QuickDrill.TITLE,MINT,INK,()->startPuzzle(null)),MATCH,48);
             }
-            if(!w.family.isEmpty())field(notes,"相关词",w.family);
-            if(!w.frequency.label().isEmpty())field(notes,"高频词 · 样本统计",w.frequency.label());
-            if(w.level>0 && u.ctx instanceof MainActivity){
-                Store.State state=((MainActivity)u.ctx).state;
-                if(state!=null && !state.dictionary.label(w).isEmpty())field(notes,"收录词书",state.dictionary.label(w));
+            if(faces!=null){
+                String first=w.meaning.split("[　；]",2)[0];
+                faces.preview(definition,(first.length()>18?first.substring(0,17)+"…":first)+"  ›");
+                if(w.morphology!=null && display==Display.PAIR)
+                    faces.preview(memory,String.join(" + ",w.morphology.parts)+"  ›");
+                if(w.readings.size()>1)faces.preview(phonetics,"英美发音 · "+w.readings.size()+" 组读音  ›");
+                else if(w.readings.size()==1){
+                    Reading r=w.readings.get(0);
+                    faces.preview(phonetics,"英 /"+r.ukIpa+"/   美 /"+r.usIpa+"/");
+                }
+                if(!w.example.isEmpty())faces.preview(example,w.example);
             }
-            if(notes.getChildCount()>0 && isAttachedToWindow())Motion.enter(u,notes,0,6,Motion.SWAP,56);
         }
-        if((answered || mode==1) && !w.source.isEmpty() && attribution.getChildCount()==0){
-                u.gap(attribution,16);
-                TextView src=u.txt("Tatoeba  #"+w.source+"  ·  "+w.author+"  ·  "+w.license,11,SUB,false);
-                u.click(src,()->new Popups(u,"例句来源").message(
-                        "Tatoeba  ·  "+w.author+"\nhttps://tatoeba.org/en/sentences/show/"+w.source+"\n\n中文由拆词记据英文翻译，朗读由设备离线合成。\n\n"+w.license+"\n"+
-                        ("CC0".equals(w.license)?"https://creativecommons.org/publicdomain/zero/1.0/":"https://creativecommons.org/licenses/by/2.0/fr/"),
-                        "关闭"));
-                src.setMinHeight(u.dp(44));
-                u.add(attribution,src,MATCH,WRAP);
-                if(isAttachedToWindow())Motion.enter(u,attribution,0,5,Motion.SWAP,68);
+        if(faces!=null)faces.reveal(answered,faces.page());
+        if((answered || mode==1) && !w.source.isEmpty() && attribution.getChildCount()==0)source();
+    }
+    private void extensions(boolean compact){
+        if(w.morphology!=null)showParts(w.morphology,compact);
+        associations();
+        if(memory.getChildCount()>0 && isAttachedToWindow())Motion.enter(u,memory,0,6,Motion.SWAP,18);
+        if(!w.aliases.isEmpty()){
+            boolean nonstandard=w.word.equals("Celsius")||w.word.equals("sober");
+            String note=nonstandard?"（建议使用卡面拼写）":
+                    w.word.equals("homosexual")?"（带冒犯意味，避免使用）":"";
+            field(notes,"大纲并列词形",w.aliases+note);
         }
+        if(!w.family.isEmpty())field(notes,"相关词",w.family);
+        if(!w.frequency.label().isEmpty())field(notes,"高频词 · 样本统计",w.frequency.label());
+        if(w.level>0 && u.ctx instanceof MainActivity){
+            Store.State state=((MainActivity)u.ctx).state;
+            if(state!=null && !state.dictionary.label(w).isEmpty())field(notes,"收录词书",state.dictionary.label(w));
+        }
+        if(notes.getChildCount()>0 && isAttachedToWindow())Motion.enter(u,notes,0,6,Motion.SWAP,56);
+    }
+    private void source(){
+        u.gap(attribution,16);
+        TextView src=u.txt("Tatoeba  #"+w.source+"  ·  "+w.author+"  ·  "+w.license,11,SUB,false);
+        u.click(src,()->new Popups(u,"例句来源").message(
+                "Tatoeba  ·  "+w.author+"\nhttps://tatoeba.org/en/sentences/show/"+w.source+"\n\n中文由拆词记据英文翻译，朗读由设备离线合成。\n\n"+w.license+"\n"+
+                ("CC0".equals(w.license)?"https://creativecommons.org/publicdomain/zero/1.0/":"https://creativecommons.org/licenses/by/2.0/fr/"),
+                "关闭"));
+        src.setMinHeight(u.dp(44));
+        u.add(attribution,src,MATCH,WRAP);
+        if(isAttachedToWindow())Motion.enter(u,attribution,0,5,Motion.SWAP,68);
     }
     void showTranslation(){if(!restored && !translated && toggleTranslation!=null)toggleTranslation.run();}
     static void exampleAnswer(Ui u,LinearLayout box,Card card){
@@ -304,14 +446,22 @@ final class WordSheet extends LinearLayout {
         toggleTranslation=()->{
             boolean open=translated;
             translated=!open;
-            Reflow.change(u,example,open,()->{
+            Runnable change=()->{
                 if(open)exampleBox.removeView(zh);
                 else u.add(exampleBox,zh,MATCH,WRAP);
-            });
+            };
+            if(faces!=null)change.run();else Reflow.change(u,example,open,change);
             Motion.text(u,toggle,open?"查看译文":"收起译文");
             toggle.setStateDescription(open?"已收起":"已展开");
-            if(!open && isLaidOut())androidx.core.view.OneShotPreDrawListener.add(zh,()->{
-                if(zh.isShown())zh.requestRectangleOnScreen(new Rect(0,0,zh.getWidth(),zh.getHeight()+u.dp(8)),u.glass.reduced());
+            View host=detail?body:this;
+            if(!open && host.isLaidOut())androidx.core.view.OneShotPreDrawListener.add(host,()->{
+                if(!translated)return;
+                if(faces!=null){
+                    if(quick==null && pendingPuzzle==null && !example.isShown() && u.onPage(faces) &&
+                            (display==Display.SIMPLE || faces.page()==1)){
+                        fullText();toggleTranslation.run();
+                    }
+                }else if(zh.isShown())zh.requestRectangleOnScreen(new Rect(0,0,zh.getWidth(),zh.getHeight()+u.dp(8)),u.glass.reduced());
             });
         };
         u.click(toggle,toggleTranslation);
@@ -326,7 +476,7 @@ final class WordSheet extends LinearLayout {
                 if(!isShown() || !isAttachedToWindow() || u.ctx instanceof MainActivity && ((MainActivity)u.ctx).busy)return;
                 if(play.isSelected()){u.speech.stop();return;}
                 u.speech.play(w,w.bilingual.audio,us,PronunciationPanel.speed(u),status->{
-                    if(!u.onPage(play))return;
+                    if(!u.onPage(play) && !(detail && play.isShown()))return;
                     boolean loading=status==SpeechPlayer.Status.PREPARING,playing=status==SpeechPlayer.Status.PLAYING;
                     play.setSelected(playing||loading);
                     Motion.text(u,play,loading?"准备中":playing?"停止朗读":label);
@@ -410,6 +560,7 @@ final class WordSheet extends LinearLayout {
             int chip=lead?WHITE:AQUA;
             u.add(line,u.chip(link.kind,chip,TEAL),WRAP,28);u.gap(line,7);
             String label=target==null?link.example:target.word;
+            if(lead && faces!=null)faces.preview(memory,label+"  ›");
             if(target!=null && target.word.equals(w.word))
                 label+=" · "+target.meaning.split("[，　]",2)[0];
             u.add(line,u.txt(label,16,INK,true),0,WRAP,1);

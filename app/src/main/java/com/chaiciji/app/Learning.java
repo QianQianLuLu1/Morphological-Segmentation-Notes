@@ -32,7 +32,7 @@ final class Learning {
     }
     static final class Overview {
         long date=LocalDate.now().toEpochDay();
-        int target=DEFAULT,required=DEFAULT,fresh,repeated,streak,mistakes,remaining;
+        int target=DEFAULT,required=DEFAULT,fresh,repeated,streak,weeklyCount,mistakes,remaining;
         final int[] todayNew=new int[3];
         ExamPlan plan;
         int pool(){return plan==null?0:plan.pool;}
@@ -89,7 +89,7 @@ final class Learning {
         states.forEach((card,w)->put(db,card,new Word(w.mode,w.remembered,w.forgotten,w.errors,
                 w.lastError,w.forgotten>=2,0)));
     }
-    private static Word rating(Word old,int mode,int grade,long at){
+    static Word rating(Word old,int mode,int grade,long at){
         if(old==null)old=new Word(mode,0,0,0,0,false,0);
         boolean fail=grade==0;
         int forgotten=fail?old.forgotten+1:0;
@@ -104,7 +104,7 @@ final class Learning {
             return c.moveToFirst()?load(c):null;
         }
     }
-    private static void put(SQLiteDatabase db,int card,Word w){
+    static void put(SQLiteDatabase db,int card,Word w){
         // Do not REPLACE the parent of existing quiz answers.
         db.execSQL("INSERT INTO word_stats VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(card) DO UPDATE SET "+
                 "last_mode=excluded.last_mode,remembered=excluded.remembered,forgotten=excluded.forgotten,"+
@@ -119,6 +119,15 @@ final class Learning {
         if(changed.remembered==2)Rewards.flash(db,card,day(now));
     }
     static void remove(SQLiteDatabase db,int card){
+        db.beginTransaction();
+        try{
+            db.execSQL("INSERT OR REPLACE INTO sync_removals SELECT card,? FROM word_stats WHERE card=? AND active=1",
+                    new Object[]{System.currentTimeMillis(),card});
+            dismiss(db,card);
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+    }
+    private static void dismiss(SQLiteDatabase db,int card){
         db.execSQL("UPDATE word_stats SET active=0,correct=0,forgotten=0 WHERE card=? AND active=1",new Object[]{card});
     }
     // Retried taps and Activity recreation may deliver the same slot twice. The first answer wins.
@@ -142,13 +151,14 @@ final class Learning {
             if(!right){
                 // Keep the self-rating and its promised interval intact. A later error can never postpone a review.
                 long due=tomorrow(now);
+                SyncStore.deadline(db,round.id,slot,due);
                 db.execSQL("INSERT INTO early_reviews(mode,card,due,quiz,slot) "+
                         "SELECT mode,card,?,?,? FROM progress WHERE mode=? AND card=? AND reviews>0 AND due>? "+
                         "ON CONFLICT(mode,card) DO UPDATE SET due=excluded.due,quiz=excluded.quiz,slot=excluded.slot "+
                         "WHERE excluded.due<early_reviews.due",new Object[]{due,round.id,slot,mode,card,due});
                 put(db,card,new Word(w.mode,w.remembered,w.forgotten,w.errors+1,now,true,0));
             }else if(w.active){
-                if(w.correct==1)remove(db,card);
+                if(w.correct==1)dismiss(db,card);
                 else put(db,card,new Word(w.mode,w.remembered,w.forgotten,w.errors,w.lastError,true,1));
             }
             db.setTransactionSuccessful();
@@ -219,7 +229,15 @@ final class Learning {
     static Overview overview(SQLiteDatabase db,long now){
         Overview o=goal(db,day(now));
         String[] today={""+o.date};
-        o.achieved=longForQuery(db,"SELECT EXISTS(SELECT 1 FROM checkins WHERE day=?)",today)!=0;
+        // checkins is a UNION of recorded local dates, even when several books
+        // reach their goals on the same day. A study day alone is not a check-in.
+        try(Cursor c=db.rawQuery("SELECT COUNT(*),MAX(day) FROM checkins WHERE day BETWEEN ? AND ?",
+                new String[]{""+WeeklyGoal.monday(o.date),today[0]})){
+            if(c.moveToFirst()){
+                o.weeklyCount=c.getInt(0);
+                o.achieved=o.weeklyCount>0 && c.getLong(1)==o.date;
+            }
+        }
         try(Cursor c=db.rawQuery("SELECT day FROM study_days WHERE day<=CAST(? AS INTEGER) ORDER BY day DESC",today)){
             long expected=o.date;
             while(c.moveToNext()){

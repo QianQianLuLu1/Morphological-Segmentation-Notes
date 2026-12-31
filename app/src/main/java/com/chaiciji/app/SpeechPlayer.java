@@ -68,13 +68,18 @@ final class SpeechPlayer {
         if(active)main.postDelayed(unload,60000);
     }
     void play(Card card,Reading reading,boolean us,float speed,Consumer<Status> listener){
-        play(card,reading,us,speed,null,SpeechAudio.RATE,listener);
+        String key=card.id+"/"+reading.index+"/"+us+"/"+speed;
+        if(card.id<0)key+="/"+java.util.Arrays.toString(us?reading.usTokens:reading.ukTokens);
+        play(key,reading,us,speed,null,SpeechAudio.RATE,listener);
+    }
+    void scene(Scenes.Line line,boolean us,float speed,Consumer<Status> listener){
+        play("scene/"+line.id()+"/"+us+"/"+speed,line.reading(),us,speed,null,SpeechAudio.RATE,listener);
     }
     void replay(short[] recording,int rate,Consumer<Status> listener){
         if(recording==null || recording.length<2)throw new IllegalArgumentException();
         play(null,null,false,1,recording,rate,listener);
     }
-    private void play(Card card,Reading reading,boolean us,float speed,short[] recording,int rate,Consumer<Status> listener){
+    private void play(String key,Reading reading,boolean us,float speed,short[] recording,int rate,Consumer<Status> listener){
         if(!active)return;
         stop();
         main.removeCallbacks(unload);
@@ -99,8 +104,6 @@ final class SpeechPlayer {
                 short[] pcm=recording;
                 // Private microphone samples never enter the pronunciation cache.
                 if(recording==null){
-                    String key=card.id+"/"+reading.index+"/"+us+"/"+speed;
-                    if(card.id<0)key+="/"+java.util.Arrays.toString(us?reading.usTokens:reading.ukTokens);
                     pcm=recent.get(key);
                     if(pcm==null){
                         pcm=engine().synthesize(reading,us,speed,()->current!=job);

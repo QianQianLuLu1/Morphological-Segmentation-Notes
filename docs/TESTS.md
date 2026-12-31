@@ -38,7 +38,7 @@
 - **本机**　构建调试 APK 与测试 APK，执行 JVM 单元测试、Android Lint 和 Python 测试，核对词库、签名、包名、权限及离线资源。
 - **设备**　[设备脚本](../tools/acceptance_device.py)创建临时空白 AVD，核对随机设备名和 API 后才操作。引导时设为每天 1 词，完成一次自评并跳过小测，重启应用后两次回看今日总结。随后清空临时调试数据，启用 `motionProfile` 运行设备套件，Android 13 及以上预授通知权限。脚本核对已安装 APK 的摘要以及测试方法的开始与结束记录。缺项、重复、跳过、失败或中断均无法通过。
 - **覆盖升级**　仅在指定旧包时，先用旧版学习，保留数据安装新版，再回看总结并核对数据。随后另用新版空白数据运行常规检查。迁移规则见[学习库升级与回滚](BUILD.md#学习库升级与回滚)。
-- **数据核对**　学习与回看流程直接读取 `learning.db` 的快照，检查完整性、外键及[备份定义](../app/src/main/java/com/chaiciji/app/Backup.java)中 32 张表的行数和内容摘要。这一步未操作系统文件选择器，不能据此确认实际导出、换机恢复或撤销流程通过。
+- **数据核对**　学习与回看流程直接读取 `learning.db` 的快照，检查完整性、外键及[备份定义](../app/src/main/java/com/chaiciji/app/Backup.java)中 33 张表的行数和内容摘要。比对旧版学习库版本 6 时按空的 `custom_priority` 计算，迁移后需有实际新表。这一步未操作系统文件选择器，不能据此确认实际导出、换机恢复或撤销流程通过。
 - **验证边界**　设备套件操作调试包。正式包需另做[签名和 APK 校验](BUILD.md#校验-apk)。模拟器结果不能证明真机触感、扬声器听感、麦克风音质、持续刷新率或完整 TalkBack 体验。
 
 ## 本地检查
@@ -49,10 +49,19 @@
 .\gradlew.bat :app:assembleDebug :app:assembleDebugAndroidTest :app:testDebugUnitTest :app:lintDebug
 python -B -m unittest discover -v -s tools
 python -B tools/build_lexicon.py --verify
+python -B tools/build_scenes.py --check
 python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
 ```
 
 `--verify` 对照母表校验已有词库。重建词库或核对外部原件见[词库复核](LEXICON.md)。逐条合成检查见[离线发音](SPEECH.md)。
+
+[QuizTest](../app/src/test/java/com/chaiciji/app/QuizTest.java) 检查随堂小测中的当日范围、同拼写去重、题量和题型。[PriorityDrillTest](../app/src/test/java/com/chaiciji/app/PriorityDrillTest.java) 检查反复失误的推荐次序、去重和实际选词数量。[RulesTest](../app/src/test/java/com/chaiciji/app/RulesTest.java) 检查已到期的词优先顺序及自评间隔。
+
+[WeeklyGoalTest](../app/src/test/java/com/chaiciji/app/WeeklyGoalTest.java) 检查周一换周、跨年、调整和关闭目标、打卡与奖励合并提示。[StudySummaryTest](../app/src/test/java/com/chaiciji/app/StudySummaryTest.java) 检查历史勋章不会再次计入今日收获，跨模式查找最早复习时间时跳过未自评的新词。
+
+[DrillTest](../app/src/test/java/com/chaiciji/app/DrillTest.java) 覆盖已学词优先、同拼写分组、干扰词块、撤销与恢复，以及按词书去重和按加入时间撤销。本机的[词库测试](../tools/test_build_lexicon.py)核对多书共用卡、四本备考书的单书扩展卡及四六级补充清单，检查例句、提示、口音和卡号。本轮还核对[常用词清单](../tools/frequent_focus.tsv)的 786 个卡号、词书归属和频率门槛，以及两个频率范围内全部 5,530 张词卡的提示与例句。英美两套朗读输入数量见[离线发音](SPEECH.md)。[MasteryTest](../app/src/test/java/com/chaiciji/app/MasteryTest.java) 覆盖首答顺序、同毫秒记录、四六级分模式和跨词书统计。
+
+新增的 JVM 用例包括 `StudyTimeTest`（时长取整）、`FollowUpTest`（7 天门槛和 30 天窗口）、`CrossBookTest`（熟词推后及优先顺序）、`RootFamiliesTest`（按拼写去重和升金）和 `BackupRotationTest`（写入校验、轮换与外部改动）。
 
 仅修改[交互动效](MOTION.md)的计算或时序时，可以运行以下 JVM 用例。它们覆盖触摸压缩、弹簧倍率、返回距离、不同采样频率的滑动和翻面阶段。
 
@@ -61,6 +70,22 @@ python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
 ```
 
 ## 设备测试
+
+[DrawLayoutTest](../app/src/androidTest/java/com/chaiciji/app/DrawLayoutTest.java) 覆盖新装及旧版偏好、精简单卡、记忆卡与用法卡、隐藏答案、内容溢出及旋转后的抽取计数。[DrillFlowTest](../app/src/androidTest/java/com/chaiciji/app/DrillFlowTest.java) 检查单题拼练返回原卡、旋转恢复、错题重练和手动加入与撤销。[AlbumTest](../app/src/androidTest/java/com/chaiciji/app/AlbumTest.java) 检查原有安排、正式成绩、复习时间及写入失败时的事务回滚。[WeakWordsTest](../app/src/androidTest/java/com/chaiciji/app/WeakWordsTest.java) 同时核对七天范围、自评与正式答题的区别。上述设备用例需实际运行后才能确认结果。
+
+1.10.0 的设备用例另含 `MasterySampleFlowTest`、`CrossBookFlowTest`、`RootFamilyFlowTest`、`CustomPriorityTest` 和 `AutoBackupTest`。检查抽测返回及旋转、开关隔离、家族专练、自建队列与快照预览。文件选择器的实际授权、跨重启任务调度、拒绝权限或存储不足时的提示、连续多日轮换和手动文件保留仍需在设备上单独确认。
+
+### 1.15.0 新增范围
+
+- [WeeklyGoalFlowTest](../app/src/androidTest/java/com/chaiciji/app/WeeklyGoalFlowTest.java) 检查周一至当天的达标天数、同日多书去重、删除自建词书后保留打卡，以及本机设置的关闭与恢复。
+- [StudyHomeTest](../app/src/androidTest/java/com/chaiciji/app/StudyHomeTest.java) 检查当日任务完成后出现小测入口、复习重新到期后恢复学习入口。[BookFlowTest](../app/src/androidTest/java/com/chaiciji/app/BookFlowTest.java) 检查提前结束、跳题、旋转和重测。`AlbumTest` 检查各书的当日勋章和下次复习时间互相独立。
+- `WeakWordsTest` 和 [WeakFlowTest](../app/src/androidTest/java/com/chaiciji/app/WeakFlowTest.java) 检查反复失误的判定范围和推荐理由，以及优先练习保留原定复习时间。
+- `PriorityDrillTest`、`MasteryTest`、`StudyTimeTest` 检查优先练习去重、实测分母、计时准入和建议上限。设备用例 `AdaptiveGoalTest`、`GoalSuggestionFlowTest` 检查事务和目标草稿。
+- `ScenesTest`、`test_build_scenes.py` 和 `SceneFlowTest` 分别覆盖材料解码、资源编制和交互流程。各书覆盖、两套音素及语音测量口径见[语音说明](SPEECH.md)。
+- `PronunciationCoachTest` 覆盖录音质量判断与反馈。设备用例 `PronunciationTest` 含原生模型加载和合成音输入。口音、真人纠音效果、噪声环境、端到端延迟与耗电仍需真机确认。
+- `ProtectedFileTest` 检查可移植加密、用途隔离、错误密码、篡改和截断。`SyncLogTest` 和 `SyncFilesTest` 检查版本关系、冲突副本、分批发布与缺失文件。设备用例 `SyncDatabaseTest`、`SyncTransportTest` 使用独立数据验证合并、撤销与授权边界。两台真机的授权续期、文件服务传播时延和后台调度需另行验证。
+
+以上列出用例设计和需复核的范围。实际通过项以对应构建的验收报告为准，编译设备测试包不代表已执行设备用例。
 
 自动化设备验收使用脚本创建的临时模拟器，保留开发者手机和已有模拟器数据。下方命令供开发者在独立、可丢弃的测试模拟器上定位专项问题。测试会写入抽卡、评分、答题和目标记录。使用全新调试数据，避免已有卡包、挑战和关卡进度影响用例。
 

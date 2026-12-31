@@ -8,6 +8,43 @@ import static android.database.DatabaseUtils.longForQuery;
 /** Aggregated on the database worker, and only when a report is opened. */
 final class Statistics {
     static final int ALL_BOOKS=-1,CET=0;
+    /** First eligible formal answer per sense and book. Only the answer
+     * date needs to be in the window. The initial rating can be much older. */
+    static final class FollowUp {
+        private final long today;
+        private final Set<Long> seen=new HashSet<>();
+        int right;
+        FollowUp(long today){this.today=today;}
+        int tested(){return seen.size();}
+        void accept(int book,int card,long first,long answered,boolean correct){
+            if(answered<today-29 || answered>today || answered-first<7)return;
+            long key=((long)book<<32)|(card&0xffffffffL);
+            if(seen.add(key) && correct)right++;
+        }
+        private void collect(SQLiteDatabase db,String sql){
+            String[] args={Long.toString(today-29),Long.toString(today)};
+            try(Cursor c=db.rawQuery(sql,args)){
+                while(c.moveToNext())accept(c.getInt(0),c.getInt(1),c.getLong(2),c.getLong(3),c.getInt(4)==1);
+            }
+        }
+        static FollowUp read(SQLiteDatabase db,int book,int mode,long today){
+            FollowUp result=new FollowUp(today);
+            if(book<=CET){
+                String first=mode<0?"i.first_global=1":"i.first_mode=1 AND r.mode=a.mode AND a.mode="+mode;
+                result.collect(db,"SELECT 0,a.card,i.day,a.day,a.correct FROM answers a "+
+                        "JOIN catalog c ON c.card=a.card AND c.active=1 JOIN reviews r ON r.card=a.card "+
+                        "JOIN review_info i ON i.review=r.id WHERE a.day BETWEEN ? AND ? AND "+first+
+                        " ORDER BY a.at,a.rowid");
+            }
+            if(book!=CET){
+                String filter=book==ALL_BOOKS?"":" AND a.book="+book;
+                result.collect(db,"SELECT a.book,a.card,r.day,a.day,a.correct FROM book_answers a "+
+                        "JOIN book_reviews r ON r.book=a.book AND r.card=a.card AND r.first=1 "+
+                        "WHERE a.day BETWEEN ? AND ?"+filter+" ORDER BY a.at,a.id");
+            }
+            return result;
+        }
+    }
     static final class Day {
         int fresh,repeats,answered,right;
         int bookNew,bookReview,bookQuestions,bookRight;
@@ -39,6 +76,7 @@ final class Statistics {
     final List<Result> rounds=new ArrayList<>();
     final int scope;
     final long today;
+    FollowUp followUp;
     int learned,mastered,pending,repeats,answered,right,studyDays,longest,current;
     private Statistics(int scope,long today){this.scope=scope;this.today=today;}
     private Day day(long date){return days.computeIfAbsent(date,key->new Day());}
@@ -48,6 +86,7 @@ final class Statistics {
     static Statistics read(SQLiteDatabase db,int scope,long today,int book){
         if(scope< -1 || scope>2 || book<ALL_BOOKS || book!=CET && scope>=0)throw new IllegalArgumentException();
         Statistics s=new Statistics(scope,today);
+        s.followUp=FollowUp.read(db,book,scope,today);
         if(book<=CET)s.readCet(db);
         if(book!=CET)s.readBooks(db,book);
         if(book==ALL_BOOKS){
