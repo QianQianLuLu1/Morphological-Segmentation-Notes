@@ -27,13 +27,13 @@ public class StudyHomeTest {
                     reduced[0]=a.prefs.getBoolean("reduced",false);
                     a.prefs.edit().putBoolean("reduced",true).apply();
                     a.motionPreferenceChanged();
-                    View header=control(a,"分模式学习");
+                    View header=control(a,"学习模式");
                     header.performClick();
                     OneShotPreDrawListener.add(header,()->header.post(laidOut::countDown));
                 });
                 assertTrue(laidOut.await(5,TimeUnit.SECONDS));
                 scene.onActivity(a->{
-                    View action=control(a,"学习新词"),header=control(a,"分模式学习");
+                    View action=control(a,"学习新词"),header=control(a,"学习模式");
                     View parent=action;
                     while(!(parent instanceof ScrollView))parent=(View)parent.getParent();
                     int[] window=new int[2],button=new int[2],start=new int[2];
@@ -133,9 +133,12 @@ public class StudyHomeTest {
                 assertNull(find(page,"语境阅读"));
                 control(a,"专项练习").performClick();
                 assertNull(find(page,"薄弱词"));
-                control(a,"分类练习").performClick();
+                control(a,"复习巩固").performClick();
+                assertNull(find(page,"单词测试"));
+                assertNull(find(page,"学习统计"));
+                control(a,"测试与统计").performClick();
                 for(String text:new String[]{"今日任务","新词 6 / 10","先复习 7 项，再学 4 个新词",
-                        "预计还需 4 分钟","开始今日学习","薄弱词","建议巩固","单词测试","错词本","学习统计","拆词练习","词根词缀专题","分模式学习","更多练习"})
+                        "预计还需 4 分钟","开始今日学习","薄弱词","建议巩固","单词测试","错词本","学习统计","测试与统计","拆词练习","词根词缀专题","学习模式","挑战与练习"})
                     assertNotNull(text,find(page,text));
                 View weak=control(a,"薄弱词"),wrong=control(a,"错词本"),missed=control(a,"建议巩固");
                 assertSame(weak.getParent(),wrong.getParent());
@@ -145,7 +148,7 @@ public class StudyHomeTest {
                 assertNotSame(weak.getParent(),control(a,"单词测试").getParent());
                 assertNull(find(page,"学习新词"));
                 assertNull(find(page,"每日挑战"));
-                control(a,"分模式学习").performClick();
+                control(a,"学习模式").performClick();
                 int previous=a.mode;
                 control(a,"挑战").performClick();
                 assertNotNull(find(page,"学习新词"));
@@ -153,7 +156,7 @@ public class StudyHomeTest {
                 assertNotNull(find(page,"先复习 7 项，再学 4 个新词"));
                 assertNotNull(find(page,"预计还需 4 分钟"));
                 control(a,Rules.MODES[previous]).performClick();
-                control(a,"更多练习").performClick();
+                control(a,"挑战与练习").performClick();
                 assertNotNull(find(page,"每日挑战"));
                 assertNotNull(find(page,"拼写闯关"));
             });
@@ -163,12 +166,12 @@ public class StudyHomeTest {
                 control(a,"专项练习").performClick();
                 assertNull(find(a.u.currentPage,"拆词练习"));
                 assertNotNull(find(a.u.currentPage,"薄弱词"));
-                control(a,"分类练习").performClick();
+                control(a,"复习巩固").performClick();
                 assertNull(find(a.u.currentPage,"薄弱词"));
-                control(a,"分模式学习").performClick();
+                control(a,"学习模式").performClick();
                 assertNull(find(a.u.currentPage,"学习新词"));
                 assertNotNull(find(a.u.currentPage,"每日挑战"));
-                control(a,"更多练习").performClick();
+                control(a,"挑战与练习").performClick();
                 assertNull(find(a.u.currentPage,"每日挑战"));
             });
         }
@@ -191,7 +194,7 @@ public class StudyHomeTest {
             scene.onActivity(a->{
                 control(a,"专项练习").performClick();a.openBook(0);
             });
-            await(scene,"单词测试");await(scene,"拆词练习");
+            openReports(scene);await(scene,"拆词练习");
         }
     }
 
@@ -256,8 +259,8 @@ public class StudyHomeTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             await(scene,"我的词书");
             scene.onActivity(a->{
-                control(a,"更多练习").performClick();
-                control(a,"分类练习").performClick();
+                control(a,"挑战与练习").performClick();
+                control(a,"复习巩固").performClick();
                 control(a,"建议巩固").performClick();
                 assertEquals("drillList",a.screens.route);
             });

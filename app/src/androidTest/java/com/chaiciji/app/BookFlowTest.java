@@ -32,7 +32,7 @@ public class BookFlowTest {
             });
             click(scene,"词书计划");await(scene,"保存目标");
             type(scene,"每日新词数",""+(before[0]+2));click(scene,"保存目标");
-            click(scene,"更多练习");click(scene,"学新词");
+            click(scene,"挑战与练习");click(scene,"学新词");
             for(int i=0;i<2;i++){click(scene,"查看答案");click(scene,"记住了");}
             scene.recreate();await(scene,"今日收获");
             scene.onActivity(a->assertNotNull(textStartingWith(a.u.currentPage,"下次复习")));
@@ -75,7 +75,7 @@ public class BookFlowTest {
             });
             click(scene,"词书计划");await(scene,"保存目标");
             type(scene,"每日新词数",""+(before[2]+1));scene.recreate();click(scene,"保存目标");
-            click(scene,"更多练习");click(scene,"学新词");click(scene,"查看答案");scene.recreate();click(scene,"记住了");
+            click(scene,"挑战与练习");click(scene,"学新词");click(scene,"查看答案");scene.recreate();click(scene,"记住了");
             await(scene,"本轮完成");click(scene,"返回词书");await(scene,"词书计划");
             scene.onActivity(a->{
                 assertEquals(before[0],a.state.draws);
@@ -86,7 +86,7 @@ public class BookFlowTest {
             click(scene,"测测今天学的词");await(scene,"高考 · 随堂小测");
             click(scene,"提前结束");await(scene,"今日收获");
             click(scene,"返回词书");await(scene,"词书计划");
-            click(scene,"词书测试");click(scene,"看义拼写");click(scene,"开始测试");await(scene,"提交答案");
+            openReports(scene);click(scene,"词书测试");click(scene,"看义拼写");click(scene,"开始测试");await(scene,"提交答案");
             type(scene,"拼写答案","wrongword");scene.recreate();await(scene,"wrongword");
             click(scene,"提交答案");await(scene,"回答错误");scene.recreate();await(scene,"回答错误");
             for(int i=0;i<4;i++){
@@ -114,7 +114,7 @@ public class BookFlowTest {
             await(scene,"我的星际飞船");await(scene,"暂无离线发音");
             click(scene,"编辑释义");await(scene,"保存释义");type(scene,"自填释义","我的飞船");click(scene,"保存释义");
             await(scene,"单词详情");await(scene,"我的飞船");back(scene);await(scene,"浏览与查词");
-            back(scene);click(scene,"更多练习");click(scene,"学新词");click(scene,"查看答案");click(scene,"记住了");
+            back(scene);click(scene,"挑战与练习");click(scene,"学新词");click(scene,"查看答案");click(scene,"记住了");
             await(scene,"本轮完成");
             scene.onActivity(a->{
                 assertNull(find(a.u.currentPage,"测测今天学的词"));
@@ -122,14 +122,14 @@ public class BookFlowTest {
             });
             click(scene,"返回词书");await(scene,"词书计划");
             scene.onActivity(a->assertNull(find(a.u.currentPage,"测测今天学的词")));
-            click(scene,"词书测试");click(scene,"开始测试");
+            openReports(scene);click(scene,"词书测试");click(scene,"开始测试");
             await(scene,"提交答案");type(scene,"拼写答案","my starship");click(scene,"提交答案");await(scene,"回答正确");
         }
     }
     @Test public void studyHomeSelectsTheBookAndItsAlbumAcrossRotation(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");click(scene,"我的词书");click(scene,"考研");
-            click(scene,"更多练习");await(scene,"每日挑战");
+            click(scene,"挑战与练习");await(scene,"每日挑战");
             click(scene,"图鉴");await(scene,"共 4844 张");scene.recreate();await(scene,"共 4844 张");
             click(scene,"抽卡");await(scene,"五连抽");click(scene,"学习");await(scene,"考研");
             click(scene,"我的");click(scene,"启动首页");

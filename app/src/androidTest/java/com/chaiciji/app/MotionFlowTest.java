@@ -60,7 +60,7 @@ public final class MotionFlowTest {
                 dispatcher.onBackPressed();
             });
             await(scene,"我的词书");
-            scene.onActivity(a->assertNotNull(find(a.u.currentPage,"分模式学习")));
+            scene.onActivity(a->assertNotNull(find(a.u.currentPage,"学习模式")));
         }
     }
 
@@ -107,7 +107,7 @@ public final class MotionFlowTest {
 
     @Test public void settlingAnInterruptedFoldRetainsTheFinalContentAndDisabledContrast(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            await(scene,"分模式学习");
+            await(scene,"学习模式");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
             boolean[] previous=new boolean[2];
             try{
@@ -115,13 +115,13 @@ public final class MotionFlowTest {
                     previous[0]=a.prefs.contains("reduced");
                     previous[1]=a.prefs.getBoolean("reduced",false);
                     a.prefs.edit().putBoolean("reduced",false).apply();a.motionPreferenceChanged();
-                    View header=control(a,"分模式学习");
+                    View header=control(a,"学习模式");
                     header.performClick();header.performClick();header.performClick();
                     assertEquals("已展开",header.getStateDescription());
                 });
                 InstrumentationRegistry.getInstrumentation().waitForIdleSync();
                 scene.onActivity(a->{
-                    View header=control(a,"分模式学习");
+                    View header=control(a,"学习模式");
                     header.performClick();header.performClick();
                     LinearLayout sample=a.u.col();
                     TextView key=a.u.button("A",Ui.AQUA,Ui.TEAL,()->{});

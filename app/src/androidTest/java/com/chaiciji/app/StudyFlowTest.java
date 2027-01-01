@@ -110,7 +110,7 @@ public class StudyFlowTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"学习");await(scene,"开始今日学习");
             readable(scene,"开始今日学习","自己拆包","每日目标");
-            click(scene,"分模式学习");click(scene,"挑战");
+            click(scene,"学习模式");click(scene,"挑战");
             scene.recreate();await(scene,"开始今日学习");
             click(scene,"自己拆包");await(scene,"单抽");
             click(scene,"学习");click(scene,"入门");
@@ -223,7 +223,7 @@ public class StudyFlowTest {
             click(scene,"学习");click(scene,"每日目标");await(scene,"保存目标");
             readable(scene,"5 词","10 词","20 词","30 词","保存目标","入门","进阶","挑战");
             scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
-            click(scene,"学习统计");await(scene,"打卡日历");
+            openReports(scene);click(scene,"学习统计");await(scene,"打卡日历");
             readable(scene,"累计已学","累计复习","学习天数","最长连续","新词","复习","测试答对","掌握程度","自评掌握","实测确认");
             scene.onActivity(a->{
                 assertReadable(textStartingWith(a.u.currentPage,"连续 "));
@@ -262,7 +262,7 @@ public class StudyFlowTest {
                 assertNotNull(find(a.u.currentPage,"26"));
                 a.getOnBackPressedDispatcher().onBackPressed();
             });
-            click(scene,"学习统计");click(scene,"近 30 天");await(scene,"打卡日历");
+            openReports(scene);click(scene,"学习统计");click(scene,"近 30 天");await(scene,"打卡日历");
             scene.recreate();await(scene,"学习趋势");settle();
             scene.onActivity(a->assertTrue(control(a,"近 30 天").isSelected()));
             click(scene,"历史成绩");await(scene,"历史成绩");
@@ -273,9 +273,10 @@ public class StudyFlowTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             click(scene,"抽卡");await(scene,"单抽");scene.onActivity(a->a.mode=0);
             collect(scene);
-            click(scene,"学习");click(scene,"分模式学习");click(scene,"入门");click(scene,"学习新词");click(scene,"记住了");
+            click(scene,"学习");click(scene,"学习模式");click(scene,"入门");click(scene,"学习新词");click(scene,"记住了");
             committed(scene);
             scene.onActivity(a->{if(find(a.u.currentPage,"单词测试")==null)a.getOnBackPressedDispatcher().onBackPressed();});
+            openReports(scene);
             click(scene,"单词测试");click(scene,"听音拼写");click(scene,"开始测试");await(scene,"提交答案");
             scene.onActivity(a->{
                 EditText input=(EditText)findDescription(a.u.currentPage,"拼写答案");
@@ -299,7 +300,7 @@ public class StudyFlowTest {
             });
             await(scene,"开始测试");
             scene.onActivity(a->a.getOnBackPressedDispatcher().onBackPressed());
-            click(scene,"分类练习");click(scene,"错词本");click(scene,"错词专项练习");await(scene,"开始测试");
+            click(scene,"复习巩固");click(scene,"错词本");click(scene,"错词专项练习");await(scene,"开始测试");
         }
     }
     @Test public void associationsOpenAReadableWordWithoutEnrollingIt(){

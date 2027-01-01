@@ -328,7 +328,7 @@ public final class HapticTest {
             click(scene,"本包一览");output.expect("CONFIRM");output.quiet();
             ready(scene,"去学习");
             click(scene,"去学习");output.expect("SELECT");output.quiet();
-            click(scene,"分模式学习");output.expect("SELECT");output.quiet();
+            click(scene,"学习模式");output.expect("SELECT");output.quiet();
             click(scene,"学习新词");output.expect("SELECT");output.quiet();
             int[] pending={0};
             scene.onActivity(a->pending[0]=a.state.counts(2,System.currentTimeMillis())[0]);

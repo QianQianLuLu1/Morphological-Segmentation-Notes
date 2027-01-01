@@ -60,6 +60,15 @@ public final class InteractionTest {
         fail("Missing control " + label);
     }
 
+    /** Expand the study dashboard's lower-priority test and report actions. */
+    static void openReports(ActivityScenario<MainActivity> scene) {
+        await(scene,"测试与统计");
+        scene.onActivity(a->{
+            if(find(a.u.currentPage,"单词测试")==null && find(a.u.currentPage,"词书测试")==null)
+                control(a,"测试与统计").performClick();
+        });
+    }
+
     // A font change and a resize can recreate the activity twice before the
     // first replacement has received its initial database snapshot.
     static void recreateDuringRestore(ActivityScenario<MainActivity> scene) throws InterruptedException {
@@ -172,7 +181,7 @@ public final class InteractionTest {
                 a.state.modes.get(1).put(3205,new Rules.Progress(3205,0,0,0));
                 for(int id=1;id<1000;id++)a.state.modes.get(1).put(id,new Rules.Progress(id,0,0,0));
                 control(a,"学习").performClick();
-                control(a,"分模式学习").performClick();
+                control(a,"学习模式").performClick();
             });
             await(scene,"学习新词");
             InstrumentationRegistry.getInstrumentation().waitForIdleSync();
@@ -497,7 +506,7 @@ public final class InteractionTest {
             await(scene,"学习");
             scene.onActivity(a -> {
                 control(a,"学习").performClick();
-                control(a,"分模式学习").performClick();
+                control(a,"学习模式").performClick();
                 control(a,"入门").performClick();
                 control(a,"抽卡").performClick();
             });
@@ -688,8 +697,8 @@ public final class InteractionTest {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             await(scene,"学习");
             scene.onActivity(a->control(a,"学习").performClick());
-            await(scene,"分类练习");
-            scene.onActivity(a->control(a,"分类练习").performClick());
+            await(scene,"复习巩固");
+            scene.onActivity(a->control(a,"复习巩固").performClick());
             await(scene,"薄弱词");
             SystemClock.sleep(380);
             scene.onActivity(a->{
@@ -828,7 +837,7 @@ public final class InteractionTest {
                 String[][] labels={{"全部","四级","六级"},{"入门","进阶","挑战"},{"全部","四级","六级"}};
                 for(int i=0;i<tabs.length;i++){
                     control(a,tabs[i]).performClick();
-                    if(i==1)control(a,"分模式学习").performClick();
+                    if(i==1)control(a,"学习模式").performClick();
                     String initial=labels[i][0];
                     for(String name:labels[i]) if(control(a,name).isSelected())initial=name;
                     View primary=i==1?control(a,"学习新词"):null;

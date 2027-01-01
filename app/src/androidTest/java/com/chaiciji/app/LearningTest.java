@@ -160,8 +160,9 @@ public final class LearningTest {
             scene.onActivity(a->control(a,"学习").performClick());
             await(scene,"今日任务");
             scene.onActivity(a->{
-                control(a,"分类练习").performClick();
-                for(String s:new String[]{"每日目标","学习统计","单词测试","错词本","薄弱词","分模式学习","更多练习"})
+                control(a,"复习巩固").performClick();
+                control(a,"测试与统计").performClick();
+                for(String s:new String[]{"每日目标","学习统计","单词测试","错词本","薄弱词","学习模式","挑战与练习"})
                     assertTrue(s,control(a,s).isEnabled());
                 control(a,"我的").performClick();
             });

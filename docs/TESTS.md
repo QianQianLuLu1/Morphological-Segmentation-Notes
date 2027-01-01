@@ -133,7 +133,7 @@ adb -s $serial shell am instrument -w -e requireLandscape true -e class 'com.cha
    python -B tools/record_frames.py --debug --serial $serial --out build/measure/album1 --album-swipe 364 1220 756
    ```
 
-3. 采集**页面交互**时，[交互脚本](../tools/record_interactions.py)固定使用调试应用。先收完进行中的卡包，在四六级学习页展开「分模式学习」，选中「入门」，确认至少有两个待学新词和可见的「学习新词」按钮。保持该区域展开，在同一会话切回竖屏抽卡首页。脚本清除图鉴筛选、打开详情、切换标签并将一个新词评为「记住了」。
+3. 采集**页面交互**时，[交互脚本](../tools/record_interactions.py)固定使用调试应用。先收完进行中的卡包，在四六级学习页展开「学习模式」，选中「入门」，确认至少有两个待学新词和可见的「学习新词」按钮。保持该区域展开，在同一会话切回竖屏抽卡首页。脚本清除图鉴筛选、打开详情、切换标签并将一个新词评为「记住了」。
 
    ```powershell
    python -B tools/record_interactions.py --serial $serial --out build/measure/actions1

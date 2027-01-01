@@ -38,7 +38,7 @@ public class WeakFlowTest {
             },unused->a.openBook(book[0])));
             await(scene,"1 个词近 7 天答错或忘记至少 2 次");
             tap(scene,"优先练这 1 个");await(scene,"近 7 天答错或忘记至少 2 次");
-            back(scene);tap(scene,"分类练习");tap(scene,"薄弱词");
+            back(scene);tap(scene,"复习巩固");tap(scene,"薄弱词");
             await(scene,"反复失误");await(scene,"答错 0 次  ·  忘记 2 次");
             scene.onActivity(a->{
                 Books.Volume v=a.state.books.get(book[0]);
@@ -46,17 +46,17 @@ public class WeakFlowTest {
                 assertEquals(0,v.answered);
                 a.update(db->Notebooks.delete(db,book[0]),unused->a.openBook(0));
             });
-            await(scene,"单词测试");
+            openReports(scene);
         }
     }
     @Test public void studyAndReportOpenTheMatchingListAndRememberItsOrigin() throws InterruptedException {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            await(scene,"我的词书");tap(scene,"分类练习");tap(scene,"薄弱词");
+            await(scene,"我的词书");tap(scene,"复习巩固");tap(scene,"薄弱词");
             tap(scene,"挑战");scene.recreate();await(scene,"挑战");
             scene.onActivity(a->assertTrue(control(a,"挑战").isSelected()));
             recreateDuringRestore(scene);await(scene,"全部");
             scene.onActivity(a->assertTrue(control(a,"挑战").isSelected()));
-            back(scene);tap(scene,"学习统计");await(scene,"打卡日历");
+            back(scene);openReports(scene);tap(scene,"学习统计");await(scene,"打卡日历");
             tap(scene,"近 30 天");tap(scene,"薄弱词");await(scene,"全部词书");
             scene.recreate();await(scene,"全部词书");
             back(scene);await(scene,"打卡日历");
@@ -79,7 +79,7 @@ public class WeakFlowTest {
                 for(Rules.Card card:db.state().books.get(book).words)Books.grade(db,book,card.id,0,0,now++);
             },unused->a.openBook(id[0])));
             await(scene,"词书计划");
-            tap(scene,"本书统计");await(scene,"学习日历与成绩");
+            openReports(scene);tap(scene,"本书统计");await(scene,"学习日历与成绩");
             scene.onActivity(a->{
                 assertTrue("Book statistics must refresh across midnight",a.screens.dated());
                 a.screens.newDay();
@@ -88,7 +88,7 @@ public class WeakFlowTest {
             tap(scene,"薄弱词");
             await(scene,"专项练习");scene.recreate();await(scene,"专项练习");
             back(scene);await(scene,"学习日历与成绩");back(scene);await(scene,"词书计划");
-            tap(scene,"分类练习");tap(scene,"薄弱词");tap(scene,"专项练习");
+            tap(scene,"复习巩固");tap(scene,"薄弱词");tap(scene,"专项练习");
             await(scene,"1 / 5");
             scene.onActivity(a->{
                 assertTrue(a.screens.dated());
@@ -127,7 +127,7 @@ public class WeakFlowTest {
                 for(Rules.Progress p:v.learned.values())assertEquals(1,p.reviews);
                 a.update(db->Notebooks.delete(db,id[0]),unused->a.openBook(0));
             });
-            await(scene,"单词测试");
+            openReports(scene);
         }
     }
 }

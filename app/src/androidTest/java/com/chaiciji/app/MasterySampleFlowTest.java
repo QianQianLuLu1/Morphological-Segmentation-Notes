@@ -35,7 +35,7 @@ public class MasterySampleFlowTest {
             if(report)a.screens.reports.open(book[0]);
             else a.openBook(book[0]);
         }));
-        if(!report)tap(scene,"本书统计");
+        if(!report){openReports(scene);tap(scene,"本书统计");}
         await(scene,"抽测未测词");
         scene.onActivity(a->{
             assertNotNull(find(a.u.currentPage,"自评掌握"));
@@ -47,7 +47,7 @@ public class MasterySampleFlowTest {
     }
     private static void remove(ActivityScenario<MainActivity> scene,int book){
         scene.onActivity(a->a.update(db->Notebooks.delete(db,book),unused->a.openBook(0)));
-        await(scene,"单词测试");
+        openReports(scene);
     }
     @Test public void cetSampleUsesTheSelectedScopeAndTheSevenDayWindowAndExportsNormally() throws Exception {
         requireTestProfile();

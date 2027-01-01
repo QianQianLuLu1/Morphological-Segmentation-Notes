@@ -202,7 +202,7 @@ final class StudyHome {
         }
         u.glass.control(toggle,16,WHITE);u.pad(toggle,9,0);
         if(count==0 || stacked){u.add(toggle,u.icon(REPLAY,TEAL),20,20);u.gap(toggle,8);}
-        u.add(toggle,u.fit("分类练习",11,15,INK,true),0,MATCH,1);
+        u.add(toggle,u.fit("复习巩固",11,15,INK,true),0,MATCH,1);
         if(count==0 || stacked)u.add(toggle,u.fit("薄弱词、错词与建议巩固",10,13,SUB,false),0,MATCH,2);
         View arrow=u.icon(DOWN,TEAL);
         u.gap(toggle,4);u.add(toggle,arrow,18,18);
@@ -217,10 +217,9 @@ final class StudyHome {
         u.add(card,categories,MATCH,WRAP);
         u.add(body,card,MATCH,WRAP);u.gap(body,8);
         fold("categories/"+id,card,toggle,categories,arrow,null);
-        tool(tools,QUIZ,book==null?"单词测试":"词书测试",test);
-        u.gap(tools,8);
-        tool(tools,GRAPH,book==null?"学习统计":"本书统计",report);
-        u.add(body,tools,MATCH,compact?48:52);u.gap(body,compact?11:15);
+        LinearLayout reports=section(body,"reports/"+id,"测试与统计",GRAPH,
+                ()->book==null?"单词测试 · 学习统计":"词书测试 · 本书统计");
+        u.add(reports,tools,MATCH,compact?48:52);
     }
     private void tool(LinearLayout tools,int type,String text,Runnable tap){
         LinearLayout action=u.row();
@@ -255,10 +254,10 @@ final class StudyHome {
         s.entry(parent,BOOK,"语境阅读",detail.isEmpty()?"":"对话与短文",s.scenes::open);
     }
     LinearLayout modes(LinearLayout body){
-        return section(body,"modes","分模式学习",STACK,()->"当前 · "+MODES[a.mode]);
+        return section(body,"modes","学习模式",STACK,()->"当前 · "+MODES[a.mode]);
     }
     LinearLayout more(LinearLayout body){
-        return section(body,"practice/"+a.book,"更多练习",SPARK,()->"自由练习");
+        return section(body,"practice/"+a.book,"挑战与练习",SPARK,()->"每日挑战 · 拼写闯关");
     }
     /** Expansion is local to a book and survives re-creation, but not a fresh launch. */
     private LinearLayout section(LinearLayout body,String key,String title,int icon,java.util.function.Supplier<String> detail){

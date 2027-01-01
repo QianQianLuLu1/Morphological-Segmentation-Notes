@@ -42,7 +42,7 @@ public class FunFlowTest {
     }
     @Test public void letterTilesAndFailedRoundRestoreWithoutScoringTheRetry(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            seed(scene);tap(scene,"更多练习");tap(scene,"拼写闯关");tap(scene,"进入第 1 关");
+            seed(scene);tap(scene,"挑战与练习");tap(scene,"拼写闯关");tap(scene,"进入第 1 关");
             await(scene,"字母排序  ·  首答计分");
             int[] prior=new int[2];
             scene.onActivity(a->{
@@ -104,7 +104,7 @@ public class FunFlowTest {
     }
     @Test public void clozeKeepsItsDraftAndNeverShowsAnswerOrSpeechEarly(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            seed(scene);tap(scene,"词书测试");tap(scene,"例句填空");tap(scene,"开始测试");
+            seed(scene);openReports(scene);tap(scene,"词书测试");tap(scene,"例句填空");tap(scene,"开始测试");
             await(scene,"提交答案");
             scene.onActivity(a->{
                 for(int id:a.state.books.get(3).learned.keySet()){
@@ -124,7 +124,7 @@ public class FunFlowTest {
     }
     @Test public void dailyRoundRestoresOnTheSameQuestionAndAwardsOnlyOnce(){
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
-            seed(scene);tap(scene,"更多练习");tap(scene,"每日挑战");tap(scene,"开始或继续挑战");
+            seed(scene);tap(scene,"挑战与练习");tap(scene,"每日挑战");tap(scene,"开始或继续挑战");
             await(scene,"例句填空  ·  首答计分");
             int[] prior=new int[3];
             scene.onActivity(a->{
