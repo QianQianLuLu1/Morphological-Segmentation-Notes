@@ -1162,7 +1162,9 @@ final class Screens {
     void toggle(LinearLayout parent,String label,String key,boolean def) {
         Switch sw=preferenceSwitch(parent,label,a.prefs.getBoolean(key,def));
         if("touchLight".equals(key))u.pad(sw,15,0);
-        sw.setOnCheckedChangeListener((v,b)->preferenceChanged(sw,key,b));
+        java.util.function.Consumer<Boolean> describe=on->sw.setStateDescription((on?"已开启，":"已关闭，")+label);
+        describe.accept(sw.isChecked());
+        sw.setOnCheckedChangeListener((v,b)->{describe.accept(b);preferenceChanged(sw,key,b);});
     }
     private void preferenceChanged(Switch sw,String key,boolean b){
         a.prefs.edit().putBoolean(key,b).apply();

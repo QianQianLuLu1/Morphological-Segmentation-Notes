@@ -189,7 +189,9 @@ final class NotebookPages {
         u.add(form,u.txt("已收录的词可以省略释义。每次最多 2 MB、10,000 行，先预览再导入。相同拼写仅保留首条有效记录，不覆盖本书已有词。",14,SUB,false),MATCH,WRAP);
         u.gap(form,10);
         Switch updates=s.preferenceSwitch(form,"更新已有释义",updateExisting);
-        updates.setOnCheckedChangeListener((button,checked)->updateExisting=checked);
+        java.util.function.Consumer<Boolean> describe=on->updates.setStateDescription((on?"已开启，":"已关闭，")+"更新已有释义");
+        describe.accept(updates.isChecked());
+        updates.setOnCheckedChangeListener((button,checked)->{updateExisting=checked;describe.accept(checked);});
         u.add(form,u.txt("开启后，文件中与本书已有词条相同的行会进入更新预览。新词仍按原规则导入。",13,SUB,false),MATCH,WRAP);
         u.add(body,form,MATCH,WRAP);u.gap(body,14);
         u.add(body,u.button("选择 TXT 或 CSV",MINT,INK,()->{

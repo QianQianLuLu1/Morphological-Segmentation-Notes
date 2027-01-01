@@ -38,6 +38,12 @@
 - **数据核对**　学习与回看流程直接读取 `learning.db` 的快照，检查完整性、外键及[备份定义](../app/src/main/java/com/chaiciji/app/Backup.java)中 33 张表的行数和内容摘要。比对旧版学习库版本 6 时按空的 `custom_priority` 计算，迁移后需有实际新表。这一步未操作系统文件选择器，不能据此确认实际导出、换机恢复或撤销流程通过。
 - **验证边界**　设备套件操作调试包。正式包需另做[签名和 APK 校验](BUILD.md#校验-apk)。模拟器结果不能证明真机触感、扬声器听感、麦克风音质、持续刷新率或完整 TalkBack 体验。
 
+### 本机无障碍与界面检查清单
+
+本机检查覆盖可见文本、`contentDescription`、展开状态、开关状态描述、最小触摸区域和滚动底部留白。重点页面包括学习首页、复习巩固、自定义词书导入预览、图鉴筛选和「我的」页面。
+
+以下项目仍需在真实设备上确认，不能由本机检查代替：TalkBack 的完整焦点顺序、Android 大字体下的实际裁切、真实麦克风录音、扬声器听感、触感强度、持续刷新率以及后台文件夹同步延迟。
+
 ## 本地检查
 
 以下 PowerShell 命令用于单项检查或定位失败阶段。只运行与改动相关的部分。例如，核对震动策略可用 `.\gradlew.bat :app:testDebugUnitTest --tests "com.chaiciji.app.HapticPolicyTest"`，核对验收脚本可用 `python -B tools/test_acceptance.py`。
