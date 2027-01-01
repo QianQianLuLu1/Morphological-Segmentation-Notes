@@ -21,7 +21,7 @@ final class NotebookPages {
     private final Screens s;
     private final ActivityResultLauncher<String[]> picker;
     private EditText name,word,meaning;
-    private boolean rename,fromLookup;
+    private boolean rename,fromLookup,updateExisting;
     private int pendingCard,editing;
     NotebookPages(BookPages pages){
         this.pages=pages;s=pages.s;a=s.a;u=s.u;
@@ -34,6 +34,8 @@ final class NotebookPages {
         }else if("bookManual".equals(s.route)){
             b.putInt("editingTerm",editing);b.putString("termWord",word.getText().toString());
             b.putString("termMeaning",meaning.getText().toString());
+        }else if("bookImport".equals(s.route)){
+            b.putBoolean("updateExisting",updateExisting);
         }
     }
     boolean restore(Bundle b,String route){
@@ -43,7 +45,7 @@ final class NotebookPages {
                 if(fromLookup)s.lookup.restoreContext(b);
                 name(b.getBoolean("renaming"),b.getInt("pendingCard"),b.getString("volumeName"));break;
             case "bookManual":manual(b.getInt("editingTerm"),b);break;
-            case "bookImport":instructions();break;
+            case "bookImport":updateExisting=b.getBoolean("updateExisting",false);instructions();break;
             case "bookPreview":
                 if(a.app.pendingTerms!=null && a.app.importBook==pages.book().id)preview();
                 else{instructions();a.toast("请重新选择文件并预览");}
@@ -185,6 +187,10 @@ final class NotebookPages {
         sample.setBackground(u.shape(WASH,12));u.pad(sample,12,10);u.add(form,sample,MATCH,WRAP);
         u.gap(form,13);
         u.add(form,u.txt("已收录的词可以省略释义。每次最多 2 MB、10,000 行，先预览再导入。相同拼写仅保留首条有效记录，不覆盖本书已有词。",14,SUB,false),MATCH,WRAP);
+        u.gap(form,10);
+        Switch updates=s.preferenceSwitch(form,"更新已有释义",updateExisting);
+        updates.setOnCheckedChangeListener((button,checked)->updateExisting=checked);
+        u.add(form,u.txt("开启后，文件中与本书已有词条相同的行会进入更新预览。新词仍按原规则导入。",13,SUB,false),MATCH,WRAP);
         u.add(body,form,MATCH,WRAP);u.gap(body,14);
         u.add(body,u.button("选择 TXT 或 CSV",MINT,INK,()->{
             if(a.busy)return;
@@ -208,10 +214,12 @@ final class NotebookPages {
         a.busy=true;
         s.waiting("bookPreview","正在核对单词…");
         app.update(db->{
-            Set<String> existing=new HashSet<>();
-            for(Card c:v.words)existing.add(c.key.main);
+            Map<String,Card> existing=new LinkedHashMap<>();
+            for(Card c:v.words)existing.put(Lookup.normalize(c.word),c);
             try(InputStream in=source.read()){
-                app.pendingTerms=BookImport.read(in,db.catalog.dictionary::exact,existing);
+                app.pendingTerms=updateExisting
+                        ?BookImport.read(in,db.catalog.dictionary::exact,existing,true)
+                        :BookImport.read(in,db.catalog.dictionary::exact,existing.keySet());
             }
         },state->{
             if(a.isDestroyed() || a.isFinishing())return;
@@ -230,25 +238,37 @@ final class NotebookPages {
         LinearLayout root=u.col(),head=u.col(),foot=u.col();
         u.add(root,a.bar("导入预览",true,null),MATCH,54);
         u.pad(head,18,7);u.add(head,u.fitStart("导入到「"+pages.book().name+"」",11,16,INK,true),MATCH,29);
-        u.add(head,u.fitStart("可导入 "+data.entries.size()+"  ·  重复 "+data.duplicates+"  ·  错误 "+data.errors.size(),10,15,TEAL,true),MATCH,32);
+        u.add(head,u.fitStart("新增 "+data.entries.size()+"  ·  更新 "+data.updates.size()+
+                "  ·  未变化 "+data.unchanged+"  ·  重复 "+data.duplicates+"  ·  错误 "+data.errors.size(),10,15,TEAL,true),MATCH,32);
         u.add(root,head,MATCH,WRAP);
-        if(data.entries.isEmpty() && data.errors.isEmpty())u.add(root,u.mid("没有可新增的词条",16,SUB,false),MATCH,0,1);
-        else u.add(root,s.list("termPreview",data.entries.size()+data.errors.size(),i->{
+        int rows=data.entries.size()+data.updates.size()+data.errors.size();
+        if(rows==0)u.add(root,u.mid("没有可新增或更新的词条",16,SUB,false),MATCH,0,1);
+        else u.add(root,s.list("termPreview",rows,i->{
             LinearLayout item=s.panel(WHITE);u.pad(item,13,10);
             if(i<data.errors.size())u.add(item,u.txt(data.errors.get(i),14,DARK[3],true),MATCH,WRAP);
-            else{
+            else if(i<data.errors.size()+data.entries.size()){
                 BookImport.Entry e=data.entries.get(i-data.errors.size());
                 u.add(item,u.txt(e.word,17,INK,true),MATCH,WRAP);u.gap(item,3);
                 String definition=e.meaning.isEmpty()?a.state.dictionary.card(e.ref).meaning:e.meaning;
                 u.add(item,u.txt(definition,14,SUB,false),MATCH,WRAP);
+            }else{
+                BookImport.Update update=data.updates.get(i-data.errors.size()-data.entries.size());
+                Card current=pages.card(update.card);
+                u.add(item,u.txt(current==null?"词条已变化":current.word,17,INK,true),MATCH,WRAP);u.gap(item,3);
+                u.add(item,u.txt("更新释义："+(update.meaning.isEmpty()?"沿用词库释义":update.meaning),14,TEAL,false),MATCH,WRAP);
             }
             return item;
         }),MATCH,0,1);
         u.pad(foot,18,8);
-        if(!data.entries.isEmpty())u.add(foot,u.button("仅导入有效词条",MINT,INK,()->{
-            int[] count={0};
-            a.update(db->count[0]=Notebooks.add(db,id,data.entries),token->{
-                a.app.pendingTerms=null;pages.dashboard();a.toast("已导入 "+count[0]+" 个单词");
+        if(!data.entries.isEmpty() || !data.updates.isEmpty())u.add(foot,u.button(
+                data.entries.isEmpty()?"更新已有释义":data.updates.isEmpty()?"仅导入新增词条":"导入并更新",MINT,INK,()->{
+            int[] count={0,0};
+            a.update(db->{int[] result=Notebooks.applyImport(db,id,data.entries,data.updates);
+                    count[0]=result[0];count[1]=result[1];},token->{
+                a.app.pendingTerms=null;updateExisting=false;pages.dashboard();
+                String message=count[0]>0&&count[1]>0?"已导入 "+count[0]+" 个单词，更新 "+count[1]+" 条释义":
+                        count[0]>0?"已导入 "+count[0]+" 个单词":"已更新 "+count[1]+" 条释义";
+                a.toast(message);
             });
         }),MATCH,48);
         u.add(foot,u.button("重新选文件",WASH,INK,this::instructions),MATCH,46);

@@ -16,8 +16,9 @@ final class BookImport {
     private static final Pattern LETTER=Pattern.compile("\\p{IsLatin}");
     private static final Pattern CONTROL=Pattern.compile("[\\p{Cc}\\p{Cf}\\p{Cs}]");
     final List<Entry> entries=new ArrayList<>();
+    final List<Update> updates=new ArrayList<>();
     final List<String> errors=new ArrayList<>();
-    int duplicates;
+    int duplicates,unchanged;
     static final class Entry {
         final String word,meaning,norm;
         final int ref;
@@ -40,12 +41,26 @@ final class BookImport {
             return new Entry(known==null?form:known.word,meaning.trim(),known==null?0:known.id);
         }
     }
+    static final class Update {
+        final int card,ref;
+        final String meaning;
+        Update(int card,int ref,String meaning){this.card=card;this.ref=ref;this.meaning=meaning.trim();}
+    }
     static void validateMeaning(String value,int ref){
         if(ref==0 && value.trim().isEmpty())throw new IllegalArgumentException("词库未收录，请补充释义");
         if(value.length()>500 || CONTROL.matcher(value).find())
             throw new IllegalArgumentException("释义限 500 字，不能包含控制字符");
     }
     static BookImport read(InputStream in,Function<String,Card> lookup,Set<String> existing) throws IOException {
+        return readInternal(in,lookup,existing,Collections.emptyMap(),false);
+    }
+    /** Preview an import that may explicitly update existing custom definitions. */
+    static BookImport read(InputStream in,Function<String,Card> lookup,Map<String,Card> existing,
+                           boolean updateExisting) throws IOException {
+        return readInternal(in,lookup,Collections.emptySet(),existing,updateExisting);
+    }
+    private static BookImport readInternal(InputStream in,Function<String,Card> lookup,Set<String> existing,
+                                           Map<String,Card> existingCards,boolean updateExisting) throws IOException {
         if(in==null)throw new IOException("无法读取所选文件");
         ByteArrayOutputStream buffer=new ByteArrayOutputStream();
         byte[] part=new byte[8192];
@@ -59,6 +74,7 @@ final class BookImport {
         if(text.startsWith("\ufeff"))text=text.substring(1);
         BookImport result=new BookImport();
         Set<String> seen=new HashSet<>(existing);
+        Set<String> seenExisting=new HashSet<>();
         int row=0;boolean first=true;
         try(BufferedReader lines=new BufferedReader(new StringReader(text))){
             for(String line;(line=lines.readLine())!=null;){
@@ -68,7 +84,12 @@ final class BookImport {
                     String[] fields=fields(line);
                     if(first && header(fields))continue;
                     Entry e=Entry.parse(fields[0],fields[1],lookup);
-                    if(seen.add(e.norm))result.entries.add(e);else result.duplicates++;
+                    Card current=updateExisting?existingCards.get(e.norm):null;
+                    if(current!=null){
+                        if(!seenExisting.add(e.norm)){result.duplicates++;continue;}
+                        if(current.meaning.trim().equals(e.meaning.trim()))result.unchanged++;
+                        else result.updates.add(new Update(current.id,e.ref,e.meaning));
+                    }else if(seen.add(e.norm))result.entries.add(e);else result.duplicates++;
                 }catch(IllegalArgumentException ex){
                     String sample=line.substring(0,Math.min(32,line.length()));
                     result.errors.add("第 "+row+" 行 · "+ex.getMessage()+"\n"+CONTROL.matcher(sample).replaceAll(" "));

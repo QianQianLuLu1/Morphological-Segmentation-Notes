@@ -51,4 +51,26 @@ public class BookImportTest {
         assertThrows(IllegalArgumentException.class,()->BookImport.Entry.parse("bike","",index::exact));
         assertEquals(14,BookImport.Entry.parse("BICYCLE","",index::exact).ref);
     }
+    @Test public void explicitUpdateModeSeparatesNewWordsDuplicatesAndUnchangedRows() throws Exception {
+        Rules.Card current=new Rules.Card(-7,"stagehand","stagehand","","旧释义","",0,0,"","","","","");
+        Map<String,Rules.Card> existing=Map.of("stagehand",current);
+        BookImport result=BookImport.read(new ByteArrayInputStream(
+                        "stagehand,新释义\nnew word,新词\nstagehand,新释义\n".getBytes(StandardCharsets.UTF_8)),
+                word->null,existing,true);
+        assertEquals(1,result.entries.size());
+        assertEquals("new word",result.entries.get(0).word);
+        assertEquals(1,result.updates.size());
+        assertEquals(-7,result.updates.get(0).card);
+        assertEquals(0,result.updates.get(0).ref);
+        assertEquals(1,result.duplicates);
+        assertEquals(0,result.unchanged);
+    }
+    @Test public void updateModeDoesNotRewriteAnUnchangedDefinition() throws Exception {
+        Rules.Card current=new Rules.Card(-7,"stagehand","stagehand","","旧释义","",0,0,"","","","","");
+        BookImport result=BookImport.read(new ByteArrayInputStream("stagehand,旧释义\n".getBytes(StandardCharsets.UTF_8)),
+                word->null,Map.of("stagehand",current),true);
+        assertTrue(result.entries.isEmpty());
+        assertTrue(result.updates.isEmpty());
+        assertEquals(1,result.unchanged);
+    }
 }

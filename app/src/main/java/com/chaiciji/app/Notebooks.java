@@ -53,9 +53,34 @@ final class Notebooks {
         }
     }
     static int add(Store.Local store,int book,List<BookImport.Entry> entries){
+        return applyImport(store,book,entries,Collections.emptyList())[0];
+    }
+    /** Apply additions and definition updates as one user-confirmed import. */
+    static int[] applyImport(Store.Local store,int book,List<BookImport.Entry> entries,
+                             List<BookImport.Update> updates){
         SQLiteDatabase db=editable(store,book);
-        int n=0;
+        int added=0,updated=0;
         db.beginTransaction();
+        try{
+            added=insertEntries(store,db,book,entries);
+            for(BookImport.Update update:updates){
+                if(update.card>=0)throw new IllegalArgumentException("词条已变化，请重新预览");
+                String[] args={""+book,""+(-update.card)};
+                if(longForQuery(db,"SELECT COUNT(*) FROM book_terms WHERE book=? AND id=?",args)!=1)
+                    throw new IllegalArgumentException("词条已变化，请重新预览");
+                int ref=(int)longForQuery(db,"SELECT ref FROM book_terms WHERE book=? AND id=?",args);
+                if(ref!=update.ref)throw new IllegalArgumentException("词库已更新，请重新预览");
+                BookImport.validateMeaning(update.meaning,ref);
+                db.execSQL("UPDATE book_terms SET meaning=? WHERE book=? AND id=?",
+                        new Object[]{update.meaning,book,-update.card});
+                updated++;
+            }
+            db.setTransactionSuccessful();
+        }finally{db.endTransaction();}
+        return new int[]{added,updated};
+    }
+    private static int insertEntries(Store.Local store,SQLiteDatabase db,int book,List<BookImport.Entry> entries){
+        int n=0;
         try(SQLiteStatement insert=db.compileStatement("INSERT INTO book_terms(book,word,norm,meaning,ref) "+
                 "VALUES(?,?,?,?,?) ON CONFLICT(book,norm) DO NOTHING")){
             insert.bindLong(1,book);
@@ -68,8 +93,7 @@ final class Notebooks {
                 insert.bindString(4,e.meaning);insert.bindLong(5,e.ref);
                 if(insert.executeInsert()!=-1)n++;
             }
-            db.setTransactionSuccessful();
-        }finally{db.endTransaction();}
+        }
         return n;
     }
     static void edit(Store.Local store,int book,int card,String meaning){
