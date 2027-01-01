@@ -72,7 +72,7 @@ def emulator(api, folder, gpu):
             "hw.cpu.ncore=2\nhw.ramSize=1900M\nvm.heapSize=228M\ndisk.dataPartition.size=4096M\n"
             "hw.sdCard=yes\nsdcard.size=512M\nshowDeviceFrame=no\ntag.id=default\n", encoding="utf8")
         args = [str(exe), "-avd", name, "-port", str(port), "-no-window", "-no-snapshot",
-                "-no-boot-anim", "-no-metrics", "-gpu", gpu, "-feature", "-Vulkan",
+                "-no-boot-anim", "-no-metrics", "-gpu", gpu,
                 "-camera-back", "none", "-camera-front", "none", "-cores", "2", "-memory", "1900"]
         device = Device(adb, port, name, api, out, home)
         with (out / "emulator.log").open("wb") as log:

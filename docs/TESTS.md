@@ -22,7 +22,8 @@
 | 本机和两个系统 | `python -B tools/acceptance.py` |
 
 - `--local` 与 `--api` 互斥。Gradle 依赖已缓存时可加 `--offline`，这个选项只传给 Gradle。设备阶段始终会在安装前断开模拟器的网络。
-- 设备阶段另需 SDK Platform Tools、Android Emulator、x86_64 硬件虚拟化及所选系统镜像 `system-images;android-31;default;x86_64` 或 `system-images;android-35;default;x86_64`。脚本从 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 查找 SDK，不下载镜像。`--gpu` 可选 `auto`（默认）、`host`、`swiftshader`。
+- Windows 中文路径导致 CMake 配置失败时，可以把工程映射到临时 ASCII 盘符，并设置 `CHAICIJI_ROOT` 指向该盘符后再运行验收脚本。脚本会使用该根目录生成报告和构建产物。
+- 设备阶段另需 SDK Platform Tools、Android Emulator、x86_64 硬件虚拟化及所选系统镜像 `system-images;android-31;default;x86_64` 或 `system-images;android-35;default;x86_64`。脚本从 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 查找 SDK，不下载镜像。`--gpu` 可选 `auto`、`host`、`swiftshader`，默认使用 `swiftshader`。
 - 涉及旧版数据兼容时，在设备验收命令后加 `--upgrade-from "<path-to-same-signed-v1.6.0-debug.apk>"`。将占位路径换为与本次调试 APK 使用相同签名的 1.6.0 调试包。该 APK 不随源码提供，且该参数不能与 `--local` 合用。
 
 每次运行会打印独立目录 `build/acceptance/<时间戳>/`。按本次 `report.json` 的 `mode`、`status`、`steps` 和 `seconds` 核对执行范围、结果和耗时。构建完成后可核对 `apk_sha256`、`test_apk_sha256`，指定旧包并校验成功后还有 `previous_sha256`。设备日志和截图位于对应的 `api31/` 或 `api35/` 目录。
@@ -46,6 +47,7 @@
 python -B -m unittest discover -v -s tools
 python -B tools/build_lexicon.py --verify
 python -B tools/build_scenes.py --check
+python -B tools/content_audit.py
 python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
 ```
 
@@ -74,7 +76,7 @@ python -B tools/verify_apk.py app/build/outputs/apk/debug/app-debug.apk --debug
 ### 1.15.0 新增范围
 
 - [WeeklyGoalFlowTest](../app/src/androidTest/java/com/chaiciji/app/WeeklyGoalFlowTest.java) 检查周一至当天的达标天数、同日多书去重、删除自建词书后保留打卡，以及本机设置的关闭与恢复。
-- [StudyHomeTest](../app/src/androidTest/java/com/chaiciji/app/StudyHomeTest.java) 检查当日任务完成后出现小测入口、复习重新到期后恢复学习入口。[BookFlowTest](../app/src/androidTest/java/com/chaiciji/app/BookFlowTest.java) 检查提前结束、跳题、旋转和重测。`AlbumTest` 检查各书的当日勋章和下次复习时间互相独立。
+- [StudyHomeTest](../app/src/androidTest/java/com/chaiciji/app/StudyHomeTest.java) 检查今日任务保持主入口、学习反馈摘要、我的页五组设置，以及当日任务完成后出现小测入口、复习重新到期后恢复学习入口。[BookFlowTest](../app/src/androidTest/java/com/chaiciji/app/BookFlowTest.java) 检查提前结束、跳题、旋转和重测。`AlbumTest` 检查各书的当日勋章和下次复习时间互相独立。
 - `WeakWordsTest` 和 [WeakFlowTest](../app/src/androidTest/java/com/chaiciji/app/WeakFlowTest.java) 检查反复失误的判定范围和推荐理由，以及优先练习保留原定复习时间。
 - `PriorityDrillTest`、`MasteryTest`、`StudyTimeTest` 检查优先练习去重、实测分母、计时准入和建议上限。设备用例 `AdaptiveGoalTest`、`GoalSuggestionFlowTest` 检查事务和目标草稿。
 - `ScenesTest`、`test_build_scenes.py` 和 `SceneFlowTest` 分别覆盖材料解码、资源编制和交互流程。各书覆盖、两套音素及语音测量口径见[语音说明](SPEECH.md)。

@@ -18,7 +18,9 @@ else:
     from acceptance_device import emulator, digest
     from verify_apk import CURRENT_VERSION
 
-ROOT = Path(__file__).resolve().parents[1]
+# Windows CMake can mis-handle non-ASCII checkout paths. A caller may provide
+# an ASCII drive mapping without changing the project files or copying data.
+ROOT = Path(os.environ.get("CHAICIJI_ROOT", Path(__file__).resolve().parents[1]))
 BUILD = ROOT / "app/build"
 APP = BUILD / "outputs/apk/debug/app-debug.apk"
 TEST = BUILD / "outputs/apk/androidTest/debug/app-debug-androidTest.apk"
@@ -212,7 +214,8 @@ def main():
     scope.add_argument("--local", action="store_true", help="只做本机构建、测试和资源检查")
     scope.add_argument("--api", type=int, choices=[31, 35], help="仅在指定 API 上跑设备测试，默认依次运行 31 和 35")
     parser.add_argument("--offline", action="store_true", help="使用缓存的 Gradle 依赖")
-    parser.add_argument("--gpu", choices=["auto", "host", "swiftshader"], default="auto")
+    parser.add_argument("--gpu", choices=["auto", "host", "swiftshader"], default="swiftshader",
+                        help="模拟器图形后端，默认使用软件渲染以避免无窗口测试中的显卡缓冲区崩溃")
     parser.add_argument("--upgrade-from", type=Path, help="附加同签名的 1.6.0 调试版覆盖安装检查")
     options = parser.parse_args()
     if options.upgrade_from:
