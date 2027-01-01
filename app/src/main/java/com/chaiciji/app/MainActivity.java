@@ -396,7 +396,7 @@ public final class MainActivity extends ComponentActivity {
     private void clearMessage(){
         if(banner==null)return;
         main.removeCallbacks(hideMessage);
-        banner.animate().cancel();root.removeView(banner);
+        Motion.finishEffect(banner);banner.animate().cancel();root.removeView(banner);
         hidingMessage=false;banner=null;message=null;badge=null;
     }
     private final Runnable hideMessage=()->{
@@ -405,8 +405,10 @@ public final class MainActivity extends ComponentActivity {
         if(reduced() || !visible){clearMessage();return;}
         hidingMessage=true;
         Motion.finishEffect(current);
-        current.animate().alpha(0).translationY(u.dp(6)).setDuration(140).setStartDelay(0)
-                .setInterpolator(Motion.EXIT).withEndAction(()->{if(current==banner)clearMessage();}).start();
+        float alpha=current.getAlpha(),y=current.getTranslationY();
+        Motion.tween(u,current,MotionSpec.Channel.OVERLAY,MotionSpec.MODAL_OUT_MS,0,Motion.EXIT,
+                ()->{if(current==banner)clearMessage();},
+                t->{current.setAlpha(alpha*(1-t));current.setTranslationY(y+u.dp(6)*t);});
     };
     void toast(String s){notice(s,false);}
     void reward(String s){notice(s,true);}
@@ -511,8 +513,8 @@ public final class MainActivity extends ComponentActivity {
         pageMotion.replace(body,lp,kind,tab>lastTab?1:-1,transition,origin,sheet);
         if(launching && visible && !reduced() && !pack && !flip && !animating){
             body.setAlpha(.58f);body.setTranslationY(u.dp(7));
-            body.animate().alpha(1).translationY(0).setStartDelay(0)
-                    .setInterpolator(Motion.TRAVEL).setDuration(Motion.SWAP).start();
+            Motion.tween(u,body,MotionSpec.Channel.SURFACE,Motion.SWAP,0,Motion.TRAVEL,
+                    t->{body.setAlpha(.58f+.42f*t);body.setTranslationY(u.dp(7)*(1-t));});
         }
         launching=false;
         u.currentPage=body;

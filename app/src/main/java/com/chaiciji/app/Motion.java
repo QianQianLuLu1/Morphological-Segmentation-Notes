@@ -12,6 +12,8 @@ import android.view.*;
 import android.view.animation.PathInterpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
+import java.util.EnumMap;
+import java.util.ArrayList;
 import androidx.core.view.OneShotPreDrawListener;
 import androidx.dynamicanimation.animation.FloatValueHolder;
 import androidx.dynamicanimation.animation.SpringAnimation;
@@ -23,7 +25,8 @@ final class Motion {
     static final PathInterpolator EXIT=new PathInterpolator(.33f,.08f,.36f,1);
     static final PathInterpolator SETTLE=new PathInterpolator(.22f,1.24f,.39f,1);
     static final PathInterpolator TRAVEL=new PathInterpolator(.22f,.66f,.18f,1);
-    static final int RELEASE=194, QUICK=156, SWAP=210, TAB=246, PAGE=280, PAPER=332;
+    static final int RELEASE=194, QUICK=MotionSpec.FEEDBACK_MS, SWAP=MotionSpec.CONTENT_MS,
+            TAB=MotionSpec.TAB_MS, PAGE=MotionSpec.PAGE_MS, PAPER=MotionSpec.REVEAL_MS;
     private Motion(){}
 
     interface Frame { void draw(float t); }
@@ -51,12 +54,29 @@ final class Motion {
 
     // Only the owner knows its end state (a disabled key may be at 25% opacity).
     // A keyed tag leaves the stable IDs used by PaperFlight and scrolling intact.
+    private static final class Effects {
+        final EnumMap<MotionSpec.Channel,Effect> values=new EnumMap<>(MotionSpec.Channel.class);
+    }
+    private static Effects effects(View view,boolean create){
+        Effects values=(Effects)view.getTag(R.id.motion_effects);
+        if(values==null && create){values=new Effects();view.setTag(R.id.motion_effects,values);}
+        return values;
+    }
+    private static boolean hasEffect(View view){
+        Effects values=effects(view,false);
+        return values!=null && !values.values.isEmpty();
+    }
     private static final class Effect extends AnimatorListenerAdapter implements View.OnAttachStateChangeListener {
         final View owner;
         final ValueAnimator clock=ValueAnimator.ofFloat(0,1);
-        Effect(View view,Frame frame,int ms,int delay,TimeInterpolator curve){
+        final MotionSpec.Channel channel;
+        final Runnable done;
+        boolean cancelled;
+        Effect(View view,MotionSpec.Channel channel,Frame frame,int ms,int delay,TimeInterpolator curve,Runnable done){
             owner=view;
-            owner.setTag(R.id.motion_effect,this);
+            this.channel=channel;
+            this.done=done;
+            effects(owner,true).values.put(channel,this);
             owner.addOnAttachStateChangeListener(this);
             clock.setInterpolator(curve);
             clock.setStartDelay(delay);clock.setDuration(ms);
@@ -66,25 +86,39 @@ final class Motion {
             clock.start();
         }
         @Override public void onAnimationEnd(Animator a){
-            if(owner.getTag(R.id.motion_effect)==this)owner.setTag(R.id.motion_effect,null);
+            Effects values=effects(owner,false);
+            if(values!=null && values.values.get(channel)==this){
+                values.values.remove(channel);
+                if(values.values.isEmpty())owner.setTag(R.id.motion_effects,null);
+            }
             owner.removeOnAttachStateChangeListener(this);
+            if(!cancelled && done!=null)done.run();
         }
+        @Override public void onAnimationCancel(Animator a){cancelled=true;}
         @Override public void onViewAttachedToWindow(View v){}
         @Override public void onViewDetachedFromWindow(View v){clock.end();}
     }
-    private static void stop(View v,boolean finish){
-        Effect effect=(Effect)v.getTag(R.id.motion_effect);
+    private static void stop(View v,MotionSpec.Channel channel,boolean finish){
+        Effects values=effects(v,false);
+        Effect effect=values==null?null:values.values.get(channel);
         if(effect!=null){
             if(finish)effect.clock.end();else effect.clock.cancel();
         }
     }
-    static void finishEffect(View view){stop(view,true);}
+    private static void stopAll(View view,boolean finish){
+        Effects values=effects(view,false);
+        if(values==null)return;
+        for(Effect effect:new ArrayList<>(values.values.values())){
+            if(finish)effect.clock.end();else effect.clock.cancel();
+        }
+    }
+    static void finishEffect(View view){stopAll(view,true);}
 
     // An overlay can still be attached when a posted click or speech callback arrives.
     static void retire(View view){
         view.setTag(R.id.motion_retired,Boolean.TRUE);
         view.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
-        stop(view,false);
+        stopAll(view,false);
         view.animate().cancel();
     }
     // A null page also admits independently hosted controls such as dialog buttons.
@@ -96,13 +130,47 @@ final class Motion {
         return page==null;
     }
     static void tween(Ui u,View owner,int ms,int delay,TimeInterpolator curve,Frame frame){
-        stop(owner,false);
-        if(u.glass.reduced()){frame.draw(1);return;}
-        new Effect(owner,frame,ms,delay,curve);
+        tween(u,owner,MotionSpec.Channel.CONTENT,ms,delay,curve,null,frame);
+    }
+    /** A cancellable visual effect with an optional completion callback. */
+    static void tween(Ui u,View owner,int ms,int delay,TimeInterpolator curve,Runnable done,Frame frame){
+        tween(u,owner,MotionSpec.Channel.CONTENT,ms,delay,curve,done,frame);
+    }
+    static void tween(Ui u,View owner,MotionSpec.Channel channel,int ms,int delay,
+                      TimeInterpolator curve,Frame frame){
+        tween(u,owner,channel,ms,delay,curve,null,frame);
+    }
+    static void tween(Ui u,View owner,MotionSpec.Channel channel,int ms,int delay,
+                      TimeInterpolator curve,Runnable done,Frame frame){
+        stop(owner,channel,false);
+        if(u.glass.reduced()){frame.draw(1);if(done!=null)done.run();return;}
+        new Effect(owner,channel,frame,ms,delay,curve,done);
+    }
+
+    /** Fade and translate one surface while keeping visibility and cleanup atomic. */
+    static void surface(Ui u,View view,boolean show,boolean rail,Runnable done){
+        boolean visible=view.getVisibility()==View.VISIBLE;
+        if(show){
+            view.setVisibility(View.VISIBLE);
+            if(!visible){view.setAlpha(0);view.setTranslationX(rail?-u.dp(12):0);view.setTranslationY(rail?0:u.dp(12));}
+            float alpha=view.getAlpha(),x=view.getTranslationX(),y=view.getTranslationY();
+            tween(u,view,MotionSpec.Channel.SURFACE,MotionSpec.TAB_MS,0,TRAVEL,done,t->{
+                view.setAlpha(alpha+(1-alpha)*t);
+                view.setTranslationX(x*(1-t));view.setTranslationY(y*(1-t));
+            });
+        }else if(!visible){view.setVisibility(View.GONE);if(done!=null)done.run();}
+        else{
+            float alpha=view.getAlpha(),x=view.getTranslationX(),y=view.getTranslationY();
+            tween(u,view,MotionSpec.Channel.SURFACE,MotionSpec.EXIT_MS,0,EXIT,()->{view.setVisibility(View.GONE);if(done!=null)done.run();},t->{
+                view.setAlpha(alpha*(1-t));
+                view.setTranslationX(x+(rail?-u.dp(10):0)*t);
+                view.setTranslationY(y+(rail?0:u.dp(10))*t);
+            });
+        }
     }
     static void rotate(Ui u,View arrow,boolean expanded){
         float start=arrow.getRotation(),to=expanded?180:0;
-        if(!arrow.isAttachedToWindow()){stop(arrow,false);arrow.setRotation(to);return;}
+        if(!arrow.isAttachedToWindow()){stopAll(arrow,false);arrow.setRotation(to);return;}
         tween(u,arrow,expanded?SWAP:RELEASE,0,TRAVEL,t->arrow.setRotation(start+(to-start)*t));
     }
     /** A one-shot confirmation on a small icon, never on the text beside it. */
@@ -124,9 +192,9 @@ final class Motion {
         boolean changed=enabled!=view.isEnabled();
         view.setEnabled(enabled);
         if(!view.isLaidOut() || u.glass.reduced()){
-            stop(view,true);view.setAlpha(goal);
+            stopAll(view,true);view.setAlpha(goal);
         }else if(changed){
-            stop(view,true);
+            stopAll(view,true);
             tween(u,view,QUICK,0,EASE,t->view.setAlpha(start+(goal-start)*t));
         }
     }
@@ -137,7 +205,7 @@ final class Motion {
         if(!change || !(view.getBackground() instanceof GradientDrawable shape) || shape.getColor()==null){
             if(label!=null)text(u,view,label);
             if(change || !view.isLaidOut() || view.getBackground()==null || u.glass.reduced()){
-                stop(view,true);
+                stopAll(view,true);
                 view.setTextColor(ink);view.setBackground(u.shape(fill,14));
             }
             return;
@@ -145,7 +213,7 @@ final class Motion {
         if(label!=null)view.setText(label);
         int start=view.getCurrentTextColor(),end=u.colors.surface(fill);
         int old=shape.getColor().getDefaultColor();
-        stop(view,true);
+        stopAll(view,true);
         tween(u,view,QUICK,0,EASE,t->{
             shape.setColor(androidx.core.graphics.ColorUtils.blendARGB(old,end,t));
             view.setTextColor(androidx.core.graphics.ColorUtils.blendARGB(start,ink,t));
@@ -153,7 +221,7 @@ final class Motion {
     }
 
     static void rest(View target){
-        stop(target,true);
+        stopAll(target,true);
         target.animate().cancel();
         target.setAlpha(1);
         target.setTranslationX(0);target.setTranslationY(0);
@@ -188,8 +256,8 @@ final class Motion {
         if(value.toString().contentEquals(label.getText()))return;
         boolean visible=label.isLaidOut() && label.isAttachedToWindow() && !u.glass.reduced();
         float opacity=label.getAlpha(),offset=label.getTranslationY();
-        boolean moving=label.getTag(R.id.motion_effect)!=null;
-        stop(label,true);
+        boolean moving=hasEffect(label);
+        stopAll(label,true);
         label.setText(value);
         if(!visible || !label.isEnabled())return;
         float alpha=moving?Math.max(.65f,opacity):.64f;
@@ -236,10 +304,14 @@ final class Motion {
             if(leaving==null)return;
             View exit=leaving;
             exit.animate().cancel();
-            exit.animate().alpha(0).translationX(exit.getTranslationX()-u.dp(dx)*.55f)
-                    .translationY(exit.getTranslationY()-u.dp(dy)*.55f)
-                    .setStartDelay(0).setDuration(116).setInterpolator(EXIT)
-                    .withEndAction(()->{if(leaving==exit)discard();}).start();
+            float startAlpha=exit.getAlpha(),startX=exit.getTranslationX(),startY=exit.getTranslationY();
+            float endX=startX-u.dp(dx)*.55f,endY=startY-u.dp(dy)*.55f;
+            tween(u,exit,MotionSpec.Channel.CONTENT,MotionSpec.EXIT_MS,0,EXIT,
+                    ()->{if(leaving==exit)discard();},t->{
+                        exit.setAlpha(startAlpha*(1-t));
+                        exit.setTranslationX(startX+(endX-startX)*t);
+                        exit.setTranslationY(startY+(endY-startY)*t);
+                    });
             int delay=exit.getAlpha()<.42f?0:38;
             enter(u,next,dx,dy,SWAP-delay,delay);
         }
@@ -286,7 +358,7 @@ final class Motion {
     }
 
     static void settleTree(View view){
-        stop(view,true);
+        stopAll(view,true);
         Reflow.finish(view);
         if(view instanceof Slot)((Slot)view).discard();
         if(view instanceof CollectionMeter)((CollectionMeter)view).settle();

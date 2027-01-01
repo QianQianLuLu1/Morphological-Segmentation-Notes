@@ -151,19 +151,29 @@ final class PageMotion {
         boolean vertical=tabs && u.wide() && !swiped;
         float endX=exit.getTranslationX()-(detail||flip||vertical||foil||swap?0:sign*u.dp(swiped?24:tabs?12:15));
         float endY=exit.getTranslationY()-(vertical?sign*u.dp(12):swap?u.dp(4):0);
-        int duration=detail?128:flip?150:swap?112:132;
-        exit.animate().alpha(0).translationX(endX).translationY(flip?-u.dp(12):endY)
-                .scaleX(flip?.965f:exit.getScaleX()).scaleY(flip?.965f:exit.getScaleY())
-                .setStartDelay(hold).setDuration(duration).setInterpolator(Motion.EXIT)
-                .withEndAction(()->{if(outgoing==exit)discard();}).start();
+        int duration=detail?MotionSpec.DETAIL_EXIT_MS:flip?MotionSpec.FLIP_EXIT_MS:
+                swap?MotionSpec.REPLACE_EXIT_MS:132;
+        float startAlpha=exit.getAlpha(),startX=exit.getTranslationX(),startY=exit.getTranslationY();
+        float startScaleX=exit.getScaleX(),startScaleY=exit.getScaleY();
+        float targetY=flip?-u.dp(12):endY,targetScaleX=flip?.965f:startScaleX,targetScaleY=flip?.965f:startScaleY;
+        Motion.tween(u,exit,MotionSpec.Channel.SURFACE,duration,hold,Motion.EXIT,
+                ()->{if(outgoing==exit)discard();},t->{
+                    exit.setAlpha(startAlpha*(1-t));
+                    exit.setTranslationX(startX+(endX-startX)*t);
+                    exit.setTranslationY(startY+(targetY-startY)*t);
+                    exit.setScaleX(startScaleX+(targetScaleX-startScaleX)*t);
+                    exit.setScaleY(startScaleY+(targetScaleY-startScaleY)*t);
+                });
         if(!flip && !foil){
             // Fade text through the paper colour, especially where two headings coincide.
             int delay=exit.getAlpha()<.4f?0:detail?68:swiped?18:swap?38:48;
             next.setAlpha(0);next.setTranslationX(vertical?0:sign*u.dp(travel));
             next.setTranslationY(vertical?sign*u.dp(travel):swap?u.dp(7):0);
-            next.animate().alpha(1).translationX(0).translationY(0).setStartDelay(hold+delay)
-                    .setDuration((tabs?Motion.TAB:closing||swap?Motion.SWAP:Motion.PAGE)-delay)
-                    .setInterpolator(Motion.TRAVEL).start();
+            float nextX=next.getTranslationX(),nextY=next.getTranslationY();
+            Motion.tween(u,next,MotionSpec.Channel.SURFACE,(tabs?Motion.TAB:closing||swap?Motion.SWAP:Motion.PAGE)-delay,
+                    hold+delay,Motion.TRAVEL,t->{
+                        next.setAlpha(t);next.setTranslationX(nextX*(1-t));next.setTranslationY(nextY*(1-t));
+                    });
         }
     }
 }

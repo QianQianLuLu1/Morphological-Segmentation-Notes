@@ -115,25 +115,13 @@ final class ChoiceBar extends LinearLayout {
         invalidate();
     }
     void display(boolean show,boolean animate){
-        boolean wasVisible=getVisibility()==VISIBLE;
-        animate().cancel();
         setImportantForAccessibility(show?IMPORTANT_FOR_ACCESSIBILITY_AUTO:IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
         for(int i=0;i<getChildCount();i++)getChildAt(i).setEnabled(show);
-        if(!animate || u.glass.reduced() || !wasVisible && !show){
-            setVisibility(show?VISIBLE:GONE);Motion.rest(this);return;
+        if(!animate || u.glass.reduced()){
+            Motion.finishEffect(this);Motion.rest(this);
+            setVisibility(show?VISIBLE:GONE);return;
         }
-        if(show){
-            setVisibility(VISIBLE);
-            if(!wasVisible){
-                setAlpha(0);setTranslationX(rail?-u.dp(12):0);setTranslationY(rail?0:u.dp(12));
-            }
-            animate().alpha(1).translationX(0).translationY(0).setDuration(Motion.TAB)
-                    .setStartDelay(0).setInterpolator(Motion.TRAVEL).start();
-        }else{
-            animate().alpha(0).translationX(rail?-u.dp(10):0).translationY(rail?0:u.dp(10))
-                    .setDuration(120).setStartDelay(0).setInterpolator(Motion.EXIT)
-                    .withEndAction(()->setVisibility(GONE)).start();
-        }
+        Motion.surface(u,this,show,rail,null);
     }
     @Override protected void onDraw(Canvas canvas){
         super.onDraw(canvas);

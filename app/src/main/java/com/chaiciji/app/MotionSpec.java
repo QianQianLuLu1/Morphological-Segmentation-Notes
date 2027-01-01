@@ -3,6 +3,34 @@ package com.chaiciji.app;
 /** Unitless geometry shared by touch, drawing and the interactive back gesture. */
 final class MotionSpec {
     private MotionSpec(){}
+
+    /** Semantic motion channels keep unrelated feedback from cancelling each other. */
+    enum Channel { PRESS, SELECTION, CONTENT, SURFACE, OVERLAY, GESTURE, DRAW }
+
+    // Shared timing tokens. Scene-specific choreography can compose these values,
+    // while individual screens avoid inventing another duration or curve.
+    static final int FEEDBACK_MS=156;
+    static final int CONTENT_MS=210;
+    static final int PAGE_MS=280;
+    static final int TAB_MS=246;
+    static final int MODAL_IN_MS=224;
+    static final int MODAL_OUT_MS=142;
+    static final int REVEAL_MS=332;
+    static final int EXIT_MS=120;
+    static final int METER_MS=460;
+    static final int REFLOW_OPEN_MS=230;
+    static final int REFLOW_CLOSE_MS=185;
+    static final int DETAIL_EXIT_MS=128;
+    static final int FLIP_EXIT_MS=150;
+    static final int REPLACE_EXIT_MS=112;
+
+    static int delay(int index){return stagger(index);}
+
+    /** Manual clocks use the same preference as platform animators. */
+    static long duration(long base,float durationScale){
+        if(base<=0 || durationScale<=0)return 0;
+        return Math.round(base*Math.min(10,Math.max(.1f,durationScale)));
+    }
     static float unit(float n){return Math.max(0,Math.min(1,n));}
 
     // A wide card should yield by a few dp, a tiny icon by a fraction of its width.

@@ -1,5 +1,6 @@
 <resources>
     <item name="motion_effect" type="id"/>
+    <item name="motion_effects" type="id"/>
     <item name="motion_layout" type="id"/>
     <item name="motion_retired" type="id"/>
     <item name="motion_anchor" type="id"/>

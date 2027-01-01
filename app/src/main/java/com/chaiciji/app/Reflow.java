@@ -65,7 +65,7 @@ final class Reflow extends Drawable implements View.OnAttachStateChangeListener 
             stack.getOverlay().add(this);
         }
         clock=ValueAnimator.ofFloat(0,1);
-        clock.setDuration(from<to?230:185);
+        clock.setDuration(from<to?MotionSpec.REFLOW_OPEN_MS:MotionSpec.REFLOW_CLOSE_MS);
         clock.setInterpolator(Motion.TRAVEL);
         clock.addUpdateListener(a->frame(a.getAnimatedFraction()));
         clock.addListener(new AnimatorListenerAdapter(){

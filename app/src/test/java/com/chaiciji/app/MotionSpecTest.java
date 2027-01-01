@@ -57,4 +57,14 @@ public final class MotionSpecTest {
         assertTrue(MotionSpec.stagger(1)>0);
         assertEquals(64,MotionSpec.stagger(11222));
     }
+
+    @Test public void semanticTokensAndManualClocksShareOnePolicy(){
+        assertEquals(MotionSpec.FEEDBACK_MS,156);
+        assertEquals(MotionSpec.CONTENT_MS,210);
+        assertEquals(MotionSpec.PAGE_MS,280);
+        assertEquals(0,MotionSpec.duration(280,0));
+        assertEquals(140,MotionSpec.duration(280,.5f));
+        assertEquals(2800,MotionSpec.duration(280,12));
+        assertEquals(MotionSpec.stagger(3),MotionSpec.delay(3));
+    }
 }

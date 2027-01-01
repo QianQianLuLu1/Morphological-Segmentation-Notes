@@ -35,7 +35,7 @@ final class CollectionMeter extends View {
         fraction=from;
         fill=ValueAnimator.ofFloat(from,to);
         fill.setStartDelay(83);
-        fill.setInterpolator(Motion.TRAVEL);fill.setDuration(460);
+        fill.setInterpolator(Motion.TRAVEL);fill.setDuration(MotionSpec.METER_MS);
         fill.addUpdateListener(a->{fraction=(float)a.getAnimatedValue();invalidate();});
         fill.start();
     }
