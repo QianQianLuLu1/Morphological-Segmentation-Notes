@@ -317,7 +317,15 @@ final class Motion {
         }
         private void discard(){
             if(leaving==null)return;
-            leaving.animate().cancel();getOverlay().remove(leaving);leaving=null;
+            leaving.animate().cancel();
+            if(leaving.getParent()!=null){
+                try{getOverlay().remove(leaving);}
+                catch(NullPointerException ignored){
+                    // Rotation may detach the overlay between the parent check
+                    // and removal. The outgoing surface is disposable.
+                }
+            }
+            leaving=null;
         }
         @Override protected void onDetachedFromWindow(){
             discard();

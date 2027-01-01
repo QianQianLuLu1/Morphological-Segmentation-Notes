@@ -62,6 +62,14 @@ final class WelcomePage {
         u.add(card,parts,MATCH,WRAP);u.gap(card,compact?8:13);
         u.add(card,u.txt("回头再看一遍，就是复习。",15,SUB,false),MATCH,WRAP);
         u.add(intro,card,MATCH,WRAP);
+        u.gap(intro,compact?8:12);
+        LinearLayout guide=a.screens.panel(0xffeef8f3);
+        u.add(guide,u.txt("第一次学习可以这样做",15,INK,true),MATCH,WRAP);u.gap(guide,5);
+        u.add(guide,u.txt("1  完成今日新词和到期复习",13,SUB,false),MATCH,WRAP);
+        u.add(guide,u.txt("2  按记忆程度选择忘记、模糊或记住",13,SUB,false),MATCH,WRAP);
+        u.add(guide,u.txt("3  之后可用小测和练习确认掌握",13,SUB,false),MATCH,WRAP);
+        u.add(guide,u.txt("抽卡和挑战可以稍后再使用。",13,TEAL,false),MATCH,WRAP);
+        u.add(intro,guide,MATCH,WRAP);
         u.add(body,intro,wide?0:MATCH,WRAP,wide?1:0);
         u.gap(body,wide?25:compact?16:26);
         LinearLayout settings=u.col();

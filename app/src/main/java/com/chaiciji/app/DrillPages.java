@@ -151,7 +151,12 @@ final class DrillPages {
     private void open(int volume,int scope,boolean practice){
         if(a.busy)return;
         priority=Collections.emptyList();
-        book=volume;mode=scope;spelling=true;origin=s.route==null?"home":s.route;
+        book=volume;mode=scope;spelling=true;
+        // The suggestion list is launched from the book dashboard's report
+        // panel. Returning to that dashboard keeps the study actions available
+        // after a free practice round, even when the panel was opened from the
+        // separate book-statistics page.
+        origin=s.route==null || "bookStats".equals(s.route)?"home":s.route;
         if(practice){
             // Let the learner try recall before showing the list of English answers.
             groups=playable(a.state.mastery.missed(book,mode));
@@ -176,6 +181,7 @@ final class DrillPages {
     private void back(){
         if("report".equals(origin))s.reports.resume();
         else if("bookStats".equals(origin))s.books.stats(book);
+        else if("home".equals(origin) && book>0 && a.state.books.get(book)!=null)s.books.open(book);
         else a.selectTab(1);
     }
     private void leave(){

@@ -17,6 +17,26 @@ import static org.junit.Assert.*;
 public class StudyHomeTest {
     @Rule public final TestHome home=new TestHome(0);
 
+    @Test public void feedbackSummaryKeepsTodayLearningPrimaryAndProfileIsGrouped(){
+        try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
+            await(scene,"我的词书");
+            scene.onActivity(a->control(a,"学习").performClick());
+            await(scene,"学习反馈");
+            scene.onActivity(a->{
+                assertNotNull(find(a.u.currentPage,"查看学习统计"));
+                assertNotNull(find(a.u.currentPage,"今日任务"));
+                control(a,"我的").performClick();
+            });
+            await(scene,"学习设置");
+            scene.onActivity(a->{
+                for(String title:new String[]{"提醒与目标","数据与安全","外观与交互","关于与许可"})
+                    assertNotNull(find(a.u.currentPage,title));
+                assertNotNull(find(a.u.currentPage,"数据备份与恢复"));
+                assertNotNull(find(a.u.currentPage,"学习提醒"));
+            });
+        }
+    }
+
     @Test public void expandedModeActionsClearTheFloatingNavigation() throws Exception {
         try(ActivityScenario<MainActivity> scene=ActivityScenario.launch(MainActivity.class)){
             await(scene,"我的词书");

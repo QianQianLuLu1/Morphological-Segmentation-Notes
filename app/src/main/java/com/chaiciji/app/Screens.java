@@ -193,6 +193,12 @@ final class Screens {
         return block;
     }
     void label(LinearLayout body,String title){u.add(body,u.txt(title,18,INK,true),MATCH,46);}
+    private LinearLayout group(LinearLayout body,String title){
+        if(body.getChildCount()>0)u.gap(body,13);
+        label(body,title);
+        LinearLayout box=panel(WHITE);u.pad(box,16,4);u.add(body,box,MATCH,WRAP);
+        return box;
+    }
     void waiting(String key,String label){
         LinearLayout page=u.placeholder(ARCHIVE,label);
         page.setTag("wait");
@@ -254,6 +260,7 @@ final class Screens {
         line(stats);
         entry(stats,PLUS,"从图鉴添加单词","",()->{status=1;rarity=0;course=0;hasParts=false;frequency=0;saveFilters();a.openTab(2);});
         dashboard.daily(body,null,compact,this::startToday);
+        dashboard.feedback(body,null,compact,reports::open);
         dashboard.shortcuts(body,compact,null,()->practice.setup(false),studyPages::mistakes,reports::open);
         dashboard.topics(body);
         LinearLayout modes=dashboard.modes(body);
@@ -1035,33 +1042,34 @@ final class Screens {
         u.gap(hero,14);
         u.add(hero,u.fitStart("已收集 "+a.collection().owned()+" 张    ·    累计获得 "+a.collection().draws+" 张",9,14,INK,true),MATCH,27);
         u.add(body,hero,MATCH,WRAP);
-        u.gap(body,13);LinearLayout links=panel(WHITE);u.pad(links,16,4);
-        entry(links,STAR,"成就中心",a.collection().rewards.badges()+" / 12",()->{
+        LinearLayout learning=group(body,"学习设置");
+        entry(learning,STAR,"成就中心",a.collection().rewards.badges()+" / 12",()->{
             RewardPages.open(this);u.pageFeedback(Cue.SELECT);
-        });line(links);
-        entry(links,HISTORY,"抽卡记录",a.collection().packs+" 包",this::history);line(links);
-        if(a.book==0)entry(links,BOOK,"我的学习列表",MODES[a.mode],this::openEnrolled);
-        else entry(links,BOOK,"我的学习列表",a.state.books.get(a.book).name,books::showList);
-        line(links);
-        entry(links,STACK,"我的词书","备考与自定义",books::shelf);line(links);
+        });line(learning);
+        entry(learning,HISTORY,"抽卡记录",a.collection().packs+" 包",this::history);line(learning);
+        if(a.book==0)entry(learning,BOOK,"我的学习列表",MODES[a.mode],this::openEnrolled);
+        else entry(learning,BOOK,"我的学习列表",a.state.books.get(a.book).name,books::showList);
+        line(learning);
+        entry(learning,STACK,"我的词书","备考与自定义",books::shelf);line(learning);
         Learning.Overview o=a.state.learning;
         if(a.book==0){
-            entry(links,TARGET,"每日目标",o.plan==null?o.target+" 词":ExamPlan.POOLS[o.pool()]+"备考",()->studyPages.goals(null));line(links);
-            entry(links,GRAPH,"学习统计","连续 "+o.streak+" 天",reports::open);
+            entry(learning,GRAPH,"学习统计","连续 "+o.streak+" 天",reports::open);
         }else{
             Books.Volume v=a.state.books.get(a.book);
-            entry(links,TARGET,"每日目标",v.target+" 词",books::showPlan);line(links);
-            entry(links,GRAPH,"学习统计",v.days+" 天",()->reports.open(v.id));
+            entry(learning,GRAPH,"学习统计",v.days+" 天",()->reports.open(v.id));
         }
-        line(links);
-        weeklyGoal(links);line(links);
-        startup(links);line(links);
-        entry(links,CLOCK,"学习提醒",Reminders.status(a),()->reminder.open(null));line(links);
-        entry(links,ARCHIVE,"数据备份与恢复","",backup::open);line(links);
-        entry(links,CLOCK,"复习规则","",this::rules);u.add(body,links,MATCH,WRAP);
-        label(body,"深色模式");
-        u.add(body,u.segment(Appearance.OPTIONS,Appearance.choice(a),i->Appearance.select(a,i)),MATCH,50);
-        label(body,"高级材质");
+        LinearLayout goals=group(body,"提醒与目标");
+        entry(goals,TARGET,"每日目标",a.book==0?(o.plan==null?o.target+" 词":ExamPlan.POOLS[o.pool()]+"备考"):
+                a.state.books.get(a.book).target+" 词",()->{if(a.book==0)studyPages.goals(null);else books.showPlan();});line(goals);
+        weeklyGoal(goals);line(goals);startup(goals);line(goals);
+        entry(goals,CLOCK,"学习提醒",Reminders.status(a),()->reminder.open(null));line(goals);
+        entry(goals,CLOCK,"复习规则","",this::rules);
+        LinearLayout data=group(body,"数据与安全");
+        entry(data,ARCHIVE,"数据备份与恢复","",backup::open);
+        LinearLayout appearance=group(body,"外观与交互");
+        u.add(appearance,u.txt("深色模式",16,INK,true),MATCH,42);
+        u.add(appearance,u.segment(Appearance.OPTIONS,Appearance.choice(a),i->Appearance.select(a,i)),MATCH,50);
+        u.gap(appearance,10);u.add(appearance,u.txt("高级材质",16,INK,true),MATCH,42);
         LinearLayout materials=panel(WHITE);u.pad(materials,10,10);
         FrameLayout preview=new FrameLayout(a);
         preview.setBackground(u.shape(WHITE,16));preview.setClipToOutline(true);
@@ -1077,8 +1085,8 @@ final class Screens {
         u.add(materials,preview,MATCH,87);u.gap(materials,10);
         String[] levels=Arrays.stream(Glass.Level.values()).map(l->l.label).toArray(String[]::new);
         u.add(materials,u.segment(levels,u.glass.level().ordinal(),u.glass::select),MATCH,48);
-        u.add(body,materials,MATCH,WRAP);
-        label(body,"偏好设置");
+        u.add(appearance,materials,MATCH,WRAP);
+        u.gap(appearance,10);u.add(appearance,u.txt("偏好设置",16,INK,true),MATCH,42);
         LinearLayout options=panel(WHITE);u.pad(options,16,4);
         toggle(options,"震动反馈","vibrate",true);line(options);
         toggle(options,"减少动态效果","reduced",false);line(options);
@@ -1094,8 +1102,8 @@ final class Screens {
         u.add(options,u.segment(new String[]{"0.8×","1.0×","1.2×"},speed>=0 && speed<3?speed:1,
                 i->a.prefs.edit().putInt(PronunciationPanel.SPEED,i).apply()),MATCH,48);
         u.gap(options,12);
-        u.add(body,options,MATCH,WRAP);u.gap(body,14);
-        LinearLayout about=panel(WHITE);u.pad(about,16,4);
+        u.add(appearance,options,MATCH,WRAP);
+        LinearLayout about=group(body,"关于与许可");
         String version=a.getString(R.string.app_version);
         entry(about,INFO,"关于拆词记","v"+version,()->{
             int basic=0;
@@ -1103,7 +1111,8 @@ final class Screens {
             String totals=String.format(Locale.CHINA,"四级 %,d 张，六级新增 %,d 张。",basic,a.state.cards.length-basic);
             notice("拆词记 "+version,"在卡包顶部沿虚线向右滑动即可拆卡，松手后可继续。优先获得未收集的词，五连抽内拼写不重复。\n\n按大纲正文逐行制卡。"+totals+"稀有度取决于词频、级别、拼写和学习价值。\n\n五本内置词书分别收集卡片和解锁成就。自定义词书可用普通学习和测试。跟读录音只在练习期间临时保留。\n\n学习记录保存在本机。卸载、清除数据或换机前，请先到「数据备份与恢复」导出备份。");
         });
-        line(about);entry(about,BOOK,"词库来源与开源许可","",()->credits(true));u.add(body,about,MATCH,WRAP);u.gap(body,20);
+        line(about);entry(about,BOOK,"词库来源与开源许可","",()->credits(true));
+        u.gap(body,20);
         ScrollView scroll=u.scroll(body);u.behindNavigation(scroll);u.add(view,scroll,MATCH,0,1);
         a.page(view,null,true);
         resumeReading(scroll,"profileScroll");
@@ -1219,7 +1228,27 @@ final class Screens {
             if(paragraph.length()>0)parts.add(paragraph.toString());
         }catch(IOException e){parts.add("无法读取许可文件");}
         }
-        u.add(root,list("speechCredits",parts.size(),i->u.selectable(parts.get(i),14)),MATCH,0,1);
+        // Keep the opening notice in the view tree after recreation. The rest
+        // stays in a lazy list so the long third-party notices remain cheap to
+        // render. This also gives accessibility and offline checks a stable
+        // heading even when the list restores a later scroll position.
+        int openingIndex=-1;
+        for(int i=0;i<parts.size();i++)if(parts.get(i).startsWith("Kokoro")){
+            openingIndex=i;break;
+        }
+        if(openingIndex<0 && !parts.isEmpty())openingIndex=0;
+        if(openingIndex>=0){
+            TextView opening=u.selectable(parts.get(openingIndex),14);
+            opening.setContentDescription(parts.get(openingIndex));
+            u.add(root,opening,MATCH,WRAP);
+        }
+        final int pinned=openingIndex;
+        int remaining=parts.size()-(pinned>=0?1:0);
+        if(remaining>0)
+            u.add(root,list("speechCredits",remaining,i->{
+                int source=pinned>=0 && i>=pinned?i+1:i;
+                return u.selectable(parts.get(source),14);
+            }),MATCH,0,1);
         a.page(root,this::credits,false);
         route="speechCredits";
     }

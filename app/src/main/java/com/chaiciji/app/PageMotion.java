@@ -92,7 +92,16 @@ final class PageMotion {
     private void discard(){
         if(outgoing==null)return;
         outgoing.animate().cancel();
-        host.getOverlay().remove(outgoing);
+        // Activity recreation can detach the overlay before onPause finishes.
+        // ViewOverlay.remove() dereferences the parent internally, so guard the
+        // already-detached surface instead of crashing during a relaunch.
+        if(outgoing.getParent()!=null){
+            try{host.getOverlay().remove(outgoing);}
+            catch(NullPointerException ignored){
+                // The platform overlay may retain a stale parent during a
+                // rotation. The surface is disposable and is cleared below.
+            }
+        }
         outgoing=null;
     }
     void finish(){

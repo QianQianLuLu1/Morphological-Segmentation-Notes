@@ -6,6 +6,8 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import androidx.core.view.OneShotPreDrawListener;
+import java.util.HashSet;
+import java.util.Set;
 import static com.chaiciji.app.Ui.*;
 import static com.chaiciji.app.Rules.*;
 
@@ -16,6 +18,8 @@ final class StudyHome {
     private final Ui u;
     private final Bundle expanded=new Bundle();
     private TextView instruction,estimate,primary,pack;
+    private TextView feedbackCounts,feedbackStatus;
+    private Books.Volume feedbackBook;
     private int reserved;
 
     StudyHome(Screens screens){s=screens;a=s.a;u=s.u;}
@@ -25,7 +29,10 @@ final class StudyHome {
         if(sections!=null)expanded.putAll(sections);
     }
     void leaving(){
-        if(primary!=null && primary.isAttachedToWindow())instruction=estimate=primary=pack=null;
+        if(primary!=null && primary.isAttachedToWindow()){
+            instruction=estimate=primary=pack=null;
+            feedbackCounts=feedbackStatus=null;feedbackBook=null;
+        }
     }
 
     void weekly(LinearLayout hero){
@@ -118,6 +125,48 @@ final class StudyHome {
         u.add(body,hero,MATCH,WRAP);u.gap(body,compact?11:15);
         refresh(book,System.currentTimeMillis());
     }
+
+    /** A compact, plain-language summary that keeps the daily task as the main action. */
+    void feedback(LinearLayout body,Books.Volume book,boolean compact,Runnable report){
+        feedbackBook=book;
+        LinearLayout card=s.panel(WHITE),head=u.row();
+        u.add(head,u.icon(GRAPH,TEAL),21,21);u.gap(head,9);
+        u.add(head,u.fitStart("学习反馈",12,16,INK,true),0,MATCH,1);
+        TextView hint=u.fit("掌握、测试和复习",10,13,SUB,false);
+        hint.setGravity(android.view.Gravity.END|android.view.Gravity.CENTER_VERTICAL);
+        u.add(head,hint,0,MATCH,1.15f);u.add(card,head,MATCH,30);u.gap(card,9);
+        LinearLayout metrics=u.row();
+        feedbackCounts=u.add(metrics,u.fitStart("",10,16,INK,true),MATCH,26);
+        u.add(card,metrics,MATCH,26);u.gap(card,4);
+        feedbackStatus=u.add(card,u.txt("",13,SUB,false),MATCH,WRAP);
+        u.gap(card,10);
+        u.add(card,u.button("查看学习统计",AQUA,TEAL,report),MATCH,44);
+        u.add(body,card,MATCH,WRAP);u.gap(body,11);
+        refreshFeedback(System.currentTimeMillis());
+    }
+
+    private int masteredCount(int book){
+        if(book!=0)return feedbackBook==null?0:feedbackBook.mastered;
+        Set<Integer> cards=new HashSet<>();
+        for(java.util.Map<Integer,Progress> queue:a.state.modes)
+            for(Progress p:queue.values())if(p.streak>=2)cards.add(p.id);
+        return cards.size();
+    }
+
+    private void refreshFeedback(long now){
+        if(feedbackCounts==null)return;
+        int book=feedbackBook==null?0:feedbackBook.id;
+        int fresh=book==0?a.state.learning.fresh:feedbackBook.fresh;
+        int reviewed=book==0?a.state.learning.repeated:feedbackBook.repeated;
+        int due=book==0?a.state.dueAll(now):feedbackBook.due(now);
+        int mastered=masteredCount(book);
+        Mastery.Summary measured=a.state.mastery.summary(book,-1,mastered);
+        int weak=a.state.weak.list(book,-1).size();
+        Motion.text(u,feedbackCounts,"新词 "+fresh+"  ·  复习 "+reviewed+"  ·  待复习 "+due);
+        String tested=measured.tested()==0?"暂无实测":"实测确认 "+measured.right+" 词 / "+measured.tested();
+        Motion.text(u,feedbackStatus,"已掌握 "+mastered+" 词  ·  "+tested+"  ·  薄弱词 "+weak+
+                "\n下次复习  "+Today.nextReview(a.state,book,now));
+    }
     void manualPack(){
         if(a.collection().active!=null){a.resumeCard();return;}
         if(a.book==0 && a.state.learning.plan!=null){
@@ -173,6 +222,7 @@ final class StudyHome {
         Motion.text(u,estimate,minutes==0?"":"预计还需 "+minutes+" 分钟");
         Motion.text(u,primary,action);
         if(pack!=null)pack.setVisibility(blocked?View.GONE:View.VISIBLE);
+        refreshFeedback(now);
     }
 
     void shortcuts(LinearLayout body,boolean compact,Books.Volume book,Runnable test,Runnable mistakes,Runnable report){
@@ -217,6 +267,13 @@ final class StudyHome {
         u.add(card,categories,MATCH,WRAP);
         u.add(body,card,MATCH,WRAP);u.gap(body,8);
         fold("categories/"+id,card,toggle,categories,arrow,null);
+        tool(tools,QUIZ,book==null?"单词测试":"词书测试",test);
+        u.gap(tools,8);
+        tool(tools,GRAPH,book==null?"学习统计":"本书统计",report);
+        // A book dashboard has fewer sections and its plan/statistics actions
+        // are part of the normal study workflow. Keep that pair open by
+        // default while the combined CET dashboard stays compact.
+        if(book!=null && !expanded.containsKey("reports/"+id))expanded.putBoolean("reports/"+id,true);
         LinearLayout reports=section(body,"reports/"+id,"测试与统计",GRAPH,
                 ()->book==null?"单词测试 · 学习统计":"词书测试 · 本书统计");
         u.add(reports,tools,MATCH,compact?48:52);
